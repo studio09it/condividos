@@ -90,11 +90,13 @@ class _PeerCardState extends State<_PeerCard>
         child: isMobile ? _bordoDettaglio(peer, child) : child);
   }
 
-  // Il computer mostrato a destra ha il bordo verde
+  // Il computer mostrato a destra ha il bordo verde.
+  // peerInDettaglio va letto prima di dueColonne (un bool): con una colonna l'Obx
+  // non leggerebbe nessun Rx, GetX lancia l'errore e le schede restano vuote.
   Widget _bordoDettaglio(Peer peer, Widget child) => Obx(() => Container(
-        foregroundDecoration: dueColonne &&
-                peerInDettaglio.value?.$1.id == peer.id &&
-                peerInDettaglio.value?.$2 == widget.tab
+        foregroundDecoration: peerInDettaglio.value?.$1.id == peer.id &&
+                peerInDettaglio.value?.$2 == widget.tab &&
+                dueColonne
             ? BoxDecoration(
                 border: Border.all(
                     color: Theme.of(context).colorScheme.primary,
