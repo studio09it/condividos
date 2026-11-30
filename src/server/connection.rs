@@ -2291,6 +2291,15 @@ impl Connection {
             if !wait_session_id_confirm {
                 self.try_sub_monitor_services();
             }
+            // CondividOS: "Nascondi il mio schermo durante la condivisione" accende da sé la
+            // modalità privacy (schermo nero, input locale bloccato) all'inizio della sessione.
+            #[cfg(target_os = "macos")]
+            if self.privacy_mode
+                && Config::get_bool_option("allow-hide-screen-during-incoming-sessions")
+            {
+                self.turn_on_privacy(privacy_mode::DEFAULT_PRIVACY_MODE_IMPL.clone())
+                    .await;
+            }
         }
         true
     }

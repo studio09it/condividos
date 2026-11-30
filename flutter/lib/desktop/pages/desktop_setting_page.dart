@@ -544,6 +544,13 @@ class _GeneralState extends State<_General> {
       if (!isWeb && !outgoingOnly)
         _OptionCheckBox(context, 'Adaptive bitrate', kOptionEnableAbr),
       if (!isWeb) wallpaper(),
+      // CondividOS: il Mac condiviso accende da sé la modalità privacy a ogni sessione.
+      if (isMacOS && !outgoingOnly)
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _OptionCheckBox(context, 'hide-screen-during-sessions-label',
+              'allow-hide-screen-during-incoming-sessions'),
+          _Desc(context, 'hide-screen-during-sessions-tip'),
+        ]),
       if (!isWeb && !incomingOnly) ...[
         _OptionCheckBox(
           context,
@@ -2028,6 +2035,7 @@ class _DisplayState extends State<_Display> {
 
     final groupValue = bind.mainGetUserDefaultOption(key: kOptionViewStyle);
     return _Card(title: 'Default View Style', children: [
+      _Desc(context, 'desc-view-style', left: _kContentHMargin),
       _Radio(context,
           value: kRemoteViewStyleOriginal,
           groupValue: groupValue,
@@ -2058,6 +2066,7 @@ class _DisplayState extends State<_Display> {
     }
 
     return _Card(title: 'Default Scroll Style', children: [
+      _Desc(context, 'desc-scroll-style', left: _kContentHMargin),
       _Radio(context,
           value: kRemoteScrollStyleAuto,
           groupValue: groupValue,
@@ -2098,6 +2107,7 @@ class _DisplayState extends State<_Display> {
     final isOptFixed = isOptionFixed(kOptionImageQuality);
     final groupValue = bind.mainGetUserDefaultOption(key: kOptionImageQuality);
     return _Card(title: 'Default Image Quality', children: [
+      _Desc(context, 'desc-image-quality', left: _kContentHMargin),
       _Radio(context,
           value: kRemoteImageQualityBest,
           groupValue: groupValue,
@@ -2178,6 +2188,7 @@ class _DisplayState extends State<_Display> {
       debugPrint("failed to parse supported hwdecodings, err=$e");
     }
     return _Card(title: 'Default Codec', children: [
+      _Desc(context, 'desc-codec', left: _kContentHMargin),
       _Radio(context,
           value: 'auto',
           groupValue: groupValue,
@@ -2227,14 +2238,17 @@ class _DisplayState extends State<_Display> {
     }
     return _Card(
       title: 'Privacy mode',
-      children: privacyModeImpls.map((impl) {
-        final d = impl as List<dynamic>;
-        return _Radio(context,
-            value: d[0] as String,
-            groupValue: groupValue,
-            label: d[1] as String,
-            onChanged: onChanged);
-      }).toList(),
+      children: [
+        _Desc(context, 'desc-privacy-mode-impl', left: _kContentHMargin),
+        ...privacyModeImpls.map((impl) {
+          final d = impl as List<dynamic>;
+          return _Radio(context,
+              value: d[0] as String,
+              groupValue: groupValue,
+              label: d[1] as String,
+              onChanged: onChanged);
+        }),
+      ],
     );
   }
 
@@ -2250,24 +2264,30 @@ class _DisplayState extends State<_Display> {
     }
 
     return GestureDetector(
-        child: Row(
-          children: [
-            Checkbox(
-                    value: value,
-                    onChanged: isOptFixed ? null : (_) => onChanged(!value))
-                .marginOnly(right: 5),
-            Expanded(
-              child: Text(translate(label)),
-            )
-          ],
-        ).marginOnly(left: _kCheckBoxLeftMargin),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(
+            children: [
+              Checkbox(
+                      value: value,
+                      onChanged: isOptFixed ? null : (_) => onChanged(!value))
+                  .marginOnly(right: 5),
+              Expanded(
+                child: Text(translate(label)),
+              )
+            ],
+          ).marginOnly(left: _kCheckBoxLeftMargin),
+          _Desc(context, 'desc-$key'),
+        ]),
         onTap: isOptFixed ? null : () => onChanged(!value));
   }
 
   Widget other(BuildContext context) {
     final children =
         otherDefaultSettings().map((e) => otherRow(e.$1, e.$2)).toList();
-    return _Card(title: 'Other Default Options', children: children);
+    return _Card(title: 'Other Default Options', children: [
+      _Desc(context, 'desc-other-default-options', left: _kContentHMargin),
+      ...children
+    ]);
   }
 }
 
@@ -2792,6 +2812,14 @@ Widget _OptionCheckBox(
         : null,
   );
 }
+
+// CondividOS: spiegazione in grigio sotto un'opzione (o in testa a una card, con left: _kContentHMargin).
+// ignore: non_constant_identifier_names
+Widget _Desc(BuildContext context, String key,
+        {double left = _kCheckBoxLeftMargin + 45}) =>
+    Text(translate(key),
+            style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor))
+        .marginOnly(left: left, bottom: 4);
 
 // ignore: non_constant_identifier_names
 Widget _Radio<T>(BuildContext context,

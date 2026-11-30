@@ -1348,6 +1348,7 @@ class __DisplayPageState extends State<_DisplayPage> {
     return SettingsTile.switchTile(
       initialValue: value,
       title: Text(translate(label)),
+      description: Text(translate('desc-$key')), // CondividOS: cosa fa l'opzione
       onToggle: isOptFixed
           ? null
           : (b) async {
