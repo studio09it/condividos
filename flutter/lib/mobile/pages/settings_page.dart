@@ -17,6 +17,7 @@ import '../../common/widgets/login.dart';
 import '../../consts.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
+import '../widgets/blocco_app.dart';
 import '../widgets/deploy_dialog.dart';
 import '../../models/shortcut_model.dart';
 import 'home_page.dart';
@@ -105,6 +106,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
   var _isUsingPublicServer = false;
   var _allowAskForNoteAtEndOfConnection = false;
   var _preventSleepWhileConnected = true;
+  String? _biometria; // "Face ID" o "Touch ID": solo iOS, null se non configurata
 
   _SettingsState() {
     _enableAbr = option2bool(
@@ -156,6 +158,9 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    BloccoApp.biometria().then((b) {
+      if (b != null && mounted) setState(() => _biometria = b);
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       var update = false;
@@ -763,6 +768,22 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                     'https://condividos.com/area.html#elimina',
                     mode: LaunchMode.externalApplication),
               ),
+              // Ultima del gruppo: nello stile iOS la descrizione va sotto il gruppo
+              if (_biometria != null)
+                SettingsTile.switchTile(
+                  title: Text(translate('app-lock-title')
+                      .replaceAll('{}', _biometria!)),
+                  description: Text(translate('app-lock-tip')
+                      .replaceAll('{}', _biometria!)),
+                  leading: Icon(Icons.lock_outline_rounded),
+                  initialValue: BloccoApp.attivo,
+                  onToggle: (v) async {
+                    // prima di attivarlo, una prova: chi lo accende sa che funziona
+                    if (v && !await BloccoApp.sblocca()) return;
+                    await BloccoApp.imposta(v);
+                    setState(() {});
+                  },
+                ),
             ],
           ),
         SettingsSection(title: Text(translate("Settings")), tiles: [

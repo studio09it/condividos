@@ -881,5 +881,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("desc-use_all_my_displays_for_the_remote_session", "Pantaila bat baino gehiago badituzu, urruneko pantailak zure pantaila guztietan banatzen dira."),
         ("desc-terminal-persistent", "Deskonektatzen bazara, urruneko ordenagailuan irekitako terminalak aktibo geratzen dira eta berriro konektatzean aurkituko dituzu."),
         ("desc-allow-terminal-clipboard-write", "Urruneko terminaleko programek testua jar dezakete ordenagailu honen arbelean."),
+        // CondividOS: blocco con Face ID / Touch ID ({} = il nome del sistema)
+        ("app-lock-title", "Blokeatu {} bidez"),
+        ("app-lock-tip", "CondividOS-ek {} eskatzen du irekitzean."),
+        ("app-lock-unlock", "Desblokeatu CondividOS"),
     ].iter().cloned().collect();
 }

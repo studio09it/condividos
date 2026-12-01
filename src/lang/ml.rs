@@ -881,5 +881,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("desc-use_all_my_displays_for_the_remote_session", "നിങ്ങൾക്ക് ഒന്നിലധികം സ്ക്രീനുകളുണ്ടെങ്കിൽ, റിമോട്ട് സ്ക്രീനുകൾ നിങ്ങളുടെ എല്ലാ സ്ക്രീനുകളിലുമായി വിതരണം ചെയ്യപ്പെടും."),
         ("desc-terminal-persistent", "വിച്ഛേദിച്ചാലും, റിമോട്ട് കമ്പ്യൂട്ടറിൽ തുറന്ന ടെർമിനലുകൾ സജീവമായി തുടരും, വീണ്ടും കണക്റ്റ് ചെയ്യുമ്പോൾ അവ അതേപടി ലഭിക്കും."),
         ("desc-allow-terminal-clipboard-write", "റിമോട്ട് ടെർമിനലിൽ പ്രവർത്തിക്കുന്ന പ്രോഗ്രാമുകൾക്ക് ഈ കമ്പ്യൂട്ടറിന്റെ ക്ലിപ്പ്ബോർഡിലേക്ക് ടെക്സ്റ്റ് ഇടാൻ കഴിയും."),
+        // CondividOS: blocco con Face ID / Touch ID ({} = il nome del sistema)
+        ("app-lock-title", "{} ഉപയോഗിച്ച് ലോക്ക് ചെയ്യുക"),
+        ("app-lock-tip", "തുറക്കുമ്പോൾ CondividOS {} ആവശ്യപ്പെടും."),
+        ("app-lock-unlock", "CondividOS അൺലോക്ക് ചെയ്യുക"),
     ].iter().cloned().collect();
 }

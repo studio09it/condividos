@@ -881,5 +881,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("desc-use_all_my_displays_for_the_remote_session", "Dacă ai mai multe ecrane, ecranele de la distanță se împart pe toate ecranele tale."),
         ("desc-terminal-persistent", "Dacă te deconectezi, terminalele deschise pe computerul de la distanță rămân active și le regăsești când te reconectezi."),
         ("desc-allow-terminal-clipboard-write", "Programele din terminalul de la distanță pot pune text în clipboardul acestui computer."),
+        // CondividOS: blocco con Face ID / Touch ID ({} = il nome del sistema)
+        ("app-lock-title", "Blochează cu {}"),
+        ("app-lock-tip", "CondividOS cere {} la deschidere."),
+        ("app-lock-unlock", "Deblochează CondividOS"),
     ].iter().cloned().collect();
 }

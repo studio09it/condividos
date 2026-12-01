@@ -881,5 +881,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("desc-use_all_my_displays_for_the_remote_session", "Se vi havas pli ol unu ekranon, la foraj ekranoj disiĝas sur ĉiuj viaj."),
         ("desc-terminal-persistent", "Se vi malkonektiĝas, la terminaloj malfermitaj en la fora komputilo restas aktivaj kaj vi retrovas ilin kiam vi rekonektiĝas."),
         ("desc-allow-terminal-clipboard-write", "Programoj en la fora terminalo povas meti tekston en la poŝon de ĉi tiu komputilo."),
+        // CondividOS: blocco con Face ID / Touch ID ({} = il nome del sistema)
+        ("app-lock-title", "Ŝlosi per {}"),
+        ("app-lock-tip", "CondividOS petas {} kiam vi malfermas ĝin."),
+        ("app-lock-unlock", "Malŝlosi CondividOS"),
     ].iter().cloned().collect();
 }

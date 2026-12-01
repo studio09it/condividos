@@ -860,5 +860,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("desc-use_all_my_displays_for_the_remote_session", ""),
         ("desc-terminal-persistent", ""),
         ("desc-allow-terminal-clipboard-write", ""),
+        // CondividOS: blocco con Face ID / Touch ID ({} = il nome del sistema)
+        ("app-lock-title", ""),
+        ("app-lock-tip", ""),
+        ("app-lock-unlock", ""),
     ].iter().cloned().collect();
 }

@@ -881,5 +881,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("desc-use_all_my_displays_for_the_remote_session", "اگر بیش از یک نمایشگر دارید، نمایشگرهای راه دور روی همهٔ نمایشگرهای شما پخش می‌شوند."),
         ("desc-terminal-persistent", "اگر اتصال را قطع کنید، ترمینال‌های باز روی کامپیوتر راه دور فعال می‌مانند و هنگام اتصال دوباره آن‌ها را پیدا می‌کنید."),
         ("desc-allow-terminal-clipboard-write", "برنامه‌هایی که در ترمینال راه دور اجرا می‌شوند می‌توانند متنی را در کلیپ‌بورد این کامپیوتر قرار دهند."),
+        // CondividOS: blocco con Face ID / Touch ID ({} = il nome del sistema)
+        ("app-lock-title", "قفل با {}"),
+        ("app-lock-tip", "CondividOS هنگام باز شدن {} را درخواست می‌کند."),
+        ("app-lock-unlock", "باز کردن قفل CondividOS"),
     ].iter().cloned().collect();
 }
