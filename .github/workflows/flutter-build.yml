@@ -804,7 +804,7 @@ jobs:
           - {
               arch: aarch64,
               target: aarch64-apple-ios,
-              os: macos-latest,
+              os: macos-26-intel, # macos-latest (arm64): GitHub annulla il job per mancanza di runner
               vcpkg-triplet: arm64-ios,
             }
     steps:
