@@ -830,16 +830,23 @@ def build_flutter_dmg(version, features):
         # set minimum osx build target, now is 10.14, which is the same as the flutter xcode project
         system2(
             f'MACOSX_DEPLOYMENT_TARGET=10.14 cargo build --locked --features {features} --release')
+    # Cross-build (CARGO_BUILD_TARGET, e.g. Apple Silicon on an Intel runner): cargo writes to
+    # target/<triple>/release, while Xcode and the copies below read target/release.
+    cross = os.environ.get('CARGO_BUILD_TARGET', '')
+    if cross:
+        system2(f'mkdir -p target/release && cp target/{cross}/release/liblibrustdesk.dylib target/{cross}/release/service target/release/')
     # copy dylib
     system2(
         "cp target/release/liblibrustdesk.dylib target/release/librustdesk.dylib")
     os.chdir('flutter')
-    # cargo builds a single-arch dylib for the host; restrict Xcode to the same arch
+    # cargo builds a single-arch dylib for the host (or the cross target); restrict Xcode to the same arch
     # so the universal-by-default ARCHS_STANDARD doesn't try to link a missing slice.
     # FLUTTER_XCODE_* env vars are forwarded to xcodebuild as build settings.
-    mac_arch = 'arm64' if platform.machine().lower() in ('arm64', 'aarch64') else 'x86_64'
+    mac_arch = 'arm64' if (cross or platform.machine()).lower().startswith(('arm64', 'aarch64')) else 'x86_64'
+    # ONLY_ACTIVE_ARCH=YES on a host of the other arch would leave nothing to compile
+    only_active = 'NO' if cross else 'YES'
     system2(
-        f'FLUTTER_XCODE_ARCHS={mac_arch} FLUTTER_XCODE_ONLY_ACTIVE_ARCH=YES flutter build macos --release')
+        f'FLUTTER_XCODE_ARCHS={mac_arch} FLUTTER_XCODE_ONLY_ACTIVE_ARCH={only_active} flutter build macos --release')
     system2('cp -rf ../target/release/service ./build/macos/Build/Products/Release/CondividOS.app/Contents/MacOS/')
     '''
     system2(
