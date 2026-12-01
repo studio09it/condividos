@@ -344,14 +344,21 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   static bool _passwordMissing(String text) =>
       text.isEmpty || text == '-' || text == translate("Generating ...");
 
-  // Pronto da incollare in WhatsApp o in una mail
+  // Pronto da incollare in WhatsApp o in una mail. Il link apre condividos.com/c/,
+  // che passa ID e password all'app (condividos://): chi assiste non scrive niente.
+  // ID e password stanno dopo il #, quindi non arrivano al server del sito.
   void _copyIdAndPassword() {
     final model = gFFI.serverModel;
+    final id = model.serverId.text.replaceAll(' ', '');
     final pw = model.serverPasswd.text;
     var text = '${bind.mainGetAppNameSync()} · ID ${model.serverId.text}';
+    // con la barra finale: /c rimanda a http://…/c/ e poi a https, due passaggi in più
+    var link = 'https://condividos.com/c/#id=${Uri.encodeComponent(id)}';
     if (_hasOneTimePassword(model) && !_passwordMissing(pw)) {
       text += ' · ${translate("Password")} $pw';
+      link += '&pw=${Uri.encodeComponent(pw)}';
     }
+    text += '\n$link';
     Clipboard.setData(ClipboardData(text: text));
     showToast(translate("Copied"));
   }
