@@ -885,5 +885,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("app-lock-title", "Zárolás ezzel: {}"),
         ("app-lock-tip", "Megnyitáskor a CondividOS ezt kéri: {}."),
         ("app-lock-unlock", "CondividOS feloldása"),
+        // CondividOS: nessuna connessione, si riprova da soli
+        ("offline-title", "Nincs kapcsolat"),
+        ("offline-tip", "A CondividOS magától újrapróbálja, amint visszatér a kapcsolat."),
     ].iter().cloned().collect();
 }

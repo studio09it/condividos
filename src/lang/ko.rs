@@ -885,5 +885,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("app-lock-title", "{}(으)로 잠금"),
         ("app-lock-tip", "CondividOS를 열 때 {}을(를) 요청합니다."),
         ("app-lock-unlock", "CondividOS 잠금 해제"),
+        // CondividOS: nessuna connessione, si riprova da soli
+        ("offline-title", "연결 없음"),
+        ("offline-tip", "연결이 복구되면 CondividOS가 자동으로 다시 시도합니다."),
     ].iter().cloned().collect();
 }

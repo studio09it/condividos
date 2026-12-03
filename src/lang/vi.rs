@@ -885,5 +885,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("app-lock-title", "Khóa bằng {}"),
         ("app-lock-tip", "CondividOS yêu cầu {} khi mở."),
         ("app-lock-unlock", "Mở khóa CondividOS"),
+        // CondividOS: nessuna connessione, si riprova da soli
+        ("offline-title", "Không có kết nối"),
+        ("offline-tip", "CondividOS sẽ tự thử lại ngay khi có kết nối trở lại."),
     ].iter().cloned().collect();
 }

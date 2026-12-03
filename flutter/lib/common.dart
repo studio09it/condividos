@@ -4082,22 +4082,41 @@ disableWindowMovable(int? windowId) {
   }
 }
 
+// Stesso stile delle liste vuote. Senza rete il modello riprova da solo e
+// l'avviso sparisce; il dettaglio tecnico resta nel tooltip dell'icona.
 Widget netWorkErrorWidget() {
-  return Center(
-      child: Column(
-    mainAxisAlignment: MainAxisAlignment.center,
-    crossAxisAlignment: CrossAxisAlignment.center,
-    children: [
-      if (!gFFI.userModel.networkErrorFromServer.value)
-        Text(translate("network_error_tip")),
-      ElevatedButton(
-              onPressed: gFFI.userModel.refreshCurrentUser,
-              child: Text(translate("Retry")))
-          .marginSymmetric(vertical: 16),
-      SelectableText(gFFI.userModel.networkError.value,
-          style: TextStyle(fontSize: 11, color: Colors.red)),
-    ],
-  ));
+  // Letti qui, dentro l'Obx di chi chiama, così si aggiorna.
+  final error = gFFI.userModel.networkError.value;
+  final fromServer = gFFI.userModel.networkErrorFromServer.value;
+  return Builder(builder: (context) {
+    final color = Theme.of(context).tabBarTheme.labelColor ?? Colors.grey;
+    return Center(
+        child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Tooltip(
+          message: error,
+          child: Icon(Icons.cloud_off_rounded,
+              size: 44, color: color.withOpacity(0.35)),
+        ).paddingOnly(bottom: 14),
+        Text(
+          fromServer ? error : translate("offline-title"),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: color, fontWeight: FontWeight.w600),
+        ),
+        if (!fromServer)
+          Text(
+            translate("offline-tip"),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: color.withOpacity(0.7), fontSize: 13),
+          ).paddingOnly(top: 4),
+        TextButton(
+                onPressed: gFFI.userModel.refreshCurrentUser,
+                child: Text(translate("Retry")))
+            .paddingOnly(top: 10),
+      ],
+    ).paddingSymmetric(horizontal: 24));
+  });
 }
 
 List<ResizeEdge>? get windowManagerEnableResizeEdges => isWindows

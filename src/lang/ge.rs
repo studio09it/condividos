@@ -885,5 +885,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("app-lock-title", "{}-ით ჩაკეტვა"),
         ("app-lock-tip", "CondividOS გახსნისას ითხოვს {}-ს."),
         ("app-lock-unlock", "CondividOS-ის განბლოკვა"),
+        // CondividOS: nessuna connessione, si riprova da soli
+        ("offline-title", "კავშირი არ არის"),
+        ("offline-tip", "კავშირის აღდგენისთანავე CondividOS თავად ცდის ხელახლა."),
     ].iter().cloned().collect();
 }

@@ -54,12 +54,22 @@ class UserModel {
     });
   }
 
-  void refreshCurrentUser() async {
-    if (bind.isDisableAccount()) return;
+  // Senza rete si riprova da soli: 2, 4, 8, 16 e poi ogni 30 secondi.
+  Timer? _nuovoTentativo;
+  int _attesa = 2;
+
+  void _nessunErrore() {
     networkError.value = '';
     networkErrorFromServer.value = false;
+    _attesa = 2;
+  }
+
+  void refreshCurrentUser() async {
+    if (bind.isDisableAccount()) return;
+    _nuovoTentativo?.cancel();
     final token = bind.mainGetLocalOption(key: 'access_token');
     if (token == '') {
+      _nessunErrore();
       await updateOtherModels();
       return;
     }
@@ -70,23 +80,21 @@ class UserModel {
       'uuid': await bind.mainGetUuid()
     };
     if (refreshingUser) return;
+    // L'avviso già visibile resta finché non c'è una risposta: niente
+    // lampeggio a ogni tentativo.
+    var fromServer = false;
     try {
       refreshingUser = true;
-      final http.Response response;
-      try {
-        response = await http.post(Uri.parse('$url/api/currentUser'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer $token'
-            },
-            body: json.encode(body));
-      } catch (e) {
-        networkError.value = e.toString();
-        rethrow;
-      }
+      final response = await http.post(Uri.parse('$url/api/currentUser'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token'
+          },
+          body: json.encode(body));
       refreshingUser = false;
       final status = response.statusCode;
       if (status == 401 || status == 400) {
+        _nessunErrore();
         reset(resetOther: status == 401);
         return;
       }
@@ -94,23 +102,27 @@ class UserModel {
       final error = data['error'];
       if (error != null) {
         // The only failure known to come from the server itself, so the
-        // check-your-network tip does not apply. Flag before the message is
-        // set in the catch below so rebuilds read a consistent pair.
-        networkErrorFromServer.value = true;
+        // check-your-network tip does not apply.
+        fromServer = true;
         throw error;
       }
 
       final user = UserPayload.fromJson(data);
+      _nessunErrore();
       _parseAndUpdateUser(user);
       aggiornaConto();
     } catch (e) {
       debugPrint('Failed to refreshCurrentUser: $e');
-      // Surface failures in the address book / group tabs, which offer a
-      // retry. Anything not flagged above -- transport errors, non-JSON or
-      // unexpected-schema bodies (e.g. a filter's block page) -- keeps the
-      // check-your-network tip.
-      if (networkError.value.isEmpty) {
-        networkError.value = e.toString();
+      // Surface failures in the address book / group tabs. Flag first so
+      // rebuilds read a consistent pair. Anything not from the server --
+      // transport errors, non-JSON or unexpected-schema bodies (e.g. a
+      // filter's block page) -- is treated as "offline" and retried alone.
+      networkErrorFromServer.value = fromServer;
+      networkError.value = e.toString();
+      if (!fromServer) {
+        _nuovoTentativo =
+            Timer(Duration(seconds: _attesa), refreshCurrentUser);
+        _attesa = (_attesa * 2).clamp(2, 30);
       }
     } finally {
       refreshingUser = false;
