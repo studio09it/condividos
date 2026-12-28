@@ -598,7 +598,8 @@ mod tests {
 
     #[tokio::test(flavor = "current_thread")]
     async fn test_secured_stream_rejects_plaintext_text() {
-        sodiumoxide::init().expect("failed to initialize sodiumoxide");
+        // No sodiumoxide::init() here: it swaps libsodium's implementations under the encryption
+        // other tests are running, and password_security::test::test then fails at random.
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let server = tokio::spawn(async move {
