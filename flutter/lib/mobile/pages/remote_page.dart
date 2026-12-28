@@ -10,6 +10,7 @@ import 'package:flutter_hbb/mobile/widgets/floating_mouse.dart';
 import 'package:flutter_hbb/mobile/widgets/floating_mouse_widgets.dart';
 import 'package:flutter_hbb/mobile/widgets/gesture_help.dart';
 import 'package:flutter_hbb/models/chat_model.dart';
+import 'package:flutter_hbb/models/state_model.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
@@ -25,8 +26,10 @@ import '../../common/widgets/piano.dart';
 import '../../models/platform_model.dart';
 import '../../models/shortcut_model.dart';
 import '../../utils/image.dart';
+import '../widgets/barra_app.dart';
 import '../widgets/dialog.dart';
 import '../widgets/custom_scale_widget.dart';
+import '../widgets/tastiera_duo.dart';
 
 final initText = '1' * 1024;
 
@@ -95,7 +98,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   bool _showBar = !isWebDesktop;
   bool _showGestureHelp = false;
   String _value = '';
-  Orientation? _currentOrientation;
+  bool _duoAperta = true; // la tastiera per iPhone Duo, finché non la si chiude
+  Worker? _cerniera;
   final _uniqueKey = UniqueKey();
   Timer? _iosKeyboardWorkaroundTimer;
 
@@ -172,6 +176,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       }
     });
     WidgetsBinding.instance.addObserver(this);
+    // Piegando il telefono iOS non aggiorna l'altezza della tastiera già aperta: meglio chiuderla
+    _cerniera = ever(stateGlobal.duoSemiaperto,
+        (_) => _showEdit ? _chiudiTastiera() : setState(() {}));
 
     inputModel.keyboardInputAllowed = true;
 
@@ -191,6 +198,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   @override
   Future<void> dispose() async {
     _avvisoMinuti?.cancel();
+    _cerniera?.dispose();
     HardwareKeyboard.instance.removeHandler(_handleLocalKeyEvent);
     WidgetsBinding.instance.removeObserver(this);
     // Close the session up-front. `gFFI.close()` below only calls `sessionClose`
@@ -303,7 +311,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       // https://github.com/rustdesk/rustdesk/discussions/11843#discussioncomment-13499698 - Virtual keyboard issue
       if (isIOS) {
         _iosKeyboardWorkaroundTimer?.cancel();
-        _iosKeyboardWorkaroundTimer = Timer(Duration(milliseconds: 100), () {
+        // CondividOS: non subito. Ruotando, iOS la nasconde e dopo 300-400 ms la rimostra da sé:
+        // a toglierle il fuoco in quel momento, poi ne sbaglia l'altezza
+        _iosKeyboardWorkaroundTimer = Timer(Duration(milliseconds: 700), () {
           if (!mounted || gFFI.chatModel.inputNode.hasFocus) return;
           _physicalFocusNode.unfocus();
           _iosKeyboardWorkaroundTimer = Timer(Duration(milliseconds: 50), () {
@@ -317,6 +327,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       _iosKeyboardWorkaroundTimer = null;
       _timer?.cancel();
       _timer = Timer(kMobileDelaySoftKeyboardFocus, () {
+        // CondividOS: piegando o ruotando il telefono, iOS la dà per aperta anche quando non c'è
+        if (isIOS && !_showEdit && !gFFI.chatModel.inputNode.hasFocus) return;
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual,
             overlays: SystemUiOverlay.values);
         _mobileFocusNode.requestFocus();
@@ -467,8 +479,39 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     _openKeyboardUnlocked();
   }
 
+  /// CondividOS: è aperta la tastiera di sistema per scrivere sul computer remoto
+  bool get _tastieraDiSistema =>
+      keyboardVisibilityController.isVisible && _showEdit;
+
+  /// Le app rapide stanno sopra la tastiera di sistema
+  bool get _barraApp =>
+      _tastieraDiSistema && !_showGestureHelp && BarraApp.disponibile;
+
+  /// iPhone Duo piegato a portatile: sotto la piega c'è la nostra tastiera
+  bool get _tastieraDuo =>
+      stateGlobal.duoPortatile &&
+      _duoAperta &&
+      !_showGestureHelp &&
+      inputModel.keyboardInputAllowed &&
+      gFFI.ffiModel.keyboard &&
+      !gFFI.ffiModel.viewOnly &&
+      gFFI.ffiModel.pi.displays.isNotEmpty;
+
+  void _chiudiTastiera() {
+    setState(() => _showEdit = false);
+    gFFI.invokeMethod("enable_soft_keyboard", false);
+    _mobileFocusNode.unfocus();
+    _physicalFocusNode.requestFocus();
+  }
+
   void _openKeyboardUnlocked() {
+    // Dalla tastiera per Duo si passa a quella di sistema, altrimenti si apre quella per Duo
+    final duo = stateGlobal.duoPortatile && !_tastieraDuo;
     inputModel.keyboardInputAllowed = true;
+    if (duo) {
+      setState(() => _duoAperta = true);
+      return;
+    }
     gFFI.invokeMethod("enable_soft_keyboard", true);
     // destroy first, so that our _value trick can work
     _value = initText;
@@ -488,17 +531,52 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     });
   }
 
-  Widget _bottomWidget() => _showGestureHelp
-      ? getGestureHelp()
-      : (_showBar && gFFI.ffiModel.pi.displays.isNotEmpty
-          ? getBottomAppBar()
-          : Offstage());
+  Widget _bottomWidget() {
+    if (_showGestureHelp) return getGestureHelp();
+    if (_tastieraDuo) {
+      return TastieraDuo(
+        onChiudi: () {
+          _duoAperta = false;
+          _chiudiTastiera();
+        },
+        onFineDialogo: () =>
+            (_showEdit ? _mobileFocusNode : _physicalFocusNode).requestFocus(),
+        onTastieraDiSistema:
+            _tastieraDiSistema ? _chiudiTastiera : openKeyboard,
+      );
+    }
+    if (_barraApp) {
+      return Builder(
+        builder: (context) => Container(
+          color: MyTheme.pannelloScuro,
+          // segue la tastiera di sistema, che copre la parte sotto
+          padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewInsets.bottom),
+          child: SafeArea(
+            top: false,
+            bottom: false,
+            child: BarraApp(
+              onChiudi: _chiudiTastiera,
+              onFineDialogo: _mobileFocusNode.requestFocus,
+            ),
+          ),
+        ),
+      );
+    }
+    return _showBar && gFFI.ffiModel.pi.displays.isNotEmpty
+        ? getBottomAppBar()
+        : Offstage();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final keyboardIsVisible =
-        keyboardVisibilityController.isVisible && _showEdit;
-    final showActionButton = !_showBar || keyboardIsVisible || _showGestureHelp;
+    final keyboardIsVisible = _tastieraDiSistema;
+    final showActionButton =
+        (!_showBar || keyboardIsVisible || _showGestureHelp) &&
+            !_barraApp &&
+            !_tastieraDuo;
+    gFFI.canvasModel.altezzaBarraApp = _barraApp ? BarraApp.altezza : 0;
+    gFFI.canvasModel.riadatta(context);
 
     return WillPopScope(
       onWillPop: () async {
@@ -525,10 +603,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                   onPressed: () {
                     setState(() {
                       if (keyboardIsVisible) {
-                        _showEdit = false;
-                        gFFI.invokeMethod("enable_soft_keyboard", false);
-                        _mobileFocusNode.unfocus();
-                        _physicalFocusNode.requestFocus();
+                        _chiudiTastiera();
                       } else if (_showGestureHelp) {
                         _showGestureHelp = false;
                       } else {
@@ -563,26 +638,15 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                         : SafeArea(
                             // sotto c'è la pillola, che ha già il suo SafeArea
                             bottom: false,
-                            child:
-                                OrientationBuilder(builder: (ctx, orientation) {
-                              if (_currentOrientation != orientation) {
-                                Timer(const Duration(milliseconds: 200), () {
-                                  gFFI.dialogManager
-                                      .resetMobileActionsOverlay(ffi: gFFI);
-                                  _currentOrientation = orientation;
-                                  gFFI.canvasModel.updateViewStyle();
-                                });
-                              }
-                              return Container(
-                                color: MyTheme.canvasColor,
-                                child: inputModel.isPhysicalMouse.value
-                                    ? getBodyForMobile()
-                                    : RawTouchGestureDetectorRegion(
-                                        child: getBodyForMobile(),
-                                        ffi: gFFI,
-                                      ),
-                              );
-                            }),
+                            child: Container(
+                              color: MyTheme.canvasColor,
+                              child: inputModel.isPhysicalMouse.value
+                                  ? getBodyForMobile()
+                                  : RawTouchGestureDetectorRegion(
+                                      child: getBodyForMobile(),
+                                      ffi: gFFI,
+                                    ),
+                            ),
                           ),
                   );
                 })
@@ -752,10 +816,14 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
             Obx(() {
               final chatKeyboardRequested =
                   gFFI.chatModel.softKeyboardRequested.value;
+              final keyboardIsVisible =
+                  keyboardVisibilityController.isVisible &&
+                      (_showEdit || chatKeyboardRequested);
               return KeyHelpTools(
-                  keyboardIsVisible: keyboardVisibilityController.isVisible &&
-                      (_showEdit || chatKeyboardRequested),
-                  showGestureHelp: _showGestureHelp);
+                  keyboardIsVisible: keyboardIsVisible,
+                  showGestureHelp: _showGestureHelp,
+                  // questi tasti li ha già la tastiera per Duo
+                  nascosti: _tastieraDuo && !keyboardIsVisible);
             }),
             SizedBox(
               width: 0,
@@ -1015,12 +1083,15 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 class KeyHelpTools extends StatefulWidget {
   final bool keyboardIsVisible;
   final bool showGestureHelp;
+  final bool nascosti;
 
   /// need to show by external request, etc [keyboardIsVisible] or [changeTouchMode]
   bool get requestShow => keyboardIsVisible || showGestureHelp;
 
   KeyHelpTools(
-      {required this.keyboardIsVisible, required this.showGestureHelp});
+      {required this.keyboardIsVisible,
+      required this.showGestureHelp,
+      this.nascosti = false});
 
   @override
   State<KeyHelpTools> createState() => _KeyHelpToolsState();
@@ -1078,12 +1149,15 @@ class _KeyHelpToolsState extends State<KeyHelpTools> {
         (inputModel.alt && !keyboard.isAltPressed) ||
         (inputModel.shift && !keyboard.isShiftPressed) ||
         (inputModel.command && !keyboard.isMetaPressed);
-    if (!_pin && !hasTouchModifier && !widget.requestShow) {
+    if (widget.nascosti ||
+        (!_pin && !hasTouchModifier && !widget.requestShow)) {
       gFFI.cursorModel
           .keyHelpToolsVisibilityChanged(null, widget.keyboardIsVisible);
       return Offstage();
     }
     final size = MediaQuery.of(context).size;
+    // CondividOS: su schermi larghi i gruppi stanno di seguito, e resta più posto per il desktop
+    final aCapo = [if (size.width < 600) SizedBox(width: 9999)];
 
     final pi = gFFI.ffiModel.pi;
     final isMac = pi.platform == kPeerPlatformMacOS;
@@ -1135,7 +1209,7 @@ class _KeyHelpToolsState extends State<KeyHelpTools> {
           active: _more),
     ];
     final fn = <Widget>[
-      SizedBox(width: 9999),
+      ...aCapo,
     ];
     for (var i = 1; i <= 12; ++i) {
       final name = 'F$i';
@@ -1144,7 +1218,7 @@ class _KeyHelpToolsState extends State<KeyHelpTools> {
       }));
     }
     final more = <Widget>[
-      SizedBox(width: 9999),
+      ...aCapo,
       wrap('Esc', () {
         inputModel.inputKey('VK_ESCAPE');
       }),
@@ -1191,7 +1265,7 @@ class _KeyHelpToolsState extends State<KeyHelpTools> {
       wrap('Enter', () {
         inputModel.inputKey('VK_ENTER');
       }),
-      SizedBox(width: 9999),
+      ...aCapo,
       wrap('', () {
         inputModel.inputKey('VK_LEFT');
       }, icon: Icons.keyboard_arrow_left),
@@ -1222,8 +1296,10 @@ class _KeyHelpToolsState extends State<KeyHelpTools> {
     return Container(
         key: _key,
         color: Color(0xAA000000),
+        // CondividOS: su iOS il posto per la barra di stato lo lascia già il SafeArea
         padding: EdgeInsets.only(
-            top: _keyboardVisibilityController.isVisible ? 24 : 4, bottom: 8),
+            top: _keyboardVisibilityController.isVisible && !isIOS ? 24 : 4,
+            bottom: 8),
         child: Wrap(
           spacing: space,
           runSpacing: space,

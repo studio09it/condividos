@@ -26,6 +26,7 @@ import LocalAuthentication
     self.window = window
     GeneratedPluginRegistrant.register(with: self)
     registraBlocco()
+    osservaCerniera()
     var launchOptions: [UIApplication.LaunchOptionsKey: Any] = [:]
     if let launchURL = launchURL {
       launchOptions[.url] = launchURL
@@ -63,6 +64,23 @@ import LocalAuthentication
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  // CondividOS: dice al layout quando l'iPhone Duo è semiaperto (lib/models/state_model.dart).
+  // Flutter su iOS non lo sa. La CI compila anche con SDK che non hanno ancora UIHingeInteraction.
+  private func osservaCerniera() {
+    #if canImport(UIKit, _version: 9127.0.85)
+      guard #available(iOS 27.1, *),
+        let vista = window?.rootViewController?.view,
+        let registrar = registrar(forPlugin: "CondividOSCerniera")
+      else { return }
+      let canale = FlutterMethodChannel(
+        name: "it.condividos/cerniera", binaryMessenger: registrar.messenger())
+      vista.addInteraction(
+        UIHingeInteraction { _, update in
+          canale.invokeMethod("semiaperto", arguments: update.hinge?.status == .partiallyOpen)
+        })
+    #endif
   }
 
   public func dummyMethodToEnforceBundling() {

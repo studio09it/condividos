@@ -25,6 +25,11 @@ class StateGlobal {
 
   final isPortrait = false.obs;
 
+  // CondividOS: iPhone Duo semiaperto (ios/Runner/AppDelegate.swift). Tenuto in verticale ha la
+  // piega orizzontale a metà schermo e si usa come un portatile: desktop sopra, tastiera sotto.
+  final duoSemiaperto = false.obs;
+  bool get duoPortatile => duoSemiaperto.value && isPortrait.value;
+
   final updateUrl = ''.obs;
 
   String _inputSource = '';

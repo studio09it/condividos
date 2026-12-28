@@ -2336,7 +2336,11 @@ class CanvasModel with ChangeNotifier {
   static double get bottomToEdge =>
       isDesktop ? windowBorderWidth + kDragToResizeAreaPadding.bottom : 0;
 
-  Size getSize() {
+  /// CondividOS: altezza della barra delle app quando è sopra la tastiera, altrimenti 0
+  double altezzaBarraApp = 0;
+
+  /// [conTastiera] false: lo spazio che ci sarebbe con la tastiera chiusa
+  Size getSize({bool conTastiera = true}) {
     final mediaData = MediaQueryData.fromView(ui.window);
     final size = mediaData.size;
     // If minimized, w or h may be negative here.
@@ -2347,10 +2351,21 @@ class CanvasModel with ChangeNotifier {
       w = w - mediaData.padding.left - mediaData.padding.right;
       // Vertically, subtract the bottom keyboard inset (viewInsets.bottom) and any
       // bottom overlay (e.g. key-help tools) so the canvas is not covered.
-      h = h -
-          mediaData.viewInsets.bottom -
-          (parent.target?.cursorModel.keyHelpToolsRectToAdjustCanvas?.bottom ??
-              0);
+      if (stateGlobal.duoPortatile) {
+        h = h / 2; // CondividOS: la piega è a metà e il desktop sta sopra
+      } else if (conTastiera) {
+        // CondividOS: chiudendola mentre sta ancora salendo, iOS continua a darne l'altezza
+        final aperta = !isIOS ||
+            parent.target?.cursorModel.lastKeyboardIsVisible == true ||
+            parent.target?.chatModel.inputNode.hasFocus == true;
+        h = h - (aperta ? mediaData.viewInsets.bottom : 0) - altezzaBarraApp;
+      }
+      if (conTastiera) {
+        h = h -
+            (parent.target?.cursorModel.keyHelpToolsRectToAdjustCanvas
+                    ?.bottom ??
+                0);
+      }
       // Orientation-specific handling:
       //  - Portrait: additionally subtract top padding (e.g. status bar / notch)
       //  - Landscape: does not subtract mediaData.padding.top/bottom (home indicator auto-hides)
@@ -2391,10 +2406,12 @@ class CanvasModel with ChangeNotifier {
     updateSize();
     final displayWidth = getDisplayWidth();
     final displayHeight = getDisplayHeight();
+    // CondividOS: aprire la tastiera non cambia la scala, nemmeno se poi si ruota il telefono
+    final senzaTastiera = getSize(conTastiera: false);
     final viewStyle = ViewStyle(
       style: style,
-      width: size.width,
-      height: size.height,
+      width: senzaTastiera.width,
+      height: senzaTastiera.height,
       displayWidth: displayWidth,
       displayHeight: displayHeight,
     );
@@ -2414,6 +2431,11 @@ class CanvasModel with ChangeNotifier {
     }
     _lastViewStyle = viewStyle;
     _scale = viewStyle.scale;
+    // CondividOS: la posizione salvata prima della tastiera non vale più, vedi
+    // restoreMobileOffsetAfterSoftKeyboard
+    _timerMobileRestoreCanvasOffset?.cancel();
+    _offsetBeforeMobileSoftKeyboard = null;
+    isMobileCanvasChanged = false;
 
     // Apply custom scale percent when in Custom mode
     if (style == kRemoteViewStyleCustom) {
@@ -2772,6 +2794,7 @@ class CanvasModel with ChangeNotifier {
     _y = 0;
     _scale = 1.0;
     _locked = false;
+    _misuraFinestra = null;
     _lastViewStyle = ViewStyle.defaultViewStyle();
     _timerMobileFocusCanvasCursor?.cancel();
     _timerMobileRestoreCanvasOffset?.cancel();
@@ -2793,6 +2816,38 @@ class CanvasModel with ChangeNotifier {
                 _vertical.position.extentAfter)
         : 0.0;
     setScrollPercent(percentX, percentY);
+  }
+
+  (Object, double, bool)? _misuraFinestra;
+
+  /// CondividOS: nel build della pagina, riadatta il desktop quando cambia la misura della finestra
+  /// (rotazione, Split View, iPhone Duo aperto o chiuso) o il Duo si piega a portatile.
+  /// Non basta guardare l'orientamento: lo schermo interno del Duo è quasi quadrato. Aprendolo, il
+  /// margine della fotocamera sparisce un attimo dopo la misura: va guardato anche quello.
+  void riadatta(BuildContext context) {
+    final finestra = MediaQuery.sizeOf(context);
+    final misura = (
+      // Su Android la tastiera fa comparire le barre di sistema, che accorciano la finestra:
+      // lì, come prima, conta solo l'orientamento
+      isIOS ? finestra : finestra.aspectRatio > 1,
+      isIOS ? MediaQuery.paddingOf(context).horizontal : 0.0,
+      stateGlobal.duoPortatile
+    );
+    final prima = _misuraFinestra;
+    if (prima == misura) return;
+    _misuraFinestra = misura;
+    final soloMargine = prima?.$1 == misura.$1 && prima?.$3 == misura.$3;
+    Timer(const Duration(milliseconds: 200), () {
+      // Lo zoom fatto a mano si perde ruotando o piegando, non se compare la barra di stato
+      if (soloMargine && _scale != _lastViewStyle.scale) {
+        updateSize();
+        notifyListeners();
+        return;
+      }
+      parent.target?.dialogManager
+          .resetMobileActionsOverlay(ffi: parent.target);
+      updateViewStyle();
+    });
   }
 
   void mobileFocusCanvasCursor() {
@@ -2817,6 +2872,7 @@ class CanvasModel with ChangeNotifier {
     final targetOffset = _offsetBeforeMobileSoftKeyboard;
     final targetScale = _scaleBeforeMobileSoftKeyboard;
     if (targetOffset == null || targetScale == null) {
+      mobileFocusCanvasCursor();
       return;
     }
     _timerMobileRestoreCanvasOffset = Timer(Duration(milliseconds: 100), () {
@@ -3170,6 +3226,14 @@ class CursorModel with ChangeNotifier {
         parent.target?.canvasModel.isMobileCanvasChanged = false;
       } else {
         parent.target?.canvasModel.restoreMobileOffsetAfterSoftKeyboard();
+      }
+    } else if (isMobile && keyboardIsVisible) {
+      // CondividOS: a tastiera aperta è cambiata la sua altezza o quella di questi tasti
+      final canvas = parent.target?.canvasModel;
+      if (canvas != null &&
+          !canvas.isMobileCanvasChanged &&
+          canvas.size != canvas.getSize()) {
+        canvas.mobileFocusCanvasCursor();
       }
     }
     _lastKeyboardIsVisible = keyboardIsVisible;

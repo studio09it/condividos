@@ -61,7 +61,6 @@ class _ViewCameraPageState extends State<ViewCameraPage>
   Timer? _timer;
   bool _showBar = !isWebDesktop;
   bool _showGestureHelp = false;
-  Orientation? _currentOrientation;
   double _viewInsetsBottom = 0;
   final _uniqueKey = UniqueKey();
   Timer? _timerDidChangeMetrics;
@@ -251,15 +250,8 @@ class _ViewCameraPageState extends State<ViewCameraPage>
                   return Container(
                     color: kColorCanvas,
                     child: SafeArea(
-                      child: OrientationBuilder(builder: (ctx, orientation) {
-                        if (_currentOrientation != orientation) {
-                          Timer(const Duration(milliseconds: 200), () {
-                            gFFI.dialogManager
-                                .resetMobileActionsOverlay(ffi: gFFI);
-                            _currentOrientation = orientation;
-                            gFFI.canvasModel.updateViewStyle();
-                          });
-                        }
+                      child: Obx(() {
+                        gFFI.canvasModel.riadatta(context);
                         return Container(
                           color: MyTheme.canvasColor,
                           child: inputModel.isPhysicalMouse.value

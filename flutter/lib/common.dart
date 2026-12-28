@@ -1129,6 +1129,12 @@ class CustomAlertDialog extends StatelessWidget {
     bool tabTapped = false;
     if (isAndroid) gFFI.invokeMethod("enable_soft_keyboard", true);
 
+    // CondividOS: con l'iPhone Duo a portatile il dialogo sta sopra la piega, non a cavallo
+    final media = MediaQuery.of(context);
+    final sottoLaPiega = stateGlobal.duoPortatile
+        ? max(0.0, media.size.height / 2 - media.viewInsets.bottom)
+        : 0.0;
+
     return FocusScope(
       node: scopeNode,
       autofocus: true,
@@ -1155,6 +1161,7 @@ class CustomAlertDialog extends StatelessWidget {
       },
       child: AlertDialog(
           scrollable: true,
+          insetPadding: EdgeInsets.fromLTRB(40, 24, 40, 24 + sottoLaPiega),
           title: title,
           content: ConstrainedBox(
             constraints: contentBoxConstraints,
