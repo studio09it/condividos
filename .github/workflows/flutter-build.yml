@@ -209,6 +209,22 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      - name: Provide unzip for flutter-action
+        # Le immagini Windows di GitHub di dicembre 2026 non hanno più unzip, che flutter-action
+        # chiama come `unzip -q -o archivio -d cartella`: lo sostituisce il tar di Windows.
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/unzip-bin"
+          cat > "$RUNNER_TEMP/unzip-bin/unzip" <<'EOF'
+          #!/bin/bash
+          set -e
+          [ "$#" -eq 5 ] && [ "$1 $2 $4" = "-q -o -d" ] || { echo "unzip: unsupported arguments: $*" >&2; exit 2; }
+          mkdir -p "$5"
+          exec /c/Windows/System32/tar.exe -xf "$3" -C "$5"
+          EOF
+          chmod +x "$RUNNER_TEMP/unzip-bin/unzip"
+          cygpath -w "$RUNNER_TEMP/unzip-bin" >> "$GITHUB_PATH"
+
       - name: Install flutter
         id: flutter
         # arm64 builds with FLUTTER_WINDOWS_ARM_VERSION (>=3.44); x64 stays on FLUTTER_VERSION.
@@ -678,7 +694,7 @@ jobs:
           curl -LJ -o ./Release/sciter.dll https://github.com/c-smile/sciter-sdk/raw/master/bin.win/x32/sciter.dll
           echo "output_folder=./Release" >> $GITHUB_OUTPUT
           curl -LJ -o ./usbmmidd_v2.zip https://github.com/rustdesk-org/rdev/releases/download/usbmmidd_v2/usbmmidd_v2.zip
-          unzip usbmmidd_v2.zip
+          /c/Windows/System32/tar.exe -xf usbmmidd_v2.zip # unzip is no longer on the runner image
           # Do not remove x64 files, because the user may run the 32bit version on a 64bit system.
           # Do not remove ./usbmmidd_v2/deviceinstaller64.exe, as x86 exe cannot install and uninstall drivers when running on x64,
           # we need the x64 exe to install and uninstall the driver.
@@ -844,10 +860,14 @@ jobs:
 
       - name: Install vcpkg dependencies
         run: |
-          if ! $VCPKG_ROOT/vcpkg \
-            install \
-            --triplet ${{ matrix.job.vcpkg-triplet }} \
-            --x-install-root="$VCPKG_ROOT/installed"; then
+          # The macOS runners often lose DNS for a moment; packages already built are kept.
+          vcpkg_install() {
+            $VCPKG_ROOT/vcpkg \
+              install \
+              --triplet ${{ matrix.job.vcpkg-triplet }} \
+              --x-install-root="$VCPKG_ROOT/installed"
+          }
+          if ! { vcpkg_install || { sleep 60; vcpkg_install; } || { sleep 120; vcpkg_install; }; }; then
             find "${VCPKG_ROOT}/" -name "*.log" | while read -r _1; do
               echo "$_1:"
               echo "======"
@@ -989,7 +1009,9 @@ jobs:
 
       - name: Install build runtime
         run: |
-          brew install llvm create-dmg
+          # No `brew install llvm`: Homebrew has no Intel bottles any more and builds it for hours.
+          # bindgen uses Xcode's libclang, as in the iOS job.
+          brew install create-dmg
           # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
           if command -v pkg-config &>/dev/null; then
               echo "pkg-config is already installed"
@@ -1079,10 +1101,14 @@ jobs:
 
       - name: Install vcpkg dependencies
         run: |
-          if ! $VCPKG_ROOT/vcpkg \
-            install \
-            --triplet ${{ matrix.job.vcpkg-triplet }} \
-            --x-install-root="$VCPKG_ROOT/installed"; then
+          # The macOS runners often lose DNS for a moment; packages already built are kept.
+          vcpkg_install() {
+            $VCPKG_ROOT/vcpkg \
+              install \
+              --triplet ${{ matrix.job.vcpkg-triplet }} \
+              --x-install-root="$VCPKG_ROOT/installed"
+          }
+          if ! { vcpkg_install || { sleep 60; vcpkg_install; } || { sleep 120; vcpkg_install; }; }; then
             find "${VCPKG_ROOT}/" -name "*.log" | while read -r _1; do
               echo "$_1:"
               echo "======"
