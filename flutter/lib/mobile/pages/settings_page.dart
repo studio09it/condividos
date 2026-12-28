@@ -723,6 +723,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
     final hideSecuritySettings =
         bind.mainGetBuildinOption(key: kOptionHideSecuritySetting) == 'Y';
     final settings = SettingsList(
+      contentPadding: _marginiElenco(context),
       // Scuro con le superfici del sito, non il nero puro di iOS
       darkTheme: const SettingsThemeData(
         settingsListBackground: MyTheme.nero,
@@ -1159,6 +1160,10 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
   }
 }
 
+/// I margini di SettingsList (20 sopra e sotto su iOS) più quelli di tacca e orologio ai lati.
+EdgeInsets _marginiElenco(BuildContext context) => MediaQuery.paddingOf(context)
+    .copyWith(top: isIOS ? 20 : 0, bottom: isIOS ? 20 : 0);
+
 void showLanguageSettings(OverlayDialogManager dialogManager) async {
   try {
     final langs = json.decode(await bind.mainGetLangs()) as List<dynamic>;
@@ -1296,7 +1301,7 @@ class __DisplayPageState extends State<_DisplayPage> {
         title: Text(translate('Display Settings')),
         centerTitle: true,
       ),
-      body: SettingsList(sections: [
+      body: SettingsList(contentPadding: _marginiElenco(context), sections: [
         SettingsSection(
           tiles: [
             _getPopupDialogRadioEntry(
@@ -1411,7 +1416,7 @@ class __ManageTrustedDevicesState extends State<_ManageTrustedDevices> {
                     }))
         ],
       ),
-      body: FutureBuilder(
+      body: SafeArea(top: false, bottom: false, child: FutureBuilder(
           future: TrustedDevice.get(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -1423,7 +1428,7 @@ class __ManageTrustedDevicesState extends State<_ManageTrustedDevices> {
             final devices = snapshot.data as List<TrustedDevice>;
             trustedDevices = devices.obs;
             return trustedDevicesTable(trustedDevices, selectedDevices);
-          }),
+          })),
     );
   }
 }

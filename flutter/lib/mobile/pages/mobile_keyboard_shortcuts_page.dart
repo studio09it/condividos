@@ -50,12 +50,12 @@ class _MobileKeyboardShortcutsPageState
           ),
         ],
       ),
-      body: KeyboardShortcutsPageBody(
+      body: SafeArea(top: false, bottom: false, child: KeyboardShortcutsPageBody(
         key: _bodyKey,
         compact: false,
         editButtonHint: translate('shortcut-mobile-physical-keyboard-tip'),
         headerBanner: _PhysicalKeyboardHintBanner(theme: theme),
-      ),
+      )),
     );
   }
 }

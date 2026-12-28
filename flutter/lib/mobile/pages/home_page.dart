@@ -117,7 +117,14 @@ class HomePageState extends State<HomePage> {
               }
             }),
           )),
-          body: _pages.elementAt(_selectedIndex),
+          // Di lato: su iPhone Duo chiuso ci sono fotocamera, ora e Wi-Fi, in orizzontale la tacca
+          // (le Impostazioni hanno uno sfondo loro: arrivano al bordo e rientrano da sole)
+          body: SafeArea(
+              top: false,
+              bottom: false,
+              left: _pages.elementAt(_selectedIndex) is! SettingsPage,
+              right: _pages.elementAt(_selectedIndex) is! SettingsPage,
+              child: _pages.elementAt(_selectedIndex)),
         ));
   }
 

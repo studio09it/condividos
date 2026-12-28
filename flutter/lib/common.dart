@@ -1161,7 +1161,9 @@ class CustomAlertDialog extends StatelessWidget {
       },
       child: AlertDialog(
           scrollable: true,
-          insetPadding: EdgeInsets.fromLTRB(40, 24, 40, 24 + sottoLaPiega),
+          // di lato: fuori da fotocamera e orologio dell'iPhone Duo chiuso, e dalla tacca
+          insetPadding: EdgeInsets.fromLTRB(max(40.0, media.padding.left), 24,
+              max(40.0, media.padding.right), 24 + sottoLaPiega),
           title: title,
           content: ConstrainedBox(
             constraints: contentBoxConstraints,
