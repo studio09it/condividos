@@ -99,23 +99,22 @@ class _ConnectionPageState extends State<ConnectionPage> {
         )
       ],
     ).marginOnly(top: 2, left: 10, right: 10);
-    return LayoutBuilder(builder: (context, c) {
-      // iPad largo: computer a sinistra, dettaglio con le azioni a destra.
-      // Più stretto: una colonna centrata come le Impostazioni.
-      dueColonne = c.maxWidth >= 900;
-      if (!dueColonne) {
-        return Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-              constraints: kMobilePageConstraints, child: colonna),
-        );
-      }
-      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(width: 420, child: colonna),
-        const VerticalDivider(width: 1),
-        Expanded(child: Obx(() => _buildDettaglio(peerInDettaglio.value))),
-      ]);
-    });
+    // iPad largo e iPhone Duo aperto: computer a sinistra, dettaglio con le azioni a destra.
+    // Più stretto: una colonna centrata come le Impostazioni.
+    // Conta tutta la finestra, compresa la fascia che il Duo tiene per l'ora.
+    dueColonne = MediaQuery.sizeOf(context).width >= 900;
+    if (!dueColonne) {
+      return Align(
+        alignment: Alignment.topCenter,
+        child:
+            ConstrainedBox(constraints: kMobilePageConstraints, child: colonna),
+      );
+    }
+    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(width: 420, child: colonna),
+      const VerticalDivider(width: 1),
+      Expanded(child: Obx(() => _buildDettaglio(peerInDettaglio.value))),
+    ]);
   }
 
   Widget _buildDettaglio((Peer, PeerTabIndex)? scelto) {
