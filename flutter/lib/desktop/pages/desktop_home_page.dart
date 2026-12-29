@@ -13,10 +13,10 @@ import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
-import 'package:flutter_hbb/desktop/widgets/update_progress.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
+import 'package:flutter_hbb/utils/http_service.dart' as http;
 import 'package:flutter_hbb/utils/multi_window_manager.dart';
 import 'package:flutter_hbb/utils/platform_channel.dart';
 import 'package:get/get.dart';
@@ -34,6 +34,14 @@ class DesktopHomePage extends StatefulWidget {
 }
 
 const borderColor = Color(0xFF2F65BA);
+
+/// True se [sito], letto dalla rete, è un numero di versione più alto di [installata].
+/// Non usa versionCmp perché passa da Rust, che nei test Dart non c'è.
+bool versionePiuAlta(String sito, String installata) {
+  String chiave(String v) => v.split('.').map((n) => n.padLeft(5, '0')).join();
+  return RegExp(r'^\d+\.\d+\.\d+$').hasMatch(sito) &&
+      chiave(sito).compareTo(chiave(installata)) > 0;
+}
 
 class _DesktopHomePageState extends State<DesktopHomePage>
     with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
@@ -56,6 +64,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   var restartForPermissions = false;
   Timer? _updateTimer;
   bool isCardClosed = false;
+  // CondividOS: la versione sul sito, solo se è più alta di questa
+  final _versioneNuova = ''.obs;
+  Timer? _versioneTimer;
 
   final RxBool _editHover = false.obs;
   final RxBool _block = false.obs;
@@ -96,7 +107,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       if (!bind.isDisableAccount()) buildPianoCard(context),
       FutureBuilder<Widget>(
         future: Future.value(
-            Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
+            Obx(() => buildHelpCards(_versioneNuova.value))),
         builder: (_, data) {
           if (data.hasData) {
             if (isIncomingOnly) {
@@ -614,7 +625,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
-  Widget buildHelpCards(String updateUrl) {
+  Widget buildHelpCards(String versioneNuova) {
     if (isWindows &&
         !bind.isDisableInstallation() &&
         bind.mainIsInstalled() &&
@@ -626,31 +637,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         await start_service(true);
       });
     }
-    if (!bind.isCustomClient() &&
-        updateUrl.isNotEmpty &&
-        !isCardClosed &&
-        bind.mainUriPrefixSync().contains('rustdesk')) {
-      final isToUpdate = (isWindows || isMacOS) && bind.mainIsInstalled();
-      String btnText = isToUpdate ? 'Update' : 'Download';
-      GestureTapCallback onPressed = () async {
-        final Uri url = Uri.parse('https://condividos.com/download');
-        await launchUrl(url);
-      };
-      if (isToUpdate) {
-        onPressed = () {
-          handleUpdate(updateUrl);
-        };
-      }
+    if (versioneNuova.isNotEmpty && !isCardClosed) {
       return buildInstallCard(
           "Status",
-          "${translate("new-version-of-{${bind.mainGetAppNameSync()}}-tip")} (${bind.mainGetNewVersion()}).",
-          btnText,
-          onPressed,
-          closeButton: true,
-          help: isToUpdate ? 'Changelog' : null,
-          link: isToUpdate
-              ? 'https://github.com/rustdesk/rustdesk/releases/tag/${bind.mainGetNewVersion()}'
-              : null);
+          "${translate("new-version-of-{${bind.mainGetAppNameSync()}}-tip")} ($versioneNuova).",
+          "Download",
+          _apriScarica,
+          closeButton: true);
     }
     if (systemError.isNotEmpty) {
       return buildInstallCard("", systemError, "", () {});
@@ -779,6 +772,39 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       ).marginAll(14);
     }
     return Container();
+  }
+
+  // Accanto a ogni file del sito c'è la sua versione (server/sito/aggiorna-download.py
+  // nel progetto CondividOS). La richiesta non porta dati; se il sito non risponde
+  // non si vede niente e si riprova il giorno dopo.
+  Future<void> _cercaVersioneNuova() async {
+    final file = isWindows
+        ? 'CondividOS-setup.exe'
+        : isLinux
+            ? 'condividos_amd64.deb'
+            : Platform.version.contains('arm64')
+                ? 'CondividOS-AppleSilicon.dmg'
+                : 'CondividOS-Intel.dmg';
+    try {
+      final r = await http
+          .get(Uri.parse('https://condividos.com/download/$file.txt'));
+      final sito = r.statusCode == 200 ? r.body.trim() : '';
+      _versioneNuova.value =
+          versionePiuAlta(sito, await bind.mainGetVersion()) ? sito : '';
+    } catch (e) {
+      debugPrint('Versione sul sito: $e');
+    }
+  }
+
+  // "Scarica" del sito nella lingua dell'app, in inglese se il sito non ce l'ha
+  void _apriScarica() {
+    final scelta = bind.mainGetLocalOption(key: kCommConfKeyLang);
+    final lingua =
+        (scelta.isEmpty ? localeName : scelta).split(RegExp('[-_]')).first;
+    const altre = ['de', 'fr', 'es', 'pt', 'nl', 'pl', 'ro', 'cs', 'sv', 'el'];
+    launchUrl(Uri.parse(lingua == 'it'
+        ? 'https://condividos.com/#scarica'
+        : 'https://condividos.com/${altre.contains(lingua) ? lingua : 'en'}/#download'));
   }
 
   // Chiede il primo permesso che manca per ricevere assistenza e apre la sua
@@ -980,6 +1006,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         }
       }
     });
+    _versioneTimer =
+        periodic_immediate(const Duration(days: 1), _cercaVersioneNuova);
     Get.put<RxBool>(svcStopped, tag: 'stop-service');
     rustDeskWinManager.registerActiveWindowListener(onActiveWindowChanged);
 
@@ -1108,6 +1136,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     _uniLinksSubscription?.cancel();
     Get.delete<RxBool>(tag: 'stop-service');
     _updateTimer?.cancel();
+    _versioneTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
