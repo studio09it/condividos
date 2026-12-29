@@ -233,9 +233,9 @@ class _InstallPageBodyState extends State<_InstallPageBody>
                           InkWell(
                             hoverColor: Colors.transparent,
                             onTap: () => launchUrlString(
-                                'https://condividos.com/privacy.html'),
+                                'https://condividos.com/condizioni.html'),
                             child: Tooltip(
-                              message: 'https://condividos.com/privacy.html',
+                              message: 'https://condividos.com/condizioni.html',
                               child: Row(children: [
                                 Icon(Icons.launch_outlined, size: 16)
                                     .marginOnly(right: 5),

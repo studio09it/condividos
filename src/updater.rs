@@ -193,6 +193,11 @@ fn check_update(manually: bool) -> ResultType<()> {
     if !manually {
         return Ok(());
     }
+    // CondividOS: da qui si scarica e si avvia il programma di RustDesk. La voce nelle
+    // impostazioni è nascosta, ma chi l'aveva accesa ha ancora l'opzione salvata.
+    if !manually && crate::is_custom_client() {
+        return Ok(());
+    }
     #[cfg(target_os = "windows")]
     let update_msi = crate::platform::is_msi_installed()? && !crate::is_custom_client();
     #[cfg(not(target_os = "windows"))]

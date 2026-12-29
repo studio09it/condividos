@@ -675,19 +675,17 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       }
       if (!(isOutgoingOnly || bind.mainIsCanScreenRecording(prompt: false))) {
         return buildInstallCard(
-            "Permissions", "config_screen", "Configure", _apriPermessiMac,
-            help: 'Help', link: translate("doc_mac_permission"));
+            "Permissions", "config_screen", "Configure", _apriPermessiMac);
       } else if (!isOutgoingOnly && !bind.mainIsProcessTrusted(prompt: false)) {
         return buildInstallCard(
-            "Permissions", "config_acc", "Configure", _apriPermessiMac,
-            help: 'Help', link: translate("doc_mac_permission"));
+            "Permissions", "config_acc", "Configure", _apriPermessiMac);
       } else if (!restartForPermissions &&
           !bind.mainIsCanInputMonitoring(prompt: false)) {
         return buildInstallCard("Permissions", "config_input", "Configure",
             () async {
           bind.mainIsCanInputMonitoring(prompt: true);
           setState(() => restartForPermissions = true);
-        }, help: 'Help', link: translate("doc_mac_permission"));
+        });
       } else if (restartForPermissions) {
         return buildInstallCard(
             "Permissions", "config_restart", "Restart", restartMacApp);

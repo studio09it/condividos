@@ -703,7 +703,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Terminal", "Terminale"),
         ("Enable terminal", "Abilita terminale"),
         ("New tab", "Nuova scheda"),
-        ("Keep terminal sessions on disconnect", "Quando disconetti mantieni attiva sessione terminale"),
+        ("Keep terminal sessions on disconnect", "Quando disconnetti mantieni attiva sessione terminale"),
         ("Terminal (Run as administrator)", "Terminale (esegui come amministratore)"),
         ("terminal-admin-login-tip", "Inserisci il nome utente e la password dell'amministratore del lato controllato."),
         ("Failed to get user token.", "Impossibile ottenere il token utente."),
@@ -887,5 +887,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         // CondividOS: nessuna connessione, si riprova da soli
         ("offline-title", "Nessuna connessione"),
         ("offline-tip", "CondividOS riprova da solo appena torna la connessione."),
+        // CondividOS: errori della finestra di accesso
+        ("Unknown Error", "Errore sconosciuto"),
+        ("Failed, bad response from server", "Accesso non riuscito: risposta non valida dal server"),
+        ("Failed, bad tfa type from server", "Accesso non riuscito: tipo di verifica 2FA non valido"),
     ].iter().cloned().collect();
 }

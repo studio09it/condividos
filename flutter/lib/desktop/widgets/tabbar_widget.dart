@@ -476,6 +476,8 @@ class _DesktopTabState extends State<DesktopTab>
     }
 
     if (await _isLinuxWindowClosed()) return;
+    // Mac, finestra di chi riceve: decide DesktopServerPage.onWindowClose, che prima chiede
+    if (isMacOS && tabType == DesktopTabType.cm) return;
 
     await _saveFrame(flush: true);
 

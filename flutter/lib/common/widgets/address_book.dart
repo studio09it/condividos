@@ -865,7 +865,8 @@ class AddressBookTag extends StatelessWidget {
         }
       }),
       getEntry(translate("Delete"), () {
-        gFFI.abModel.deleteTag(name);
+        deleteConfirmDialog(() => gFFI.abModel.deleteTag(name),
+            '${translate('Delete')} "$name"?');
         Future.delayed(Duration.zero, () => Get.back());
       }),
     ];

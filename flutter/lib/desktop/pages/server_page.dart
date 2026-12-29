@@ -49,9 +49,14 @@ class _DesktopServerPageState extends State<DesktopServerPage>
     };
   }
 
+  // La domanda è aperta: il pulsante rosso del Mac le resta sopra e si può ripremere
+  bool _confirmingClose = false;
+
   @override
   void initState() {
     windowManager.addListener(this);
+    // Se no il pulsante rosso chiude la finestra prima della domanda di onWindowClose
+    if (isMacOS) windowManager.setPreventClose(true);
     super.initState();
   }
 
@@ -62,7 +67,20 @@ class _DesktopServerPageState extends State<DesktopServerPage>
   }
 
   @override
-  void onWindowClose() {
+  void onWindowClose() async {
+    // CondividOS: il pulsante rosso del Mac arriva qui senza passare da
+    // handleWindowCloseButton, quindi la domanda si fa qui. Se non c'è più nessuno
+    // collegato la finestra si chiude da sola, anche con la domanda ancora aperta.
+    if (isMacOS &&
+        gFFI.serverModel.clients.any((c) => c.authorized && !c.disconnected) &&
+        option2bool(kOptionEnableConfirmClosingTabs,
+            bind.mainGetLocalOption(key: kOptionEnableConfirmClosingTabs))) {
+      if (_confirmingClose) return;
+      _confirmingClose = true;
+      final confirmed = await closeConfirmDialog();
+      _confirmingClose = false;
+      if (!confirmed) return;
+    }
     // Other platforms keep the old behaviour exactly: the ambiguity this guards against is a
     // Linux session logout, which closes every window in the session.
     final byOperator = _cmClosedByOperator || !isLinux;

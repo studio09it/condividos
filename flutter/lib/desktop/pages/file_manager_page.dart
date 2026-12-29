@@ -1473,7 +1473,8 @@ class _FileManagerViewState extends State<FileManagerView> {
     final isCtrlDown = RawKeyboard.instance.keysPressed
             .contains(LogicalKeyboardKey.controlLeft) ||
         RawKeyboard.instance.keysPressed
-            .contains(LogicalKeyboardKey.controlRight);
+            .contains(LogicalKeyboardKey.controlRight) ||
+        (isMacOS && HardwareKeyboard.instance.isMetaPressed);
     final isShiftDown = RawKeyboard.instance.keysPressed
             .contains(LogicalKeyboardKey.shiftLeft) ||
         RawKeyboard.instance.keysPressed
