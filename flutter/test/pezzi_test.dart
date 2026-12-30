@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsNode;
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/shared_state.dart';
@@ -679,6 +680,50 @@ void main() {
     await su(t.getCenter(find.byType(Tocco)), 'Dentro');
     await su(Offset.zero, null);
     await _mouse!.removePointer();
+  });
+
+  testWidgets('dove la linea non è uniforme le frecce non si fermano',
+      (t) async {
+    final voce = t.ensureSemantics();
+    var v = 1000.0;
+    late StateSetter rifai;
+    await _monta(t, StatefulBuilder(builder: (_, su) {
+      rifai = su;
+      return SizedBox(
+          width: 356,
+          child: Cursore(
+              nome: 'Dimensione',
+              dire: 'Dimensione',
+              valore: v,
+              da: 5,
+              a: 1000,
+              terzo: 100,
+              scritto: (x) => '${x.round()}%',
+              vai: (x) => su(() => v = x)));
+    }));
+    SemanticsNode nodo() => t.getSemantics(find.byType(Slider));
+    for (final (fai, fondo) in [
+      (SemanticsAction.decrease, 5.0),
+      (SemanticsAction.increase, 1000.0)
+    ]) {
+      var cento = false;
+      while (v != fondo) {
+        final prima = v;
+        nodo().owner!.performAction(nodo().id, fai);
+        await t.pump();
+        expect((v - prima).sign, (fondo - prima).sign, reason: 'da $prima');
+        expect(nodo().getSemanticsData().value, '${v.round()}%');
+        cento |= v == 100;
+      }
+      expect(cento, isTrue);
+    }
+    // con − e + il valore può stare fra due tacche: si sente quello scritto
+    for (final x in [101.0, 103.0, 150.0, 203.0, 999.0]) {
+      rifai(() => v = x);
+      await t.pump();
+      expect(nodo().getSemanticsData().value, '${x.round()}%');
+    }
+    voce.dispose();
   });
 
   testWidgets('i comandi stanno anche in poco posto', (t) async {

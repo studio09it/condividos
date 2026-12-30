@@ -47,10 +47,12 @@ String _motivo(Object? error) =>
 
 Future<bool> _needsDirectoryWarning(String directoryPath) async {
   // CondividOS: fino alla 1.5.6 il programma installato si chiamava ancora
-  // rustdesk.exe, e l'app non lo riconosce
+  // rustdesk.exe, e l'app non lo riconosce. Il nome della cartella dice che è
+  // il nostro: Windows può proporre anche quella di un vecchio RustDesk
   if (path.equals(directoryPath, bind.installInstallPath()) &&
       (bind.mainIsInstalled() ||
-          await File(path.join(directoryPath, 'rustdesk.exe')).exists())) {
+          path.equals(path.basename(directoryPath), appName) &&
+              await File(path.join(directoryPath, 'rustdesk.exe')).exists())) {
     return false;
   }
   final directory = Directory(directoryPath);

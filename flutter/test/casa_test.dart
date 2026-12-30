@@ -599,6 +599,33 @@ void main() {
     gFFI.dialogManager.dismissAll();
   });
 
+  prova('nascosta la raccolta aperta, quella che ne prende il posto si cerca',
+      (t) async {
+    final m = gFFI.peerTabModel;
+    final via = [PeerTabIndex.recent.index, PeerTabIndex.fav.index];
+    addTearDown(() {
+      for (final i in via) {
+        m.setTabVisible(i, true);
+      }
+    });
+    await apriFinestra(t, const Size(1000, 680));
+    await gira(t);
+    await t.tap(find.text(Finto.traduci('View mode')));
+    await gira(t);
+    await t.tap(find.text(Finto.traduci('Collections to show')));
+    await gira(t);
+    finto.chiamate.clear();
+    for (final i in via) {
+      m.setTabVisible(i, false);
+    }
+    await gira(t);
+    await t.tap(find.text(Finto.traduci('Done')));
+    await gira(t);
+    expect(m.currentTab, PeerTabIndex.lan.index);
+    expect([for (final (nome, _) in finto.chiamate) nome],
+        containsAll(['mainLoadLanPeers', 'mainDiscover']));
+  });
+
   prova('eliminata l\'etichetta con cui si filtra, si rivedono tutti',
       (t) async {
     rubrica();

@@ -532,10 +532,21 @@ void main() {
     // fino alla 1.5.6 il programma installato aveva un altro nome, e per l'app
     // non c'è: la cartella è la sua lo stesso
     finto.chiamate.clear();
+    final nostra = '$dove/CondividOS';
+    File('$nostra/rustdesk.exe')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('x');
+    await installa(t, dove: nostra);
+    await premi(t, 'Install');
+    expect(installato(), (' startmenu desktopicon', nostra));
+    // quella di un vecchio RustDesk invece non è nostra
+    finto.chiamate.clear();
     File('$dove/rustdesk.exe').writeAsStringSync('x');
     await installa(t, dove: dove);
     await premi(t, 'Install');
-    expect(installato(), (' startmenu desktopicon', dove));
+    expect(testo('Install in this folder?'), findsOneWidget);
+    await premi(t, 'Cancel');
+    expect(installato(), null);
   });
 
   prova('una cartella che non si può leggere ferma tutto', (t) async {
