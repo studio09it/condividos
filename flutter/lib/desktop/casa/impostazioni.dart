@@ -29,7 +29,8 @@ class Imp {
       this.serve = 0,
       this.vai,
       this.valore = ''})
-      : pezzo = null;
+      : pezzo = null,
+        libera = false;
 
   /// Una riga diversa dalle altre; [titolo] serve solo a trovarla cercando.
   const Imp.pezzo(
@@ -40,7 +41,22 @@ class Imp {
         comandi = null,
         serve = 0,
         vai = null,
-        valore = '';
+        valore = '',
+        libera = false;
+
+  /// La stessa riga, che si cambia anche se la sua sezione è bloccata: nella
+  /// versione di prima stava in una pagina senza lucchetto.
+  Imp.libera(Imp r)
+      : titolo = r.titolo,
+        sotto = r.sotto,
+        firma = r.firma,
+        parole = r.parole,
+        comandi = r.comandi,
+        serve = r.serve,
+        vai = r.vai,
+        valore = r.valore,
+        pezzo = r.pezzo,
+        libera = true;
 
   /// Cos'è, in due parole, e una spiegazione solo se serve.
   final String titolo, sotto;
@@ -62,6 +78,7 @@ class Imp {
   final VoidCallback? vai;
   final String valore;
   final Widget Function(BuildContext context, bool ferma)? pezzo;
+  final bool libera;
 }
 
 /// Righe con un titolo sopra.
@@ -70,7 +87,8 @@ class SezioneImp {
   final String titolo;
   final List<Imp> righe;
 
-  /// Con l'app installata si cambia solo dopo aver sbloccato.
+  /// Con l'app installata si cambia solo dopo aver sbloccato, a parte le righe
+  /// libere.
   final bool protetta;
 }
 
@@ -490,7 +508,7 @@ class _ImpostazioniState extends State<Impostazioni>
     final parti = <Widget>[];
     var daSbloccare = false;
     void sezione(SezioneImp s) {
-      final chiusa = _bloccate && s.protetta;
+      final chiusa = _bloccate && s.protetta && !s.righe.every((r) => r.libera);
       daSbloccare |= chiusa;
       parti.add(Padding(
           padding: const EdgeInsets.only(top: 26),
@@ -511,7 +529,7 @@ class _ImpostazioniState extends State<Impostazioni>
           for (final r in s.righe) {
             if (senzaAccenti('${r.titolo} ${r.sotto} ${r.parole} ${s.titolo}')
                 .contains(cerca)) {
-              (s.protetta && _bloccate ? protette : libere).add(r);
+              (s.protetta && _bloccate && !r.libera ? protette : libere).add(r);
             }
           }
         }
@@ -651,8 +669,8 @@ final _semplici = {
     for (final c in g.split('').skip(1)) c: g[0]
 };
 
-/// Una sezione, con il lucchetto se va sbloccata: allora un clic qualsiasi
-/// chiede di farlo.
+/// Una sezione, con il lucchetto se va sbloccata: allora un clic su una riga
+/// che non è libera chiede di farlo.
 class RiquadroImp extends StatelessWidget {
   const RiquadroImp(this.sezione,
       {Key? key, this.ferma = false, this.lucchetto = false, this.sblocca})
@@ -680,7 +698,7 @@ class RiquadroImp extends StatelessWidget {
                 decoration: BoxDecoration(
                     border:
                         i == 0 ? null : Border(top: BorderSide(color: c.ln))),
-                child: r.pezzo?.call(context, ferma) ?? _Riga(r, ferma))
+                child: _riga(context, r))
         ]));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (sezione.titolo.isNotEmpty)
@@ -697,15 +715,20 @@ class RiquadroImp extends StatelessWidget {
                 Icona('lucchetto', lato: 14, colore: c.t2)
               ]
             ])),
-      if (ferma && sblocca != null)
-        GestureDetector(
+      corpo
+    ]);
+  }
+
+  Widget _riga(BuildContext context, Imp r) {
+    final chiusa = ferma && !(lucchetto && r.libera);
+    final riga = r.pezzo?.call(context, chiusa) ?? _Riga(r, chiusa);
+    return chiusa && sblocca != null
+        ? GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: sblocca,
             excludeFromSemantics: true,
-            child: AbsorbPointer(child: corpo))
-      else
-        corpo
-    ]);
+            child: AbsorbPointer(child: riga))
+        : riga;
   }
 }
 

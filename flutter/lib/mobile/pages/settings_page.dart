@@ -866,9 +866,9 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                 }),
         ]),
         if (isAndroid)
-          SettingsSection(title: Text(translate('Hardware Codec')), tiles: [
+          SettingsSection(tiles: [
             SettingsTile.switchTile(
-              title: Text(translate('Enable hardware codec')),
+              title: Text(translate('Hardware Codec')),
               initialValue: _enableHardwareCodec,
               onToggle: isOptionFixed(kOptionEnableHwcodec)
                   ? null

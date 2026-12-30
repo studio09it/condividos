@@ -148,7 +148,7 @@ class _RichiestaState extends State<_Richiesta> with _AppenaComparsa {
               Volto(chi,
                   alto: spazio.maxHeight < 460
                       ? 0
-                      : _aperti || spazio.maxHeight < 520
+                      : _aperti || amministra || spazio.maxHeight < 520
                           ? 104
                           : 134),
               Expanded(
@@ -261,22 +261,20 @@ class _RichiestaState extends State<_Richiesta> with _AppenaComparsa {
                                 duration: durata(context, 200),
                                 child: Icona('giu', lato: 19, colore: c.t))
                           ]))))),
-          if (_aperti)
-            Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Column(children: [
-                  Permessi(chi, cambiati: _ridisegna),
-                  if (amministra)
-                    RigaEntrata('scudo', translate('Administrator permissions'),
-                        sotto: translate(
-                            'Needed to install programs. Windows asks you to confirm.'),
-                        coda: Interruttore(_amministra,
-                            dire: translate('Administrator permissions'),
-                            vai: () => checkClickTime(chi.id, () {
-                                  _amministra = !_amministra;
-                                  _ridisegna();
-                                })))
-                ]))
+          if (_aperti) Permessi(chi, cambiati: _ridisegna),
+          // anche a riquadro chiuso: senza, chi aiuta si ferma davanti alle
+          // finestre protette di Windows
+          if (amministra)
+            RigaEntrata('scudo', translate('Administrator permissions'),
+                sotto: translate(
+                    'Needed to install programs. Windows asks you to confirm.'),
+                coda: Interruttore(_amministra,
+                    dire: translate('Administrator permissions'),
+                    vai: () => checkClickTime(chi.id, () {
+                          _amministra = !_amministra;
+                          _ridisegna();
+                        }))),
+          if (_aperti) const SizedBox(height: 6)
         ]));
   }
 

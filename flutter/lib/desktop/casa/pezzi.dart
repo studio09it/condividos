@@ -271,6 +271,7 @@ class Cursore extends StatelessWidget {
       required this.da,
       required this.a,
       this.passo = 1,
+      this.terzo,
       required this.scritto,
       required this.vai,
       this.fine})
@@ -280,6 +281,10 @@ class Cursore extends StatelessWidget {
   /// Il nome per chi usa un lettore di schermo.
   final String dire;
   final double valore, da, a, passo;
+
+  /// Il valore che sta a un terzo della linea, quando quelli sotto servono più
+  /// degli altri. Senza, la linea è uniforme.
+  final double? terzo;
 
   /// Il valore come si legge: «100%».
   final String Function(double) scritto;
@@ -292,6 +297,17 @@ class Cursore extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Colori.di(context);
     final v = valore.clamp(da, a).toDouble();
+    final t = terzo;
+    // con [terzo] la linea va da 0 a 3, e lui sta a 1
+    double posto(double x) => t == null
+        ? x
+        : x <= t
+            ? (x - da) / (t - da)
+            : 1 + 2 * (x - t) / (a - t);
+    double letta(double p) => t == null
+        ? p
+        : (p <= 1 ? da + p * (t - da) : t + (p - 1) / 2 * (a - t))
+            .roundToDouble();
     // il verde del marchio su fondo chiaro non si stacca abbastanza
     final verde =
         Theme.of(context).brightness == Brightness.dark ? Colori.v : c.vt;
@@ -319,13 +335,17 @@ class Cursore extends StatelessWidget {
                 child: Semantics(
                     label: dire,
                     child: Slider(
-                        value: v,
-                        min: da,
-                        max: a,
-                        divisions: max(1, ((a - da) / passo).round()),
-                        semanticFormatterCallback: scritto,
-                        onChanged: vai,
-                        onChangeEnd: vai == null ? null : fine)))));
+                        value: posto(v),
+                        min: t == null ? da : 0,
+                        max: t == null ? a : 3,
+                        divisions: t == null
+                            ? max(1, ((a - da) / passo).round())
+                            : 300,
+                        semanticFormatterCallback: (p) => scritto(letta(p)),
+                        onChanged: vai == null ? null : (p) => vai!(letta(p)),
+                        onChangeEnd: vai == null
+                            ? null
+                            : (p) => fine?.call(letta(p)))))));
     final letto = Text(scritto(v),
         textAlign: TextAlign.end,
         maxLines: 1,

@@ -67,6 +67,16 @@ void main() {
     expect(viste(5, 1), '5');
   });
 
+  test('una misura salvata uguale alla posizione non vale', () {
+    // le scriveva la 1.5.8 per un computer aperto subito a schermo intero
+    LastWindowPosition? letta(double largo) =>
+        LastWindowPosition.loadFromString(
+            LastWindowPosition(largo, 180, 320, 180, false, true).toString());
+    expect((letta(320)!.width, letta(320)!.height), (null, null));
+    expect((letta(320)!.offsetWidth, letta(320)!.isFullscreen), (320, true));
+    expect((letta(900)!.width, letta(900)!.height), (900, 180));
+  });
+
   test('una scritta ci sta se non si taglia e non si spezza nessuna parola',
       () {
     // nel carattere delle prove ogni lettera è larga quanto è alta

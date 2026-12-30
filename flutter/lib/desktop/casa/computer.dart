@@ -347,9 +347,14 @@ class Riquadro extends _Computer {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Aiuto(
-                                          pc.note.isEmpty
-                                              ? nomePc(pc)
-                                              : '${nomePc(pc)}. ${pc.note}',
+                                          {
+                                            nomePc(pc),
+                                            if (pc.hostname.isNotEmpty)
+                                              pc.hostname,
+                                            if (nomePc(pc) != idIntero(pc.id))
+                                              conId(pc.id),
+                                            if (pc.note.isNotEmpty) pc.note
+                                          }.join('. '),
                                           nome(c)),
                                       Row(children: [
                                         if (acceso != null) ...[
@@ -474,6 +479,11 @@ class Riga extends _Computer {
                           : null,
                       child: Schermo(spento ? null : pc.id, raggio: 7)),
                   SizedBox(width: colonne.mini == 58 ? 13 : 10),
+                  // larghi uguali: i nomi partono tutti dallo stesso punto
+                  SizedBox(
+                      width: 16,
+                      child: Center(child: _Logo(pc.platform, c.t2))),
+                  const SizedBox(width: 8),
                   Flexible(
                       child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,

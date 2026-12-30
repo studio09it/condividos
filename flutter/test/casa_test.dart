@@ -323,11 +323,17 @@ void main() {
         findsOneWidget);
     expect(collegati(), isEmpty);
     gFFI.dialogManager.dismissAll();
+    // un indirizzo o un ID di un altro server non passano dal nostro
+    const altrove = ['192.168.1.20', 'nas.lan:21118', '123456789@altro.it'];
+    for (final dove in altrove) {
+      await scrivi(t, dove);
+    }
+    expect(collegati(), altrove);
     // il giorno dopo il server ne dà altri
     risposta(0);
     await t.pump(const Duration(seconds: 2));
     await scrivi(t, '123456789');
-    expect(collegati(), ['123456789']);
+    expect(collegati().last, '123456789');
   });
 
   prova('il menu dei puntini non copre il suo computer', (t) async {
@@ -453,6 +459,13 @@ void main() {
     expect(alto('Name changed'), greaterThan(500));
   });
 
+  prova('le tessere piccole di prima diventano l\'elenco', (t) async {
+    finto.opzioni[kOptionPeerCardUiType] = '${PeerUiType.tile.index}';
+    await apriFinestra(t, const Size(1000, 680));
+    expect(find.byType(Riquadro), findsNothing);
+    expect(find.byType(Riga), findsWidgets);
+  });
+
   prova('per un lettore di schermo: nome, pulsante e fuoco insieme', (t) async {
     final voce = t.ensureSemantics();
     for (final vista in [PeerUiType.grid, PeerUiType.list]) {
@@ -551,6 +564,39 @@ void main() {
     expect(gFFI.abModel.current.pullError.value, isNotEmpty);
     expect(find.text('Ufficio-Reception'), findsOneWidget);
     expect(find.text('Clienti'), findsWidgets);
+  });
+
+  prova('il tasto destro su un\'etichetta la cambia', (t) async {
+    rubrica();
+    await apriFinestra(t, const Size(1000, 680));
+    await t.tap(find.widgetWithText(Pastiglia, 'Clienti'),
+        buttons: kSecondaryButton);
+    await gira(t);
+    expect(find.text(Finto.traduci('Change the tag')), findsOneWidget);
+    gFFI.dialogManager.dismissAll();
+  });
+
+  prova('anche Recenti si nasconde, l\'ultima raccolta rimasta no', (t) async {
+    final m = gFFI.peerTabModel, tutte = m.visibleEnabledOrderedIndexs;
+    addTearDown(() {
+      for (final i in tutte) {
+        m.setTabVisible(i, true);
+      }
+    });
+    await apriFinestra(t, const Size(1000, 680));
+    raccolteDaMostrare();
+    await gira(t);
+    Interruttore leva(int i) => t.widget(find.byWidgetPredicate((w) =>
+        w is Interruttore &&
+        w.dire == Finto.traduci(nomiRaccolte[PeerTabIndex.values[i]]!)));
+    expect(tutte.first, PeerTabIndex.recent.index);
+    for (final i in tutte.take(tutte.length - 1)) {
+      leva(i).vai!();
+      await gira(t);
+    }
+    expect(m.visibleEnabledOrderedIndexs, [tutte.last]);
+    expect(leva(tutte.last).vai, isNull);
+    gFFI.dialogManager.dismissAll();
   });
 
   prova('eliminata l\'etichetta con cui si filtra, si rivedono tutti',
@@ -691,16 +737,16 @@ void main() {
     }
   });
 
-  test('si cerca per nome, utente e nota, e per ID dall\'inizio', () {
+  test('si cerca per nome, utente, nota e ID, anche a metà', () {
     final p = pc(3, nota: 'Terzo piano');
-    for (final s in ['casa', 'MAMMA', 'terzo', '620 4', '620448107']) {
+    for (final s in ['casa', 'MAMMA', 'terzo', '620 4', '620448107', '107']) {
       expect(corrisponde(p, s), true, reason: s);
     }
     // nel campo le cifre vanno a gruppi di tre, nel nome no
     expect(
         corrisponde(Peer.fromJson({'id': '1', 'alias': 'Cassa 1234'}), '1 234'),
         true);
-    for (final s in ['448', 'ufficio']) {
+    for (final s in ['449', 'ufficio']) {
       expect(corrisponde(p, s), false, reason: s);
     }
   });

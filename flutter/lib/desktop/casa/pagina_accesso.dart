@@ -40,8 +40,13 @@ class PaginaAccesso extends PaginaImp {
       platformFFI.registerEventHandler(_evento, _evento, (evt) async {
         _installa = false;
         if (evt['success'] != true) {
-          debugPrint('${evt['msg']}');
-          dici(translate('It did not work: try again'), bene: false);
+          dici(
+              [
+                translate('It did not work: try again'),
+                if ('${evt['msg'] ?? ''}'.isNotEmpty) evt['msg']
+              ].join('\n'),
+              bene: false,
+              tempo: const Duration(seconds: 8));
         }
         await carica();
       }, replace: true);
@@ -122,10 +127,10 @@ class PaginaAccesso extends PaginaImp {
         bind.mainGetBuildinOption(key: kOptionHideStopService) == 'Y';
     return [
       if (_generali && !nascosto)
-        interruttore(translate('Others can connect'), !_spento.value,
+        Imp.libera(interruttore(translate('Others can connect'), !_spento.value,
             sotto: translate(
                 'If you turn it off, nobody can get into this computer.'),
-            cambia: _cambia ? null : _accendi),
+            cambia: _cambia ? null : _accendi)),
       if (_sicurezza) ...[
         scelta<String>(
             translate('How to get in'),
@@ -268,7 +273,7 @@ class PaginaAccesso extends PaginaImp {
       if (_stampa &&
           (!_sicurezza ||
               (tutte ?? mainGetBoolOptionSync(kOptionEnableRemotePrinter))))
-        _driver(),
+        Imp.libera(_driver()),
       if (_sicurezza) ...[
         voce(translate('Use a terminal'), kOptionEnableTerminal),
         voce(translate('Create tunnels'), kOptionEnableTunnel),
@@ -340,41 +345,44 @@ class PaginaAccesso extends PaginaImp {
 
   List<Imp> _durante() => [
         if (_generali && isMacOS)
-          opzione(translate('hide-screen-during-sessions-label'),
+          Imp.libera(opzione(translate('hide-screen-during-sessions-label'),
               'allow-hide-screen-during-incoming-sessions',
-              sotto: translate('hide-screen-during-sessions-tip')),
+              sotto: translate('hide-screen-during-sessions-tip'))),
         if (_generali && _sfondo)
-          opzione(translate('Remove wallpaper during incoming sessions'),
+          Imp.libera(opzione(
+              translate('Remove wallpaper during incoming sessions'),
               kOptionAllowRemoveWallpaper,
               sotto: translate('Less data to send, faster image.'),
               accanto: (ferma) => [
                     if (mainGetBoolOptionSync(kOptionAllowRemoveWallpaper))
                       PaginaImp.piccolo(translate('Try it'),
                           ferma || _provo ? null : _provaSfondo)
-                  ]),
+                  ])),
         if (_sicurezza)
           opzione(translate('keep-awake-during-incoming-sessions-label'),
               kOptionKeepAwakeDuringIncomingSessions),
         if (_generali) ...[
-          opzione(translate('Automatically record incoming sessions'),
-              kOptionAllowAutoRecordIncoming),
+          Imp.libera(opzione(
+              translate('Automatically record incoming sessions'),
+              kOptionAllowAutoRecordIncoming)),
           // la cartella nasce con la prima registrazione
           if (_cartella.isNotEmpty &&
               (_registrato ||
                   mainGetBoolOptionSync(kOptionAllowAutoRecordIncoming)))
-            pulsante(
+            Imp.libera(pulsante(
                 translate('Folder of these recordings'), translate('Open it'),
                 // un percorso si legge da sinistra in tutte le lingue
                 sotto: '\u2066$_cartella\u2069',
-                vai: _registrato ? () => launchUrl(Uri.file(_cartella)) : null),
+                vai:
+                    _registrato ? () => launchUrl(Uri.file(_cartella)) : null)),
           if (_suoni.isNotEmpty)
-            tendina<String>(translate('Audio Input Device'),
+            Imp.libera(tendina<String>(translate('Audio Input Device'),
                 [for (final s in _suoni) (s, s)], _suono,
                 altrimenti: _suono.isEmpty ? translate('Auto') : _suono,
                 cambia: (s) async {
               await AudioInput.setDevice(s, false, false);
               _suono = s;
-            })
+            }))
         ],
         if (_sicurezza) ...[
           opzione(translate('auto_disconnect_option_tip'),
@@ -437,6 +445,7 @@ class PaginaAccesso extends PaginaImp {
               v ? await attivaVerifica(aggiorna) : togliVerifica(aggiorna)),
       if (due) ...[
         interruttore(translate('Telegram bot'), bind.mainHasValidBotSync(),
+            sotto: translate('enable-bot-tip'),
             cambia: (v) async =>
                 v ? collegaTelegram(aggiorna) : scollegaTelegram(aggiorna)),
         interruttore(translate('Enable trusted devices'), fidati,

@@ -219,7 +219,7 @@ Future<void> passwordDiSistema(FFI ffi,
       fai: (v) async {
         final password = v[0].trim();
         await scrivi(password, sempre);
-        if (sempre) await _bloccaAllaFine(ffi);
+        if (sempre) await bloccaAllaFine(s);
         if (invia) {
           await bind.sessionInputOsPassword(sessionId: s, value: password);
         }
@@ -233,12 +233,10 @@ Future<void> passwordDiSistema(FFI ffi,
 
 /// Il nucleo manda la password da solo solo ai computer che alla fine si
 /// bloccano: senza, «a ogni collegamento» non farebbe niente.
-Future<void> _bloccaAllaFine(FFI ffi) async {
+Future<void> bloccaAllaFine(SessionID s) async {
   const opzione = 'lock-after-session-end';
-  if (bind.sessionGetToggleOptionSync(sessionId: ffi.sessionId, arg: opzione)) {
-    return;
-  }
-  await bind.sessionToggleOption(sessionId: ffi.sessionId, value: opzione);
+  if (bind.sessionGetToggleOptionSync(sessionId: s, arg: opzione)) return;
+  await bind.sessionToggleOption(sessionId: s, value: opzione);
 }
 
 /// I permessi di amministratore sull'altro Windows: li dà chi è lì premendo Sì,

@@ -275,7 +275,14 @@ final interruttori = <SettingsTabKey, List<Voce>>{
     ('Comprimi con la scheda video', _qui, kOptionEnableHwcodec, true, '', 'N'),
     ('Adatta la qualità alla linea', _qui, kOptionEnableAbr, true, '', 'N'),
     ('Colore reale (4:4:4)', _nuovi, kOptionI444, false, 'Y', ''),
-    ('Usa il rendering delle texture', _app, kOptionTextureRender, true, 'Y', 'N'),
+    (
+      'Usa il rendering delle texture',
+      _app,
+      kOptionTextureRender,
+      true,
+      'Y',
+      'N'
+    ),
     if (isWindows) ...[
       ('Rendering Direct3D', _app, kOptionD3DRender, false, 'Y', ''),
       ('Cattura con DirectX', _qui, kOptionDirectxCapture, true, '', 'N')
@@ -1260,6 +1267,14 @@ void main() {
       await apri(t, pagina, sblocca: false);
       expect(scritto('Queste impostazioni sono bloccate.'), findsOneWidget);
       final libere = {
+        // nella versione di prima stavano fuori dal lucchetto
+        if (pagina == accesso) ...[
+          'Gli altri possono collegarsi',
+          if (isMacOS) 'Nascondi lo schermo a chi passa',
+          'Togli lo sfondo della scrivania',
+          'Registra in video chi si collega',
+          'Audio da mandare'
+        ],
         if (pagina == avanzate) ...[
           'Prova via TCP',
           'Prova via UDP',
@@ -1307,6 +1322,23 @@ void main() {
           : ['Server', 'Proxy', 'Indirizzi IP ammessi']) {
         await premi(t, find.text(riga).first);
         expect(find.byType(Finestrella), findsNothing, reason: riga);
+      }
+      if (pagina == accesso) {
+        // quelle libere si cambiano senza sbloccare, anche cercandole
+        finto.chiamate.clear();
+        const libera = 'Registra in video chi si collega';
+        await premi(t, interruttore(libera));
+        cercaImpostazione.text = 'registra in video chi';
+        await gira(t);
+        expect(scritto('Queste impostazioni sono bloccate.'), findsNothing);
+        await premi(t, interruttore(libera));
+        expect(chiamata('mainCheckSuperUserPermission'), isFalse);
+        expect(scritte(), [
+          ('mainSetOption', kOptionAllowAutoRecordIncoming, 'Y'),
+          ('mainSetOption', kOptionAllowAutoRecordIncoming, '')
+        ]);
+        cercaImpostazione.clear();
+        await gira(t);
       }
       finto.fissi['mainCheckSuperUserPermission'] = Future<bool>.value(true);
       await premiTesto(t, 'Sblocca');
@@ -1490,7 +1522,7 @@ void main() {
           isNull);
       evento('install-printer-res', {'success': false, 'msg': 'x'});
       await gira(t);
-      expect(find.text('Non ha funzionato: riprova'), findsOneWidget);
+      expect(find.text('Non ha funzionato: riprova\nx'), findsOneWidget);
       finto.fissi['mainGetCommonSync'] = 'true';
       evento('install-printer-res', {'success': true, 'msg': ''});
       await gira(t);

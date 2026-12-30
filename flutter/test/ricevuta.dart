@@ -343,10 +343,6 @@ final stati = <String, Future<void> Function(WidgetTester t)>{
         collegamento('schermo',
             nome: 'Studio Rossi e Associati',
             altro: {'file': false, 'restart': false}));
-    await premi(t, translate('What they will be able to do'));
-    final giu = find.text(translate('Administrator permissions'));
-    await t.ensureVisible(giu);
-    await gira(t);
   },
   'concedi': (t) async {
     fisso('cmCanElevate', true);

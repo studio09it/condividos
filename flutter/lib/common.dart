@@ -1875,8 +1875,17 @@ class LastWindowPosition {
     }
     try {
       final m = jsonDecode(content);
-      return LastWindowPosition(m["width"], m["height"], m["offsetWidth"],
-          m["offsetHeight"], m["isMaximized"], m["isFullscreen"]);
+      // CondividOS: fino alla 1.5.8 un computer aperto la prima volta a schermo
+      // intero salvava la posizione al posto della misura
+      final storta = m["width"] == m["offsetWidth"] &&
+          m["height"] == m["offsetHeight"];
+      return LastWindowPosition(
+          storta ? null : m["width"],
+          storta ? null : m["height"],
+          m["offsetWidth"],
+          m["offsetHeight"],
+          m["isMaximized"],
+          m["isFullscreen"]);
     } catch (e) {
       debugPrintStack(
           label:

@@ -131,7 +131,7 @@ class PaginaCollego extends PaginaImp {
         if (generali)
           _voce('Sync clipboard between sessions',
               kOptionAllowSyncClipboardBetweenSessions,
-              dove: Dove.app, trova: ['sync-clipboard-between-sessions-tip']),
+              dove: Dove.app, sotto: 'sync-clipboard-between-sessions-tip'),
         _voce('Black out the screen of the other computer', kOptionPrivacyMode,
             sotto: 'Whoever is there cannot see and cannot step in.',
             trova: ['Privacy mode', 'desc-privacy_mode']),

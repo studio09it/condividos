@@ -131,7 +131,7 @@ class PaginaAvanzate extends PaginaImp {
           if (Dove.app.leggi(kOptionEnableWebrtc)) _attesa(),
           opzione(translate('Reuse one connection for port forwarding'),
               kOptionEnablePortForwardMux,
-              dove: Dove.app)
+              sotto: translate('port-forward-mux-tip'), dove: Dove.app)
         ]
       ];
 
