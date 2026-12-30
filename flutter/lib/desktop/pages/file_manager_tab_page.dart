@@ -127,11 +127,13 @@ class _FileManagerTabPageState extends State<FileManagerTabPage> {
         ? buildVirtualWindowFrame(context, child)
         : workaroundWindowBorder(
             context,
-            Container(
-              decoration: BoxDecoration(
-                  border: Border.all(color: MyTheme.color(context).border!)),
-              child: child,
-            ));
+            Obx(() => Container(
+                  decoration: BoxDecoration(
+                      border: Border.all(
+                          color: MyTheme.color(context).border!,
+                          width: stateGlobal.windowBorderWidth.value)),
+                  child: child,
+                )));
     return isMacOS || kUseCompatibleUiMode
         ? tabWidget
         : SubWindowDragToResizeArea(

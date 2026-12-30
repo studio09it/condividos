@@ -673,7 +673,7 @@ void main() {
           reason: nome);
     }
     final prima = riquadro(t, find.text('Codec'));
-    expect(prima.width, 206);
+    expect(prima.width, 220);
     expect(prima.bottomLeft, pagina(t).bottomLeft + const Offset(14, -14));
 
     // i valori cambiano, il riquadro resta quello

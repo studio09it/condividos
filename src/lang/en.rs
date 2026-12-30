@@ -460,5 +460,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Reuse one connection for port forwarding", "One connection for each tunnel"),
         ("Pass-through to remote", "Send the shortcuts to the other computer"),
         ("Use DRM screen capture", "Capture the screen from the graphics card"),
+        ("You need it to connect to other computers. It is free: {} minutes a day.", "You need an account to connect to other computers. It is free: {} minutes a day."),
+        ("Create it", "Sign up"),
+        ("Login", "Log in"),
     ].iter().cloned().collect();
 }

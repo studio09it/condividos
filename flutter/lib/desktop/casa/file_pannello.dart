@@ -367,7 +367,7 @@ class _PannelloState extends State<Pannello> {
                 Voce(translate('Disks')),
                 for (final d in dischi.value)
                   Voce(chiuso(context, d.name),
-                      icona: 'file',
+                      icona: 'cartella',
                       fineIcona: percorso
                               .toLowerCase()
                               .startsWith(d.name.toLowerCase())
@@ -396,7 +396,7 @@ class _PannelloState extends State<Pannello> {
                 Voce(translate('Rename'), icona: 'matita', vai: _rinomina),
               if (si) ...[
                 Voce.linea,
-                Voce('${translate('Delete')}…',
+                Voce(translate('Delete'),
                     icona: 'cestino', rosso: true, vai: _elimina)
               ]
             ]);

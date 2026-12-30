@@ -298,6 +298,8 @@ class _Pagina extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Colori.di(context);
+    // i messaggi stanno sopra la riga in fondo
+    sottoMessaggi = ascolta.isEmpty ? 22 : 72;
     return LayoutBuilder(builder: (context, spazio) {
       final stretta = spazio.maxWidth < 760;
       final lati = spazio.maxWidth < 860 ? 16.0 : 32.0;
@@ -319,7 +321,8 @@ class _Pagina extends StatelessWidget {
                           child: Text(titolo,
                               style: bricolage(26, alto: 1.2, colore: c.t))),
                       const SizedBox(height: 6),
-                      Text(spiega, style: inter(15, colore: c.t2)),
+                      Text(inDueRighe(spiega, inter(15), largo),
+                          style: inter(15, colore: c.t2)),
                       ...pezzi(largo)
                     ])))),
         if (ascolta.isNotEmpty)
@@ -329,7 +332,9 @@ class _Pagina extends StatelessWidget {
                 const Pallino(Colori.v, lato: 10),
                 const SizedBox(width: 10),
                 Expanded(
-                    child: Text('${translate('Listening ...')} $ascolta',
+                    child: Text(
+                        inDueRighe('${translate('Listening ...')} $ascolta',
+                            inter(14), largo - 20),
                         style: inter(14, colore: c.t)))
               ])))
       ]);

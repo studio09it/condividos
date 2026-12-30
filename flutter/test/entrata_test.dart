@@ -696,7 +696,7 @@ void main() {
       // quello che resta a metà lo si sa anche dopo
       await seNeVa(t, id, resta: true);
       expect(find.text('Marco lo sta copiando, 62%'), findsNothing);
-      expect(find.text('Non finito, 62%'), findsOneWidget);
+      expect(find.textContaining('Non finito, 62%, '), findsOneWidget);
 
       // e di chi va via senza aver toccato niente non c'è da dire altro
       final b =

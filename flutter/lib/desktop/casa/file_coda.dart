@@ -147,6 +147,20 @@ class _CodaState extends State<Coda> {
     dici(translate('It resumes from where it was'));
   }
 
+  /// Il nome di quello che si era interrotto, e quanti altri.
+  String get _interrotti {
+    final l = _lavori.jobTable.where((j) => j.state == JobState.paused);
+    final primo = chiuso(context, _nome(l.first));
+    return l.length == 1 ? primo : '$primo +${l.length - 1}';
+  }
+
+  bool get _altroWindows =>
+      widget.ffi.fileModel.remoteController.options.value.isWindows;
+
+  /// Quello di partenza.
+  String _nome(JobProgress j) =>
+      nomeDi(j.jobName, j.isRemoteToLocal ? _altroWindows : isWindows);
+
   /// Il titolo della riga e come si accorcia.
   (String, String) _titolo(Totale t, String nome) {
     if (t.attivi > 0) {
@@ -211,13 +225,15 @@ class _CodaState extends State<Coda> {
     final cifre = inter(14, colore: c.t2)
         .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
     final (n, tutti) = t.conta;
-    final conta = tutti == 0 ? '' : traduciDue('{} of #', n, tutti);
     final velocita = t.attivi == 0
         ? ''
         : chiuso(context,
             '${(t.parte! * 100).floor()}%, ${quantoPesa(t.velocita, l)}/s');
     final moto = t.attivi > 0 || t.elimina != null;
     final soloInterrotti = !moto && tutti == 0 && t.interrotti > 0;
+    final conta = soloInterrotti
+        ? _interrotti
+        : (tutti == 0 ? '' : traduciDue('{} of #', n, tutti));
     final pulsanti = [
       if (soloInterrotti)
         Pulsante(translate('Resume'),
@@ -304,7 +320,8 @@ class _CodaState extends State<Coda> {
         if (j.type == JobType.transfer) j.isRemoteToLocal
     };
     return SizedBox(
-        height: min(widget.bassa ? 74 : 176, lavori.length * _altaRiga),
+        // righe intere: di una tagliata la × sembrerebbe un'altra cosa
+        height: _altaRiga * min(widget.bassa ? 2 : 4, lavori.length),
         child: ListView.builder(
             itemExtent: _altaRiga,
             itemCount: lavori.length,
@@ -316,8 +333,7 @@ class _CodaState extends State<Coda> {
                   x.type == j.type &&
                   x.isRemoteToLocal == j.isRemoteToLocal);
               return _Lavoro(j,
-                  altroWindows: widget
-                      .ffi.fileModel.remoteController.options.value.isWindows,
+                  altroWindows: _altroWindows,
                   aspetta: inMoto(j) &&
                       !identical(j, primo) &&
                       j.finishedSize == 0 &&

@@ -1496,7 +1496,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Copy and paste files", "Còpia e incolla de documentos"),
         ("Show its cursor", "Mustra su cursore suo"),
         ("Black out its screen", "Iscùriga s'ischermu suo"),
-        ("Lock the computer at the end", "Bloca s'elaboradore a sa fine"),
         ("Added screens", "Ischermos annantos"),
         ("Follow its cursor", "Sighi su cursore suo"),
         ("Mouse for games and 3D", "Ratu pro giogos e 3D"),

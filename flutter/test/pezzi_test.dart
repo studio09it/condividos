@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/casa/barra.dart' show primaMisura;
 import 'package:flutter_hbb/desktop/casa/finestrelle.dart';
 import 'package:flutter_hbb/desktop/casa/impostazioni.dart';
 import 'package:flutter_hbb/desktop/casa/menu.dart';
@@ -546,6 +547,43 @@ void main() {
     intero = false;
     await saveWindowPosition(WindowType.Main, flush: true);
     expect(salvate, isNotEmpty);
+  });
+
+  testWidgets('la prima volta si apre in mezzo allo schermo', (t) async {
+    // su Linux subito dopo averla cambiata si legge ancora la misura di prima
+    final posti = <Object?>[];
+    final canali = t.binding.defaultBinaryMessenger;
+    canali.setMockMethodCallHandler(const MethodChannel('window_manager'),
+        (c) async {
+      if (c.method == 'getBounds') {
+        return {'x': 0.0, 'y': 0.0, 'width': 800.0, 'height': 600.0};
+      }
+      if (c.method == 'setBounds' && c.arguments['x'] != null) {
+        posti.add((c.arguments['x'], c.arguments['y']));
+      }
+      return null;
+    });
+    const schermo = {
+      'id': 1,
+      'name': '',
+      'size': {'width': 1600.0, 'height': 1000.0}
+    };
+    canali.setMockMethodCallHandler(
+        const MethodChannel('screen_retriever'),
+        (c) async => switch (c.method) {
+              'getPrimaryDisplay' => schermo,
+              'getAllDisplays' => {
+                  'displays': [
+                    {
+                      ...schermo,
+                      'visiblePosition': {'x': 0.0, 'y': 0.0}
+                    }
+                  ]
+                },
+              _ => {'x': 10.0, 'y': 10.0}
+            });
+    await primaMisura();
+    expect(posti, [(300.0, 160.0)]);
   });
 
   testWidgets('di due fumetti uno dentro l\'altro parla quello più interno',

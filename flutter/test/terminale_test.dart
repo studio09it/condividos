@@ -361,7 +361,7 @@ void main() {
   test('intorno al terminale avanza spazio, mai mezza riga', () {
     for (final riga in [16.0, 17.0]) {
       for (var alto = 1.0; alto < 1500; alto += .5) {
-        final m = margineTerminale(alto, riga);
+        final m = margineTerminale(800, alto, riga);
         expect(m.top, m.bottom);
         expect(m.top, greaterThanOrEqualTo(0));
         final righe = (alto - m.vertical) / riga;
@@ -369,8 +369,8 @@ void main() {
         if (alto > 400) expect(m.top, inInclusiveRange(20, 20 + riga / 2));
       }
     }
-    expect(margineTerminale(500, null).top, 20);
-    expect(margineTerminale(double.infinity, 17).top, 20);
+    expect(margineTerminale(800, 500, null).top, 20);
+    expect(margineTerminale(800, double.infinity, 17).top, 20);
   });
 
   prova('il terminale mostra solo righe intere, e scuro anche di giorno',

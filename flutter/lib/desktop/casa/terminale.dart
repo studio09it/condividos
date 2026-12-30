@@ -48,8 +48,9 @@ final caratteriTerminale =
 
 /// Lo spazio intorno al testo in un terminale alto [alto]. Sopra e sotto si
 /// divide quello che avanza da un numero intero di righe alte [riga]: nessuna
-/// resta tagliata. Se il posto è poco si stringe, per lasciarlo alle righe.
-EdgeInsets margineTerminale(double alto, double? riga) {
+/// resta tagliata. Se il posto è poco si stringe, per lasciarlo alle righe. Ai
+/// lati quello di [TieniAperto], che sta in una finestra larga [largo].
+EdgeInsets margineTerminale(double largo, double alto, double? riga) {
   var sopra = 20.0;
   if (alto.isFinite && alto > 0) {
     sopra = min(sopra, alto / 20);
@@ -58,8 +59,10 @@ EdgeInsets margineTerminale(double alto, double? riga) {
         : 0;
     if (righe > 0) sopra = (alto - righe * riga!) / 2;
   }
-  return EdgeInsets.symmetric(horizontal: 22, vertical: sopra);
+  return EdgeInsets.symmetric(horizontal: _lati(largo), vertical: sopra);
 }
+
+double _lati(double largo) => largo < 760 ? 16 : 24;
 
 /// Un programma nel terminale vuole scrivere negli appunti di questo computer.
 /// Con [sempre] la scelta si salva e vale per tutti; senza, si copia solo questo
@@ -98,10 +101,9 @@ class TieniAperto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nome = translate('Keep terminal sessions on disconnect');
-    final stretta = MediaQuery.of(context).size.width < 760;
-    final lati = stretta ? 16.0 : 24.0;
+    final lati = _lati(MediaQuery.of(context).size.width);
     return Padding(
-        padding: EdgeInsets.fromLTRB(lati, 12, lati, stretta ? 14 : 16),
+        padding: EdgeInsets.fromLTRB(lati, 12, lati, lati < 24 ? 14 : 16),
         child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 36),
             child: Row(children: [

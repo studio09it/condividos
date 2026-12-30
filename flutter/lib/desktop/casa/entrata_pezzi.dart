@@ -188,7 +188,8 @@ class Volto extends StatelessWidget {
   }
 }
 
-/// In fondo a quello che scorre, il testo si spegne piano.
+/// In fondo a quello che scorre, il testo si spegne piano; se c'è altro lo dice
+/// anche la barra, che qui non sparisce.
 class Sfuma extends StatelessWidget {
   const Sfuma(this.figlio, {Key? key}) : super(key: key);
   final Widget figlio;
@@ -201,7 +202,10 @@ class Sfuma extends StatelessWidget {
           end: Alignment.bottomCenter,
           colors: const [Colors.black, Colors.black, Colors.transparent],
           stops: [0, max(0, 1 - 30 / max(1, r.height)), 1]).createShader(r),
-      child: figlio);
+      child: ScrollbarTheme(
+          data: ScrollbarTheme.of(context)
+              .copyWith(thumbVisibility: const MaterialStatePropertyAll(true)),
+          child: figlio));
 }
 
 /// Icona, testo e qualcosa in fondo.
@@ -533,18 +537,25 @@ class _RigaFile extends StatelessWidget {
           translate('Not finished')
         else
           traduci(qui ? '{} is sending it' : '{} is copying it', nome),
-        if (parte != null) '${(parte * 100).floor()}%'
-      ].join(', ');
-      ancora = [intero, if (!via && f.speed > 0) '${peso(f.speed)}/s']
-          .where((t) => t.isNotEmpty)
-          .join(', ');
+        if (parte != null) '${(parte * 100).floor()}%',
+        if (via) intero
+      ].where((t) => t.isNotEmpty).join(', ');
+      if (!via) {
+        ancora = [intero, if (f.speed > 0) '${peso(f.speed)}/s']
+            .where((t) => t.isNotEmpty)
+            .join(', ');
+      }
     } else if (f.state == JobState.done && f.err.isEmpty) {
       sotto = [traduci(fatto, nome), if (intero.isNotEmpty) intero].join(', ');
     } else {
       male = f.state == JobState.error;
-      sotto = [f.display(), if (male && f.err.isNotEmpty) translate(f.err)]
-          .join(': ');
-      ancora = intero;
+      if (male) {
+        sotto =
+            [f.display(), if (f.err.isNotEmpty) translate(f.err)].join(': ');
+        ancora = intero;
+      } else {
+        sotto = [f.display(), if (intero.isNotEmpty) intero].join(', ');
+      }
     }
     final piccolo = inter(12.5, alto: 1.35, colore: c.t2);
     return ConstrainedBox(

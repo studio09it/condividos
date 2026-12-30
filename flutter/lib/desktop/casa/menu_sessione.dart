@@ -37,7 +37,8 @@ Voce _tendina(String nome, List<(String, String)> voci, String scelto,
             dire: translate(nome),
             scelto: scelto,
             altrimenti: altrimenti,
-            vai: vai)));
+            vai: vai),
+        ferma: vai == null));
 
 Voce _cursore(ComandiSessione s, String chiave, String nome, num letto,
         {required num da,
@@ -198,7 +199,7 @@ List<Voce> vociSchermo(ComandiSessione s) {
           a: kScaleCustomMaxPercent,
           vai: s.scegliScala),
     if (stile == kRemoteViewStyleOriginal && s.adattabile)
-      Voce(translate('Adjust Window'), icona: 'riduci', vai: s.adattaFinestra),
+      Voce(translate('Adjust Window'), vai: s.adattaFinestra),
     Voce(translate('Quality')),
     sceltaVoce(
         'Quality',
@@ -240,7 +241,7 @@ List<Voce> vociSchermo(ComandiSessione s) {
     ..._interruttori(s, const [
       (
         kShortcutActionToggleLockAfterSessionEnd,
-        'Lock the computer at the end',
+        'Lock after session end',
         null,
         false
       )
@@ -377,10 +378,13 @@ List<Voce> vociTastiera(ComandiSessione s) {
       Voce.pezzo((_) => Builder(
           builder: (context) => Padding(
               padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
-              child: Text(
-                  translate('If a wrong character arrives, try Same letter.'),
-                  style:
-                      inter(12.5, alto: 1.35, colore: Colori.di(context).t2)))))
+              child: fermo(
+                  s.guarda,
+                  Text(
+                      translate(
+                          'If a wrong character arrives, try Same letter.'),
+                      style: inter(12.5,
+                          alto: 1.35, colore: Colori.di(context).t2))))))
     ],
     ..._interruttori(s, const [
       (
@@ -453,12 +457,13 @@ List<Voce> _seNonArrivano(ComandiSessione s) {
 }
 
 /// Un nome e il suo comando a fine riga. Il nome va a capo, il comando prende
-/// al massimo tre quinti della riga.
+/// al massimo tre quinti della riga. Con [ferma] si smorza anche il nome.
 class _Riga extends StatelessWidget {
-  const _Riga(this.testo, this.figlio, {this.sotto});
+  const _Riga(this.testo, this.figlio, {this.sotto, this.ferma = false});
   final String testo;
   final String? sotto;
   final Widget figlio;
+  final bool ferma;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -470,7 +475,7 @@ class _Riga extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text(testo),
+                      fermo(ferma, Text(testo)),
                       if (sotto != null)
                         Text(sotto!,
                             style: inter(12.5,

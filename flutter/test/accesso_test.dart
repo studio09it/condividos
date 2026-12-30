@@ -275,7 +275,7 @@ final interruttori = <SettingsTabKey, List<Voce>>{
     ('Comprimi con la scheda video', _qui, kOptionEnableHwcodec, true, '', 'N'),
     ('Adatta la qualità alla linea', _qui, kOptionEnableAbr, true, '', 'N'),
     ('Colore reale (4:4:4)', _nuovi, kOptionI444, false, 'Y', ''),
-    ('Rendering texture', _app, kOptionTextureRender, true, 'Y', 'N'),
+    ('Usa il rendering delle texture', _app, kOptionTextureRender, true, 'Y', 'N'),
     if (isWindows) ...[
       ('Rendering Direct3D', _app, kOptionD3DRender, false, 'Y', ''),
       ('Cattura con DirectX', _qui, kOptionDirectxCapture, true, '', 'N')
@@ -1273,7 +1273,7 @@ void main() {
           'Comprimi con la scheda video',
           'Adatta la qualità alla linea',
           'Colore reale (4:4:4)',
-          'Rendering texture',
+          'Usa il rendering delle texture',
           'Metodo per oscurare lo schermo',
           if (isWindows) ...['Rendering Direct3D', 'Cattura con DirectX'],
           if (isLinux) ...[

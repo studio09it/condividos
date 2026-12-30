@@ -115,7 +115,7 @@ Map<String, String> _nomi() {
     kShortcutActionPrivacyMode2:
         voce('Black out its screen', 'privacy_mode_impl_virtual_display_tip'),
     kShortcutActionToggleLockAfterSessionEnd:
-        translate('Lock the computer at the end'),
+        translate('Lock after session end'),
     kShortcutActionToggleShowMyCursor: translate('Show my cursor'),
     kShortcutActionToggleFollowRemoteCursor: translate('Follow its cursor'),
     kShortcutActionToggleFollowRemoteWindow:

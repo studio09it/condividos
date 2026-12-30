@@ -1496,7 +1496,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Copy and paste files", "Copiere și lipire de fișiere"),
         ("Show its cursor", "Afișează-i cursorul"),
         ("Black out its screen", "Înnegrește-i ecranul"),
-        ("Lock the computer at the end", "Blochează computerul la final"),
         ("Added screens", "Ecrane adăugate"),
         ("Follow its cursor", "Urmărește-i cursorul"),
         ("Mouse for games and 3D", "Mouse pentru jocuri și 3D"),

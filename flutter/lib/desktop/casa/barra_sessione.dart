@@ -346,6 +346,7 @@ class _BarraSessioneState extends State<BarraSessione> {
         Voce(_direPuntina,
             icona: 'puntina',
             fine: tastiDi(kShortcutActionPinToolbar),
+            fineIcona: stato.pin ? 'ok' : null,
             vai: _fissa),
         if (_conRiduci) Voce(translate('Minimize'), icona: 'meno', vai: _riduci)
       ];
@@ -518,6 +519,7 @@ class _BarraSessioneState extends State<BarraSessione> {
           translate(
               stateGlobal.fullscreen.isTrue ? 'Exit Fullscreen' : 'Fullscreen'),
           _intero,
+          scelto: stateGlobal.fullscreen.isTrue,
           grande: 20),
       if (_conRiduci && l < 1) _icona('meno', translate('Minimize'), _riduci),
       _icona(_inBasso ? 'giu' : 'su', translate('Hide Toolbar'),
@@ -733,7 +735,10 @@ class _BarraSessioneState extends State<BarraSessione> {
               double serve(List<(double, Widget)> l) =>
                   l.fold(14.0 + 2 * (l.length - 1), (a, p) => a + p.$1);
               var pezzi = chiusa ? _chiusa : _pezzi(c, _livello = 0);
-              while (!chiusa && _livello < 9 && serve(pezzi) > area.maxWidth) {
+              // un po' d'aria ai lati, o sembra tagliata
+              while (!chiusa &&
+                  _livello < 9 &&
+                  serve(pezzi) > area.maxWidth - 24) {
                 pezzi = _pezzi(c, ++_livello);
               }
               return Align(

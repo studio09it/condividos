@@ -54,20 +54,24 @@ Future<Size> cheEntri(double largo, double alto) async {
 /// Sotto questa misura non ci sta: non si stringe oltre, e una più piccola
 /// salvata dalla versione di prima si allarga.
 Future<void> misuraMinima() async {
-  final minima = await cheEntri(440, 520);
+  // su Windows la misura conta anche i bordi invisibili
+  final minima =
+      isWindows ? await cheEntri(456, 528) : await cheEntri(440, 520);
   await windowManager.setMinimumSize(minima);
   final ora = await windowManager.getSize();
   if (ora.width < minima.width || ora.height < minima.height) {
-    await windowManager.setSize(
-        Size(max(ora.width, minima.width), max(ora.height, minima.height)));
     // era vicina a un bordo? allargata, uscirebbe dallo schermo
-    await windowManager.center();
+    await _inMezzo(
+        Size(max(ora.width, minima.width), max(ora.height, minima.height)));
   }
 }
 
 /// La misura della prima volta.
-Future<void> primaMisura() async =>
-    windowManager.setSize(await cheEntri(1000, 680));
+Future<void> primaMisura() async => _inMezzo(await cheEntri(1000, 680));
+
+/// Non con center(): su Linux conterebbe ancora la misura di prima.
+Future<void> _inMezzo(Size misura) =>
+    windowManager.setSizeAlignment(misura, Alignment.center);
 
 /// Marchio, piano e Impostazioni; con le Impostazioni aperte, come si torna
 /// indietro. Sta al posto della barra del titolo: da qui si sposta la finestra.
@@ -299,8 +303,11 @@ class Comandi extends StatelessWidget {
               width: stretti ? 40 : 46,
               height: alti,
               color: !sopra ? null : (chiude ? _rosso : c.p3),
-              child: Icon(icona,
-                  size: 11, color: sopra && chiude ? Colors.white : c.t));
+              alignment: Alignment.center,
+              child: CustomPaint(
+                  size: const Size.square(10),
+                  painter:
+                      _Segno(icona, sopra && chiude ? Colors.white : c.t)));
         });
   }
 
@@ -320,6 +327,48 @@ class Comandi extends StatelessWidget {
               () => _ingrandisci(principale))),
         _uno(IconFont.close, 'Close', chiudi)
       ]);
+}
+
+/// Un segno di quei pulsanti, a tratti di un pixel intero: quelli del carattere
+/// cadevano a cavallo di due, e sul chiaro quasi sparivano.
+class _Segno extends CustomPainter {
+  const _Segno(this.icona, this.colore);
+  final IconData icona;
+  final Color colore;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = Paint()
+      ..color = colore
+      ..strokeWidth = icona == IconFont.close ? 1.2 : 1
+      ..style = PaintingStyle.stroke
+      ..isAntiAlias = icona == IconFont.close;
+    final r = (Offset.zero & size).deflate(.5);
+    if (icona == IconFont.close) {
+      canvas.drawLine(r.topLeft, r.bottomRight, t);
+      canvas.drawLine(r.topRight, r.bottomLeft, t);
+    } else if (icona == IconFont.min) {
+      canvas.drawLine(size.centerLeft(const Offset(0, .5)),
+          size.centerRight(const Offset(0, .5)), t);
+    } else if (icona == IconFont.restore) {
+      final q = Rect.fromLTRB(r.left, r.top + 2, r.right - 2, r.bottom);
+      canvas.drawRect(q, t);
+      canvas.drawPath(
+          Path()
+            ..moveTo(q.left + 2, q.top)
+            ..lineTo(q.left + 2, r.top)
+            ..lineTo(r.right, r.top)
+            ..lineTo(r.right, q.bottom - 2)
+            ..lineTo(q.right, q.bottom - 2),
+          t);
+    } else {
+      canvas.drawRect(r, t);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Segno prima) =>
+      prima.icona != icona || prima.colore != colore;
 }
 
 /// Il piano di chi è entrato; niente finché il sito non ha risposto.

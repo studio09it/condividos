@@ -626,7 +626,7 @@ class _CampoState extends State<_Campo> {
                 height: 54,
                 alignment: Alignment.center,
                 padding:
-                    EdgeInsets.symmetric(horizontal: d.finestra < 760 ? 7 : 14),
+                    EdgeInsets.symmetric(horizontal: d.finestra < 760 ? 7 : 12),
                 child: Text(translate('Create it'),
                     maxLines: 1,
                     style: inter(14, peso: w600, colore: c.t).copyWith(

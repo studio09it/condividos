@@ -1496,7 +1496,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Copy and paste files", "Fájlok másolása és beillesztése"),
         ("Show its cursor", "Távoli kurzor megjelenítése"),
         ("Black out its screen", "Távoli képernyő elsötétítése"),
-        ("Lock the computer at the end", "Számítógép zárolása a végén"),
         ("Added screens", "Hozzáadott képernyők"),
         ("Follow its cursor", "Távoli kurzor követése"),
         ("Mouse for games and 3D", "Egér játékokhoz és 3D-hez"),

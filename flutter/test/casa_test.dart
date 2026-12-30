@@ -330,6 +330,25 @@ void main() {
     expect(collegati(), ['123456789']);
   });
 
+  prova('il menu dei puntini non copre il suo computer', (t) async {
+    await apriFinestra(t, const Size(1000, 680));
+    // nell'ultima colonna a destra non ci sta, e si apre dall'altra parte
+    for (final (colonna, dopo) in [(0, true), (3, false)]) {
+      final puntini = find.descendant(
+          of: find.byType(Riquadro).at(colonna),
+          matching: find.byType(PulsanteIcona));
+      final dove = t.getRect(puntini);
+      await t.tap(puntini);
+      await gira(t);
+      final voce = t.getRect(find.text(Finto.traduci('Remove from recents')));
+      expect(dopo ? voce.left > dove.right : voce.right < dove.left, isTrue,
+          reason: 'colonna $colonna: $voce accanto a $dove');
+      expect(voce.bottom, lessThan(680));
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await gira(t);
+    }
+  });
+
   prova('con Tab: solo cose che si vedono, e i puntini dopo il computer',
       (t) async {
     await apriFinestra(t, const Size(1000, 680));

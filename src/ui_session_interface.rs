@@ -1314,11 +1314,7 @@ impl<T: InvokeUiSession> Session<T> {
         // 2. If the connection is established, send `Data::Close`.
         // 3. If the connection is disconnected, do nothing.
         let mut connection_round_state_lock = self.connection_round_state.lock().unwrap();
-        // CondividOS: un tunnel ascolta finché non gli si dice di smettere, e con due insieme la
-        // porta resterebbe aperta anche dopo averlo tolto
-        if self.is_port_forward() {
-            self.send(Data::Close);
-        } else if self.thread.lock().unwrap().is_some() {
+        if self.thread.lock().unwrap().is_some() {
             match connection_round_state_lock.state {
                 ConnectionState::Connecting => return,
                 ConnectionState::Connected => self.send(Data::Close),
@@ -1339,6 +1335,21 @@ impl<T: InvokeUiSession> Session<T> {
             // and it is the one kind of relay that belongs in the peer's saved config.
             lc.policy_relay = true;
             lc.peer_relay = true;
+        }
+        // CondividOS: un tunnel ascolta ancora, e si ricollega da sé appena un programma lo usa:
+        // ripartire staccherebbe anche gli altri, o terrebbe la porta aperta due volte
+        if self.is_port_forward()
+            && self
+                .sender
+                .read()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|s| !s.is_closed())
+        {
+            if self.lc.read().unwrap().conn_type == ConnType::RDP {
+                self.new_rdp(); // riapre Desktop remoto sulla stessa porta
+            }
+            return;
         }
         self.lc.write().unwrap().peer_info = None;
         self.reconnect_count.fetch_add(1, Ordering::SeqCst);
