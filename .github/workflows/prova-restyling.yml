@@ -1,0 +1,15 @@
+# Temporaneo: costruisce le versioni di prova del restyling. Il ramo si cancella a fine prova.
+name: Versione di prova (temporanea)
+on:
+  push:
+    branches: [prova-restyling]
+# niente permesso di scrivere: nessuna release si può toccare, nemmeno per sbaglio
+permissions:
+  contents: read
+jobs:
+  costruisci:
+    uses: ./.github/workflows/flutter-build.yml
+    secrets: inherit
+    with:
+      upload-artifact: true
+      upload-tag: "nessuna"
