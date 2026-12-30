@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
 
 enum TerminalClipboardWritePermission { denied, unconfigured, allowed }
@@ -103,6 +104,28 @@ class RustDeskTerminal extends Terminal {
       ((maxBytes + _base64InputBytesPerBlock - 1) ~/
           _base64InputBytesPerBlock) *
       _base64EncodedCharsPerBlock;
+
+  // What the system's text field may still hold of the text already typed.
+  String _typed = '';
+
+  /// xterm empties the system's text field after every insert, but the request
+  /// takes a moment to arrive: a key pressed meanwhile comes back together with
+  /// the previous ones, which must not be typed twice.
+  @override
+  void textInput(String text) {
+    // Mouse reports share this path, and they do repeat.
+    if (text.startsWith('\x1b')) return super.textInput(text);
+    final fresh =
+        text.startsWith(_typed) ? text.substring(_typed.length) : text;
+    _typed = text;
+    // Leaves right after xterm's request: whenever one is answered, even just
+    // with "not implemented", the field had just been emptied.
+    scheduleMicrotask(() => SystemChannels.textInput
+        .invokeMethod<void>('CondividOS.sync')
+        .catchError((_) {})
+        .whenComplete(() => _typed = ''));
+    if (fresh.isNotEmpty) super.textInput(fresh);
+  }
 
   @override
   void eraseScrollbackOnly() {

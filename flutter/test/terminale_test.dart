@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_hbb/desktop/casa/stile.dart';
 import 'package:flutter_hbb/desktop/casa/terminale.dart';
 import 'package:flutter_hbb/desktop/pages/terminal_page.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
+import 'package:flutter_hbb/models/rustdesk_terminal.dart';
 import 'package:flutter_test/flutter_test.dart'
     hide isLinux, isMacOS, isWindows;
 import 'package:get/get.dart';
@@ -356,6 +358,82 @@ void main() {
     expect(find.textContaining('In ascolto.'), findsOneWidget);
     await premi(t, 'Apri Desktop remoto');
     expect(chiamate('sessionNewRdp'), hasLength(1));
+  });
+
+  // Sulle macchine lente, scrivendo in fretta, "cd /tmp" diventava "ccd /ttmp".
+  testWidgets('le lettere scritte in fretta non si ripetono', (t) async {
+    var campo = '', atteso = '', uscito = '';
+    var cliente = 0;
+    // Quello che l'app ha chiesto al campo di testo del sistema e che non gli è ancora arrivato.
+    final inViaggio = <(MethodCall, Completer<Object?>)>[];
+    t.testTextInput.unregister();
+    addTearDown(t.testTextInput.register);
+    final m = t.binding.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(SystemChannels.textInput, (c) {
+      final risposta = Completer<Object?>();
+      inViaggio.add((c, risposta));
+      return risposta.future;
+    });
+    Future<void> arriva() async {
+      final (c, risposta) = inViaggio.removeAt(0);
+      if (c.method == 'TextInput.setClient') cliente = c.arguments[0];
+      if (c.method == 'TextInput.setEditingState') campo = c.arguments['text'];
+      risposta.complete(null);
+      await t.idle();
+      // Partono insieme, e fra l'una e l'altra il sistema non fa in tempo a leggere un tasto.
+      if (c.method == 'TextInput.setEditingState' && inViaggio.isNotEmpty) {
+        await arriva();
+      }
+    }
+
+    Future<void> scrivi(String testo) async {
+      campo += testo;
+      atteso += testo;
+      m.handlePlatformMessage(
+          SystemChannels.textInput.name,
+          SystemChannels.textInput.codec.encodeMethodCall(
+              MethodCall('TextInputClient.updateEditingState', [
+            cliente,
+            TextEditingValue(
+                    text: campo,
+                    selection: TextSelection.collapsed(offset: campo.length))
+                .toJSON()
+          ])),
+          (_) {});
+      await t.idle();
+    }
+
+    final terminale = RustDeskTerminal(
+        clipboardWritePermission: () => TerminalClipboardWritePermission.denied,
+        onClipboardWrite: (_) async => false)
+      ..onOutput = (x) => uscito += x;
+    final fuoco = FocusNode();
+    addTearDown(fuoco.dispose);
+    await t.pumpWidget(
+        MaterialApp(home: TerminalView(terminale, focusNode: fuoco)));
+    fuoco.requestFocus();
+    await t.pump();
+    while (inViaggio.isNotEmpty) {
+      await arriva();
+    }
+
+    final caso = Random(1);
+    for (var i = 0; i < 2000; i++) {
+      if (inViaggio.isNotEmpty && caso.nextBool()) {
+        await arriva();
+      } else {
+        await scrivi(
+            caso.nextInt(20) == 0 ? 'perché' : 'aab c'[caso.nextInt(5)]);
+      }
+    }
+    expect(uscito, atteso);
+
+    // I movimenti del mouse passano di lì anche loro, e uguali ci arrivano tutti.
+    uscito = '';
+    terminale.textInput('\x1b[M !!');
+    terminale.textInput('\x1b[M !!');
+    expect(uscito, '\x1b[M !!' * 2);
+    m.setMockMethodCallHandler(SystemChannels.textInput, null);
   });
 
   test('intorno al terminale avanza spazio, mai mezza riga', () {
