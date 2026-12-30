@@ -32,6 +32,25 @@ def textedit(volte):
     esito("confronto: TextEdit va e torna sempre", f is not None and None not in r, (prima, r, in_vista("TextEdit"))); qui.foto(f"confronto-textedit-{len(esiti)}"); comando("killall", "TextEdit"); time.sleep(2)
 
 
+def sana(minuti=20):
+    """Vero quando TextEdit va nel Dock e a schermo intero, e ritorna. Certi Mac di GitHub all'inizio non ci riescono (uno è guarito dopo 20 minuti, uno mai): finchè sono così si perdono anche clic e finestre dell'app,
+    con la 1.5.8, la 1.6.0 e la 1.6.1 allo stesso modo, e le prove fatte lì non dicono niente (30/12/2026)."""
+    inizio, n = time.time(), 0
+    while time.time() - inizio < minuti * 60:
+        p = pathlib.Path("/tmp/sana.txt"); p.write_text("prova"); comando("open", "-e", str(p)); aspetta(lambda: in_vista("TextEdit"), 30); time.sleep(2); r = []
+        f = (mani._ax(mani.AS.AXUIElementCreateApplication(int(comando("pgrep", "-x", "TextEdit") or 0)), "AXWindows", []) or [None])[0]
+        for come, va in (("AXMinimized", True), ("AXMinimized", False), ("AXFullScreen", True), ("AXFullScreen", False)) if f is not None else ():
+            t = time.time(); mani.AS.AXUIElementSetAttributeValue(f, come, va)
+            fatto = (lambda: bool(in_vista("TextEdit")) != va) if come == "AXMinimized" else (lambda: in_vista("TextEdit") and bool(mani._ax(f, come)) == va)
+            r.append(round(time.time() - t, 1) if aspetta(fatto, 8, .1) else None); time.sleep(1.5)
+            if r[-1] is None: break
+        comando("killall", "TextEdit"); n += 1; di("   TextEdit nel Dock, fuori, a schermo intero, indietro:", r, "dopo", round(time.time() - inizio), "secondi")
+        if len(r) == 4 and None not in r: return True
+        if n == 1: subprocess.run(["sample", "Dock", "2", "-file", str(FOTO / "dock-fermo.txt")], capture_output=True, timeout=60)
+        time.sleep(20)
+    return False
+
+
 def metti(app): chiudi_app(); comando("sudo", "rm", "-rf", str(APP)); comando("sudo", "ditto", str(app), str(APP), secondi=90)
 
 
