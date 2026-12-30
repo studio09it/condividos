@@ -123,7 +123,10 @@ const w500 = FontWeight.w500, w600 = FontWeight.w600, w700 = FontWeight.w700;
 
 /// Inter non ha i segni cinesi, e Windows prende quelli della sua lingua: in un
 /// Windows che non è cinese verrebbero da due caratteri diversi.
-List<String>? get _riserva =>
+List<String>? _riserva;
+
+/// La lingua si legge quando la finestra si disegna da capo, non a ogni scritta.
+void leggiRiserva() => _riserva =
     isWindows && bind.mainGetLocalOption(key: kCommConfKeyLang) == 'zh-cn'
         ? const ['Microsoft YaHei UI']
         : null;

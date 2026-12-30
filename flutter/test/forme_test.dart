@@ -4,10 +4,7 @@ import 'package:flutter_hbb/desktop/casa/forme.dart';
 import 'package:flutter_hbb/desktop/casa/stile.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'finto.dart';
-
 void main() {
-  setUpAll(preparaFinto);
   // corpo ≈ larghezza dell'ID a corpo 1; caratteri a spaziatura fissa: .64 del corpo
   PezziPassword password(int lettere) =>
       PezziPassword((corpo) => lettere * corpo * .64,
