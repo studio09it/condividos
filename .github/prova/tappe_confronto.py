@@ -14,9 +14,18 @@ def in_vista(nome):
     return max(((int(b["Width"]), int(b["Height"])) for b in f), default=None)
 
 
+def a_icona(chi, nome, f):
+    """Ridotta nel Dock e rimessa due volte, coi secondi che ci mette: su queste macchine il Dock può essere lento."""
+    r = []
+    for va in (True, False) * 2:
+        t = time.time(); mani.AS.AXUIElementSetAttributeValue(f, "AXMinimized", va)
+        r.append(round(time.time() - t, 1) if aspetta(lambda: bool(in_vista(nome)) != va, 40, .1) else None); time.sleep(1)
+    esito(f"confronto: {chi} si riduce a icona e torna", f is not None and None not in r, r)
+
+
 def textedit(volte):
     p = pathlib.Path("/tmp/prova-intero.txt"); p.write_text("prova"); comando("open", "-e", str(p)); aspetta(lambda: in_vista("TextEdit"), 30); time.sleep(3)
-    f = (mani._ax(mani.AS.AXUIElementCreateApplication(int(comando("pgrep", "-x", "TextEdit"))), "AXWindows", []) or [None])[0]; prima, r = in_vista("TextEdit"), []
+    f = (mani._ax(mani.AS.AXUIElementCreateApplication(int(comando("pgrep", "-x", "TextEdit"))), "AXWindows", []) or [None])[0]; a_icona("TextEdit", "TextEdit", f); prima, r = in_vista("TextEdit"), []
     for va in (True, False) * volte:
         t = time.time(); mani.AS.AXUIElementSetAttributeValue(f, "AXFullScreen", va)
         r.append(round(time.time() - t, 1) if aspetta(lambda: in_vista("TextEdit") and bool(mani._ax(f, "AXFullScreen")) == va, 40, .1) else None); time.sleep(2)
@@ -27,7 +36,7 @@ def metti(app): chiudi_app(); comando("sudo", "rm", "-rf", str(APP)); comando("s
 
 
 def principale(quale):
-    f = apri_app(theme="dark", **{"first-run-done": "Y"}); qui.davanti(f); r = giri(3, quale, f, lambda: verde(f))
+    f = apri_app(theme="dark", **{"first-run-done": "Y"}); qui.davanti(f); a_icona(quale, "CondividOS", mani._finestra(f)); r = giri(3, quale, f, lambda: verde(f))
     esito(f"confronto: {quale}, la principale va e torna sempre", None not in sum(r, []), r)
 
 
