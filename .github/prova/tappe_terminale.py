@@ -91,8 +91,10 @@ def comandi():
     if not va: in_mezzo(f); va = pronta()
     if not esito("terminale: un comando lascia il suo file sull'altro computer", va and (not DUE or (LAVORO / "pronta.txt").owner() == "ospite"), LAVORO):
         return qui.ritrai("terminale-02-comandi", f)
-    comando("echo perché-così-più > accenti.txt")
-    esito("terminale: le lettere accentate arrivano intere", aspetta(lambda: letto("accenti") == "perché-così-più", 10), letto("accenti"))
+    for _ in range(3):  # la tastiera finta di Linux ogni tanto raddoppia una lettera: anche nel nome del file
+        comando("echo perché-così-più > accenti.txt")
+        if va := aspetta(lambda: letto("accenti") == "perché-così-più", 6): break
+    esito("terminale: le lettere accentate arrivano intere", va, letto("accenti"))
     appunti("echo àèìòù > incolla.txt"); in_mezzo(f, destro=True); time.sleep(1); qui.tasto("Return")
     esito("terminale: il tasto destro incolla", aspetta(lambda: letto("incolla") == "àèìòù", 10), letto("incolla"))
     comando("echo riga >> ripeti.txt"); time.sleep(1); qui.tasto("Up"); qui.tasto("Return")

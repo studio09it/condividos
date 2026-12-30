@@ -78,7 +78,8 @@ def computer(manda):
         for t in tasti:
             for giu in (1, 0): manda(8, 1, ms(), TASTI[t], giu); time.sleep(.03)
         time.sleep(.3)
-    def misura(f, x, y, larga, alta): ordina(f"[con_id={f['id']}] floating enable, resize set {larga} {alta}, move position {x} {y}"); time.sleep(1.5)
+    def misura(f, x, y, larga, alta):
+        for _ in range(2): ordina(f"[con_id={f['id']}] floating enable, resize set {larga} {alta}, move position {x} {y}"); time.sleep(1.5)  # appena staccata dalle altre riprende la sua misura, e la prima si può perdere
     def foto(nome, f=None):
         f = f and ora(f) or dict(x=0, y=0, w=LARGO, h=ALTO)
         subprocess.run(["grim", "-g", f"{f['x']},{f['y']} {f['w']}x{f['h']}", str(FOTO / f"{nome}.png")], env=amb, timeout=20, check=True); di("  foto", nome, (f["w"], f["h"]))
