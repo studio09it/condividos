@@ -2,7 +2,7 @@
 name: Prova dell'app (temporanea)
 on:
   push:
-    branches: [prova-restyling-app]
+    branches: [prova-restyling-arm]
 permissions:
   contents: read
   actions: read
