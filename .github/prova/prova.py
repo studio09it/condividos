@@ -65,6 +65,17 @@ useradd -m -s /bin/bash ospite; mkdir -p /tmp/ospite /tmp/xdg-ospite; cp {q}/*.p
     esito("l'altro computer risponde", isinstance(base.la.finestre(), list))
 
 
+def racconta(r):
+    """Un rapporto di macOS: chi è caduto, dove, e cosa facevano gli altri fili."""
+    try:
+        d = json.loads(r.read_text(errors="replace").partition("\n")[2]); im = d["usedImages"]
+        di("  CADUTA", r.name, "pid", d["pid"], "nato", d.get("procLaunch"), "caduto", d.get("captureTime"), d.get("exception"), d.get("termination"), d.get("asi"))
+        for i, t in enumerate(d["threads"]):
+            suo = t.get("triggered"); di("   filo", i, t.get("name") or t.get("queue") or "", "<-- QUESTO" if suo else "")
+            for q in t["frames"][:45 if suo else 7]: di("       ", im[q["imageIndex"]].get("name", "?"), q.get("symbol") or hex(q["imageOffset"]), q.get("symbolLocation", ""))
+    except Exception as e: di("  rapporto illeggibile", r, repr(e))
+
+
 def cadute():
     """Le cadute non si vedono: RustDesk le fa finire con un'uscita normale e scrive la traccia nel suo registro. Sul Mac ci sono anche i rapporti di sistema."""
     time.sleep(3); trovate = []; dove = [pathlib.Path(os.environ["APPDATA"]) / "CondividOS/log" if WIN else CASA / "Library/Logs" if MAC else CASA / ".local/share/logs"]
@@ -77,7 +88,7 @@ def cadute():
                 if "Got signal" in riga: trovate.append(r.name); di("  CADUTA", r, "\n      ".join(["", *righe[i:i + 70]]))
     if MAC:
         cerca = subprocess.run(["sudo", "find", CASA / "Library/Logs/DiagnosticReports", "/Library/Logs/DiagnosticReports", "-iname", "*condividos*"], capture_output=True, text=True).stdout.split()
-        for r in cerca: trovate.append(r); subprocess.run(["sudo", "cp", r, FOTO])
+        for r in cerca: trovate.append(r); subprocess.run(["sudo", "install", "-m", "644", r, FOTO]); racconta(FOTO / os.path.basename(r))
     esito("il programma non è mai caduto", not trovate, trovate)
 
 
