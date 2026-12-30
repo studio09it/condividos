@@ -93,6 +93,9 @@ class Voce {
 /// Apre un menu sotto [dove], allineato al suo inizio o alla sua fine; con un
 /// rettangolo vuoto si apre in quel punto. L'azione parte a menu chiuso.
 ///
+/// Con [accanto], se sotto non ci sta si mette di fianco a [dove]: salendo
+/// coprirebbe quello di cui parla.
+///
 /// Per i menu della barra di una sessione: [centro] lo mette in mezzo, sempre
 /// sotto, o sempre sopra con [inSu]; [largo] ne fissa la larghezza; [colonne]
 /// mette i gruppi (ognuno comincia con un titoletto) uno accanto all'altro.
@@ -100,6 +103,7 @@ class Voce {
 Future<void> apriMenu(
     BuildContext context, Rect dove, List<Voce> Function() voci,
     {bool aFine = false,
+    bool accanto = false,
     bool centro = false,
     bool inSu = false,
     double? largo,
@@ -110,7 +114,7 @@ Future<void> apriMenu(
   final livello =
       Navigator.of(context).overlay!.context.findRenderObject() as RenderBox;
   dove = livello.globalToLocal(dove.topLeft) & dove.size;
-  final posto = _Posto(dove, aDestra, centro, inSu, largo, colonne);
+  final posto = _Posto(dove, aDestra, accanto, centro, inSu, largo, colonne);
   VoidCallback? poi;
   final pagine = Navigator.of(context, rootNavigator: true);
   final menu = RawDialogRoute(
@@ -143,14 +147,17 @@ Rect rettangolo(BuildContext context) {
 }
 
 class _Posto extends SingleChildLayoutDelegate {
-  _Posto(this.dove, this.aDestra, this.centro, this.inSu, this.largo,
-      this.colonne);
+  _Posto(this.dove, this.aDestra, this.accanto, this.centro, this.inSu,
+      this.largo, this.colonne);
   final Rect dove;
-  final bool aDestra, centro, inSu, colonne;
+  final bool aDestra, accanto, centro, inSu, colonne;
   final double? largo;
 
   /// Dove comincia: se è salito per starci, lì resta anche con meno voci.
   double _alto = double.infinity;
+
+  /// Deciso all'apertura: di fianco (1 dopo, -1 prima), perché sotto non ci sta.
+  int? _fianco;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints spazio) {
@@ -169,12 +176,23 @@ class _Posto extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size finestra, Size menu) {
+    final fianco = _fianco ??= !accanto ||
+            dove.isEmpty ||
+            dove.bottom + menu.height + 18 <= finestra.height
+        ? 0
+        : dove.right + menu.width + 18 <= finestra.width
+            ? 1
+            : (dove.left - menu.width - 18 >= 0 ? -1 : 0);
     final x = centro
         ? dove.center.dx - menu.width / 2
-        : (aDestra && !dove.isEmpty ? dove.right - menu.width : dove.left);
+        : switch (fianco) {
+            1 => dove.right + 6,
+            -1 => dove.left - menu.width - 6,
+            _ => aDestra && !dove.isEmpty ? dove.right - menu.width : dove.left
+          };
     _alto = [
       _alto,
-      dove.isEmpty ? dove.top : dove.bottom + 6,
+      dove.isEmpty || fianco != 0 ? dove.top : dove.bottom + 6,
       finestra.height - menu.height - 12
     ].reduce(min);
     return Offset(max(12, min(x, finestra.width - menu.width - 12)),
@@ -326,7 +344,9 @@ class _MenuState extends State<_Menu> {
                                 ? const TextStyle(fontWeight: w700)
                                 : null),
                         if (v.sotto != null)
-                          Text(v.sotto!, style: inter(12.5, colore: c.t2))
+                          Text(v.sotto!,
+                              style: inter(12.5,
+                                  colore: spenta ? c.t2.withOpacity(.7) : c.t2))
                       ])),
                   if (v.coda != null)
                     Padding(
@@ -423,7 +443,8 @@ class _MenuState extends State<_Menu> {
               child:
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 for (var j = i; j < i + n; j++) ...[
-                  if (j > i) const SizedBox(width: 4),
+                  // la matita a fine riga è di questa colonna
+                  if (j > i) const SizedBox(width: 12),
                   Expanded(
                       child: j < gruppi.length
                           // con le frecce si scende lungo la colonna

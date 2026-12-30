@@ -72,7 +72,7 @@ void main() {
       schermo: [0.0, 0.0, 1920.0, 1080.0],
       area: [0.0, 0.0, 1920.0, 1040.0],
       prima: const Rect.fromLTWH(1540, 0, 380, 640),
-      striscia: const Rect.fromLTWH(1480, 44, 440, 72),
+      striscia: const Rect.fromLTWH(1440, 44, 480, 72),
       grande: const Rect.fromLTWH(1540, 44, 380, 640),
     );
   });
@@ -87,7 +87,7 @@ void main() {
       schermo: [1920.0, 0.0, 1920.0, 1080.0],
       area: [1920.0, 0.0, 1920.0, 1008.0],
       prima: Rect.fromLTWH(3840 - 380 * s, 0, 380 * s, 640 * s),
-      striscia: Rect.fromLTWH(3840 - 440 * s, 44 * s, 440 * s, 72 * s),
+      striscia: Rect.fromLTWH(3840 - 480 * s, 44 * s, 480 * s, 72 * s),
       // al 150% lo schermo è alto 672 punti
       grande:
           Rect.fromLTWH(3840 - 380 * s, isWindows ? 48 : 44, 380 * s, 640 * s),
@@ -101,7 +101,7 @@ void main() {
       schermo: [0.0, 0.0, 1280.0, 600.0],
       area: [0.0, 24.0, 1280.0, 536.0],
       prima: const Rect.fromLTWH(900, 24, 380, 512),
-      striscia: const Rect.fromLTWH(840, 68, 440, 72),
+      striscia: const Rect.fromLTWH(800, 68, 480, 72),
       grande: const Rect.fromLTWH(900, 48, 380, 512),
     );
   });
@@ -113,7 +113,7 @@ void main() {
       schermo: [0.0, 0.0, 1920.0, 1080.0],
       area: [0.0, 0.0, 1920.0, 1040.0],
       prima: const Rect.fromLTWH(600, 0, 380, 640),
-      striscia: const Rect.fromLTWH(540, 0, 440, 72),
+      striscia: const Rect.fromLTWH(500, 0, 480, 72),
       grande: const Rect.fromLTWH(600, 0, 380, 640),
     );
   });

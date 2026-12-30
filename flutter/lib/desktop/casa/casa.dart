@@ -684,7 +684,8 @@ class _CasaState extends State<Casa> with WindowListener {
                     icona: 'cestino', rosso: true, vai: () => _togli([id]))
               ]
             ],
-        aFine: true);
+        aFine: true,
+        accanto: true);
   }
 
   Future<void> _dimentica(String id, bool rubrica) async {

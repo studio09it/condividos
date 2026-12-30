@@ -164,10 +164,7 @@ class Finestrella extends StatelessWidget {
                               ]),
                 contentTextStyle: inter(14, colore: c.t2),
                 contentPadding: EdgeInsets.fromLTRB(
-                    24,
-                    titolo == null ? 28 : (spiega.isEmpty ? 14 : 6),
-                    24,
-                    conAzioni ? 0 : 24),
+                    24, titolo == null ? 28 : 12, 24, conAzioni ? 0 : 24),
                 actions: conAzioni ? pulsanti : null,
                 actionsAlignment: sinistra == null
                     ? MainAxisAlignment.end

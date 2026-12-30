@@ -87,11 +87,7 @@ class RigaFile extends StatelessWidget {
                                 ? const SizedBox(width: 34)
                                 : _spunta(context),
                             const SizedBox(width: 2),
-                            Icona(
-                                e.isFile
-                                    ? 'doc'
-                                    : (e.isDrive ? 'file' : 'cartella'),
-                                lato: 19),
+                            Icona(e.isFile ? 'doc' : 'cartella', lato: 19),
                             const SizedBox(width: 10),
                             Flexible(
                                 child: Text(e.name,

@@ -8,7 +8,8 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/state_model.dart';
-import 'package:flutter_hbb/desktop/casa/menu.dart' show Voce, dici;
+import 'package:flutter_hbb/desktop/casa/menu.dart'
+    show Voce, dici, sottoMessaggi;
 import 'package:flutter_hbb/desktop/casa/schede.dart';
 import 'package:flutter_hbb/desktop/casa/scorciatoie.dart' show scriviTasti;
 import 'package:flutter_hbb/desktop/casa/stile.dart';
@@ -434,33 +435,36 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
 
   // CondividOS: sopra i terminali l'avviso degli appunti, sotto la riga per
   // tenerli aperti; in una finestra bassa quella resta solo nel tasto destro.
-  Widget _intorno(Widget terminali) => Column(children: [
-        AnimatedBuilder(
-            animation: _terminalClipboardNotice,
-            builder: (_, __) {
-              final richiesta = _terminalClipboardNotice.current;
-              if (richiesta == null) return const SizedBox();
-              final libero = _terminalClipboardNotice.canClaimAction;
-              return AvvisoAppunti(
-                  sempre: richiesta.persistAllowed,
-                  si: libero ? _handleTerminalClipboardPositiveAction : null,
-                  no: libero ? _handleTerminalClipboardNegativeAction : null);
-            }),
-        Expanded(
-            child: Semantics(
-                container: true,
-                label: translate('Terminal'),
-                child: terminali)),
-        if (MediaQuery.of(context).size.height >= 600)
-          Obx(() {
-            final stato = tabController.state.value;
-            if (stato.selected >= stato.tabs.length) return const SizedBox();
-            final id = _parseTabKey(stato.selectedTabInfo.key)?.$1;
-            final ffi = collegamento('terminal_$id');
-            return TieniAperto(ffi != null && _resta(ffi),
-                vai: ffi == null ? null : () => _cambiaResta(ffi));
-          })
-      ]);
+  Widget _intorno(Widget terminali) {
+    final alta = MediaQuery.of(context).size.height >= 600;
+    // i messaggi stanno sopra quella riga
+    sottoMessaggi = alta ? 78 : 22;
+    return Column(children: [
+      AnimatedBuilder(
+          animation: _terminalClipboardNotice,
+          builder: (_, __) {
+            final richiesta = _terminalClipboardNotice.current;
+            if (richiesta == null) return const SizedBox();
+            final libero = _terminalClipboardNotice.canClaimAction;
+            return AvvisoAppunti(
+                sempre: richiesta.persistAllowed,
+                si: libero ? _handleTerminalClipboardPositiveAction : null,
+                no: libero ? _handleTerminalClipboardNegativeAction : null);
+          }),
+      Expanded(
+          child: Semantics(
+              container: true, label: translate('Terminal'), child: terminali)),
+      if (alta)
+        Obx(() {
+          final stato = tabController.state.value;
+          if (stato.selected >= stato.tabs.length) return const SizedBox();
+          final id = _parseTabKey(stato.selectedTabInfo.key)?.$1;
+          final ffi = collegamento('terminal_$id');
+          return TieniAperto(ffi != null && _resta(ffi),
+              vai: ffi == null ? null : () => _cambiaResta(ffi));
+        })
+    ]);
+  }
 
   @override
   void initState() {
@@ -720,11 +724,13 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
         ? buildVirtualWindowFrame(context, child)
         : workaroundWindowBorder(
             context,
-            Container(
-              decoration: BoxDecoration(
-                  border: Border.all(color: MyTheme.color(context).border!)),
-              child: child,
-            ));
+            Obx(() => Container(
+                  decoration: BoxDecoration(
+                      border: Border.all(
+                          color: MyTheme.color(context).border!,
+                          width: stateGlobal.windowBorderWidth.value)),
+                  child: child,
+                )));
     return isMacOS || kUseCompatibleUiMode
         ? tabWidget
         : SubWindowDragToResizeArea(

@@ -176,9 +176,10 @@ fn setup(
         // home dir
         if let Some(dir) = dirs::data_local_dir() {
             // CondividOS: fino alla 1.5.8 si usava la cartella di RustDesk, e le icone fatte allora
-            // aprono il programma lì dentro: finché è il nostro si aggiorna quello
+            // aprono il programma lì dentro: finché è il nostro si aggiorna quello. Con un argomento
+            // no: non si chiede di chiuderlo, e i file in uso resterebbero vecchi
             let old = dir.join("rustdesk");
-            if is_ours(&old.join(&reader.exe)) {
+            if _args.is_empty() && is_ours(&old.join(&reader.exe)) {
                 old
             } else {
                 dir.join(app_dir_name(&reader.exe))

@@ -357,7 +357,7 @@ extension StringExtension on String {
 
 // CondividOS: la chat sta dentro la finestra, che da sola si riduce a striscia.
 const Size kConnectionManagerWindowSize = Size(380, 640);
-const Size kConnectionManagerStripSize = Size(440, 72);
+const Size kConnectionManagerStripSize = Size(480, 72);
 // Tabbar transition duration, now we remove the duration
 const Duration kTabTransitionDuration = Duration.zero;
 const double kEmptyMarginTop = 50;

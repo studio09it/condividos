@@ -202,10 +202,16 @@ class _SchedeState extends State<Schede> with MultiWindowListener {
       (_) {});
 
   @override
-  void onWindowEnterFullScreen() => setState(() => _intero = true);
+  void onWindowEnterFullScreen() => _aSchermoIntero(true);
 
   @override
-  void onWindowLeaveFullScreen() => setState(() => _intero = false);
+  void onWindowLeaveFullScreen() => _aSchermoIntero(false);
+
+  void _aSchermoIntero(bool si) {
+    setState(() => _intero = si);
+    // il filo attorno alla finestra, che lì contornerebbe lo schermo
+    stateGlobal.windowBorderWidth.value = si ? 0 : kWindowBorderWidth;
+  }
 
   String _pc(String chiave) => widget.pc?.call(chiave) ?? chiave;
   String _nome(String chiave) =>

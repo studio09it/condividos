@@ -416,7 +416,7 @@ void main() {
     'Copia e incolla di file',
     'Mostra il suo puntatore',
     'Oscura il suo schermo',
-    'Blocca il computer alla fine',
+    "Blocca l'altro computer alla fine",
     'Avanzate',
     'codec, risoluzione'
   ];
@@ -437,7 +437,7 @@ void main() {
     'Mostra i dati del collegamento'
   ];
   const lettere = [
-    'I tasti arrivano',
+    'I tasti arrivano come',
     'Stesso tasto',
     'Stessa lettera',
     'Se arriva un segno diverso, prova Stessa lettera.'
@@ -552,7 +552,7 @@ void main() {
         'Riavvia',
         'Inverti i ruoli',
         'Mostra il suo puntatore',
-        'Blocca il computer alla fine',
+        "Blocca l'altro computer alla fine",
         ...oscurare,
         ...aggiunti,
         "Ingrandisci il puntatore con l'immagine",
@@ -604,7 +604,7 @@ void main() {
         'Copia e incolla di file',
         'Mostra il suo puntatore',
         'Oscura il suo schermo',
-        'Blocca il computer alla fine',
+        "Blocca l'altro computer alla fine",
         'Modo 1',
         'Stesso tasto',
         'Stessa lettera',
@@ -628,7 +628,7 @@ void main() {
         'Copia e incolla',
         'Copia e incolla di file',
         'Oscura il suo schermo',
-        'Blocca il computer alla fine',
+        "Blocca l'altro computer alla fine",
         'codec, risoluzione',
         'Risoluzione',
         'Quella del computer',
@@ -854,7 +854,7 @@ void main() {
             'Oscura il suo schermo',
             ['sessionTogglePrivacyMode privacy_mode_impl_mag true']
           ),
-          ('Blocca il computer alla fine', [opzione('lock-after-session-end')])
+          ("Blocca l'altro computer alla fine", [opzione('lock-after-session-end')])
         ]
       ),
       (

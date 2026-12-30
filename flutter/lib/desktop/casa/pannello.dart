@@ -412,8 +412,13 @@ class NellaScheda extends StatelessWidget {
         final si = aperta(da), dentro = Davanti(si, child: figlio);
         if (!sopraTutto) return dentro;
         final schede = stateGlobal.showTabBar.isTrue ? Schede.alta : 0.0;
+        // il bordo che ridimensiona è fuori dal contenuto solo in una sessione
+        final fuori = desktopType == DesktopType.remote ||
+                desktopType == DesktopType.viewCamera
+            ? kDragToResizeAreaPadding
+            : EdgeInsets.zero;
         return Padding(
-            padding: kDragToResizeAreaPadding + EdgeInsets.only(top: schede),
+            padding: fuori + EdgeInsets.only(top: schede),
             child: _Bordi(stateGlobal.resizeEdgeSize.value,
                 Offstage(offstage: !si, child: dentro)));
       });

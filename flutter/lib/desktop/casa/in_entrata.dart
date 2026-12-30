@@ -454,7 +454,7 @@ class _Striscia extends StatelessWidget {
                                   ? traduci(
                                       'Active connections: {}', dentro.length)
                                   : traduci('{} is connected', nomeDi(chi)),
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: inter(14, peso: w700, colore: c.t)),
                       FittedBox(

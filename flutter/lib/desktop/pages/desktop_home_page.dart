@@ -723,7 +723,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       // ("in uso"), quindi aggiorna lei la copia installata.
       if (!bind.mainIsInstalled() && bind.mainIsInstalledDaemon(prompt: false)) {
         return buildInstallCard("Status", "Your installation is lower version.",
-            "Click to upgrade", () async => bind.mainUpdateMe());
+            "Click to upgrade", _aggiorna);
       }
       if (!(isOutgoingOnly || bind.mainIsCanScreenRecording(prompt: false))) {
         return buildInstallCard(
@@ -1007,6 +1007,16 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   // CondividOS: gli stessi avvisi nella finestra nuova, in una striscia: cosa
   // succede, perché conta, cosa si può fare.
+  /// Finché non ha finito tiene ferma la finestra: prima si mostra che lavora.
+  /// Se torna, non è riuscito.
+  bool _aggiorno = false;
+  Future<void> _aggiorna() async {
+    setState(() => _aggiorno = true);
+    await Future.delayed(const Duration(milliseconds: 200));
+    bind.mainUpdateMe();
+    if (mounted) setState(() => _aggiorno = false);
+  }
+
   Widget _striscia(String content, String btnText, VoidCallback onPressed,
       {required VoidCallback chiudi}) {
     Striscia fai(String icona, String testo, String sotto, String pulsante,
@@ -1016,7 +1026,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             testo: translate(testo),
             sotto: sotto.isEmpty ? '' : translate(sotto),
             pulsante: pulsante.isEmpty ? '' : translate(pulsante),
-            vai: onPressed,
+            vai: _aggiorno ? null : onPressed,
             ambra: ambra,
             chiudi: chiudi);
     if (btnText == 'Download') {
@@ -1035,8 +1045,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             'Install it, so whoever helps you does not stop when Windows asks for a confirmation.',
             'Install');
       case 'Your installation is lower version.':
-        return fai(
-            'su', 'This version is newer than the installed one.', '', 'Update');
+        return fai('su', 'This version is newer than the installed one.', '',
+            _aggiorno ? 'In progress' : 'Update');
       case 'config_screen':
         return fai('avviso', 'This Mac cannot receive help yet.',
             'It needs the Screen Recording permission.', 'Turn it on',

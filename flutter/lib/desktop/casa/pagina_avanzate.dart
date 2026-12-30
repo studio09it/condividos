@@ -191,6 +191,7 @@ class PaginaAvanzate extends PaginaImp {
     return Cifra(scritta == 0 ? '21118' : '$scritta', // come il servizio
         dire: translate('Enable direct IP access'),
         unita: translate('port'),
+        prima: true,
         formati: [
           FilteringTextInputFormatter.digitsOnly,
           LengthLimitingTextInputFormatter(5)

@@ -909,7 +909,12 @@ void main() {
         'Failed to connect to rendezvous server: Please try later',
         'Non riesco a raggiungere il server'
       ),
-      ('Timeout', 'Non risponde.')
+      ('Timeout', 'Non risponde.'),
+      ('deadline has elapsed', 'Non risponde.'),
+      (
+        'Connection closed: Connection reset by peer (os error 54)',
+        'Non risponde.'
+      ),
     ]) {
       rete(testo, riprova: testo == 'Timeout');
       await gira(t);

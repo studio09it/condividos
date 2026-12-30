@@ -479,13 +479,18 @@ class Collegarsi {
 
   /// Cosa è successo, detto a chi sta provando a collegarsi.
   Quadro _esito(String title, String text, String link, int conto) {
+    final detto = translateText(text);
     // un tunnel non riprova da solo: il motivo serve
     final testo = _solito(text) && !_mai && ffi.connType != ConnType.portForward
         ? ''
         : text.contains('x11 expected')
             ? translate(
                 'That computer uses Wayland, and from here its screen cannot be seen. With X11 it works.')
-            : translateText(text);
+            // la rete che manca, detta in inglese dal sistema
+            : title == 'Connection Error' &&
+                    RegExp(r'deadline|\(os error ').hasMatch(detto)
+                ? translate('Timeout')
+                : detto;
     if (conto > 0) {
       return Quadro(
           fase: Fase.cerca,

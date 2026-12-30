@@ -2184,9 +2184,10 @@ Future<bool> restoreWindowPosition(WindowType type,
     debugPrint("No window position saved, trying to center the window.");
     switch (type) {
       case WindowType.Main:
-        if (finestraNuova) await primaMisura(); // CondividOS
         // Center the main window only if no position is saved (on first run).
-        if (isWindows || isLinux || finestraNuova) {
+        if (finestraNuova) {
+          await primaMisura(); // CondividOS
+        } else if (isWindows || isLinux) {
           await windowManager.center();
         }
         // For MacOS, the window is already centered by default.

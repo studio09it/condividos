@@ -28,7 +28,8 @@ class PaginaGenerali extends PaginaImp {
   Future<void> carica() async {
     _lingue = [
       for (final l in jsonDecode(await bind.mainGetLangs()) as List)
-        (l[0] as String, l[1] as String)
+        // il nucleo ci aggiunge la sigla: «Italiano (it)»
+        (l[0] as String, (l[1] as String).replaceFirst(' (${l[0]})', ''))
     ];
     aggiorna();
   }
@@ -161,7 +162,13 @@ class _Account extends StatelessWidget {
                       children: [
                 Text(dentro ? nome : translate('You have not logged in yet'),
                     style: inter(14.5, peso: w600, colore: c.t)),
-                Text(sotto, style: inter(13, colore: c.t2))
+                if (dentro)
+                  Text(sotto, style: inter(13, colore: c.t2))
+                else
+                  LayoutBuilder(
+                      builder: (context, spazio) => Text(
+                          inDueRighe(sotto, inter(13), spazio.maxWidth),
+                          style: inter(13, colore: c.t2)))
               ])))
         ]);
         return Padding(

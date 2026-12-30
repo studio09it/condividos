@@ -14,6 +14,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'barra.dart';
 import 'finestrelle.dart' show Gruppo;
+import 'menu.dart' show traduci;
 import 'pezzi.dart' show Barretta;
 import 'stile.dart';
 
@@ -139,12 +140,14 @@ class _InstallaState extends State<Installa> with WindowListener {
     // fin dove si legge senza finire sopra il pezzo verde più in alto
     final testo = max(0.0, w - lati - (stretta ? 60 : 125));
     return Stack(children: [
-      PositionedDirectional(
-          top: 0,
-          bottom: 0,
-          end: 0,
-          width: stretta ? 150 : 214,
-          child: const LatoVerde()),
+      // da sotto le opzioni ne spunterebbe solo un pezzo
+      if (!_opzioni || w > lati + largo + 214)
+        PositionedDirectional(
+            top: 0,
+            bottom: 0,
+            end: 0,
+            width: stretta ? 150 : 214,
+            child: const LatoVerde()),
       Column(children: [
         SizedBox(
             height: Barra.alta,
@@ -177,7 +180,10 @@ class _InstallaState extends State<Installa> with WindowListener {
                                     Semantics(
                                         header: true,
                                         child: Text(
-                                            translate('Install RustDesk'),
+                                            _aggiorna
+                                                ? traduci('{} Update',
+                                                    bind.mainGetAppNameSync())
+                                                : translate('Install RustDesk'),
                                             style: bricolage(36,
                                                 alto: 1.05, colore: c.t))),
                                     const SizedBox(height: 10),
@@ -197,14 +203,15 @@ class _InstallaState extends State<Installa> with WindowListener {
                               width: min(300, largo),
                               alignment: Alignment.bottomCenter,
                               child: _guarda ? const Barretta(null) : null),
+                          // sopra le opzioni: aperte la manderebbero fuori
+                          _licenza(c),
+                          const SizedBox(height: 10),
                           _apri(),
                           if (_opzioni)
                             Container(
                                 width: largo,
                                 padding: const EdgeInsets.only(top: 6),
-                                child: _scelte(c)),
-                          const SizedBox(height: 14),
-                          _licenza(c)
+                                child: _scelte(c))
                         ]))))
       ])
     ]);
@@ -233,7 +240,9 @@ class _InstallaState extends State<Installa> with WindowListener {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(translate('Installing RustDesk'),
+                Text(
+                    translate(
+                        _aggiorna ? 'In progress' : 'Installing RustDesk'),
                     style: inter(14, peso: w600, colore: c.t)),
                 const SizedBox(height: 9),
                 const Barretta(null)
@@ -269,7 +278,8 @@ class _InstallaState extends State<Installa> with WindowListener {
                   SelectableText(_cartella,
                       textDirection: TextDirection.ltr,
                       style: inter(13, colore: c.t2)),
-                  InstallDirectoryWarning(directoryPath: _cartella)
+                  if (!_installa)
+                    InstallDirectoryWarning(directoryPath: _cartella)
                 ])),
             const SizedBox(width: 18),
             Pulsante(translate('Change'),

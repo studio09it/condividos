@@ -819,7 +819,7 @@ class PulsanteIcona extends StatelessWidget {
         coloreFuoco: coloreFuoco,
         fuoco: fuoco,
         figlio: (context, premi, _) => Opacity(
-            opacity: vai == null ? .35 : 1,
+            opacity: vai == null ? .5 : 1,
             child: AnimatedContainer(
                 duration: durata(context, 150),
                 width: lato,

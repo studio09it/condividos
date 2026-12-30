@@ -753,13 +753,17 @@ class _Riga extends StatelessWidget {
                 if (r.valore.isNotEmpty)
                   Expanded(
                       flex: 2,
-                      child: Text(r.valore,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: inter(14, colore: sopra ? c.t : c.t2))),
+                      child: fermo(
+                          ferma,
+                          Text(r.valore,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: inter(14, colore: sopra ? c.t : c.t2)))),
                 const SizedBox(width: 6),
-                Icona('dx', lato: 18, colore: sopra ? c.t : c.t2)
+                Opacity(
+                    opacity: ferma ? .5 : 1,
+                    child: Icona('dx', lato: 18, colore: sopra ? c.t : c.t2))
               ])));
     }
     final comandi = r.comandi?.call(ferma) ?? const <Widget>[];

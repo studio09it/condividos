@@ -93,7 +93,7 @@ class CmFileModel {
       job.state = JobState.done;
     } else if (data.cancel || data.error == 'skipped') {
       job.state = JobState.done;
-      job.err = 'skipped';
+      job.err = data.cancel ? 'cancel' : 'skipped';
     } else if (data.error.isNotEmpty) {
       job.state = JobState.error;
       job.err = data.error;
@@ -235,6 +235,9 @@ class CmFileLog {
   String display() {
     if (state == JobState.done && err == "skipped") {
       return translate("Skipped");
+    }
+    if (state == JobState.done && err == 'cancel') {
+      return translate('Stopped');
     }
     return state.display();
   }

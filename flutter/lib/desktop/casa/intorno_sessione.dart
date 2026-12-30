@@ -559,7 +559,7 @@ class DatiSessione extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 13, vertical: 10),
                           child: ConstrainedBox(
-                              constraints: const BoxConstraints(minWidth: 178),
+                              constraints: const BoxConstraints(minWidth: 192),
                               child: IntrinsicWidth(
                                   child: Column(
                                       mainAxisSize: MainAxisSize.min,
@@ -570,8 +570,8 @@ class DatiSessione extends StatelessWidget {
                                           c, i, translate(nome), valore ?? '-')
                                   ])))))),
               PositionedDirectional(
-                  top: 6,
-                  end: 7,
+                  top: 5,
+                  end: 5,
                   child: PulsanteIcona('x',
                       dire: translate('Hide connection data'),
                       lato: 26,
@@ -582,9 +582,8 @@ class DatiSessione extends StatelessWidget {
   }
 
   Widget _riga(Colori c, int i, String nome, String valore) => Padding(
-      // accanto alla prima riga c'è la ×
-      padding:
-          EdgeInsetsDirectional.only(top: i == 0 ? 0 : 3, end: i == 0 ? 24 : 0),
+      // accanto c'è la ×: i valori restano in colonna
+      padding: EdgeInsetsDirectional.only(top: i == 0 ? 0 : 3, end: 24),
       child: MergeSemantics(
           child:
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [

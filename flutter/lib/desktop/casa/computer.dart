@@ -501,7 +501,9 @@ class Riga extends _Computer {
                     overflow: TextOverflow.ellipsis,
                     style: inter(14, colore: c.t2)),
                 acceso == null
-                    ? null
+                    // non si sa: vuota sembrerebbe rotta
+                    ? ExcludeSemantics(
+                        child: Text('–', style: inter(14, colore: c.t2)))
                     : Row(mainAxisSize: MainAxisSize.min, children: [
                         Pallino(acceso! ? Colori.v : c.t2, vuoto: spento),
                         const SizedBox(width: 7),

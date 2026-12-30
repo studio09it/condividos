@@ -407,7 +407,8 @@ class Passi extends StatelessWidget {
       ]);
 }
 
-/// Un numero da scrivere, con la sua unità accanto. Vale quando si preme Invio
+/// Un numero da scrivere, con la sua unità accanto; [prima] la mette davanti,
+/// come in «porta 80». Vale quando si preme Invio
 /// o si esce dal campo; se chi lo riceve non lo accetta torna quello di prima.
 class Cifra extends StatefulWidget {
   const Cifra(this.valore,
@@ -415,10 +416,12 @@ class Cifra extends StatefulWidget {
       required this.dire,
       required this.scrivi,
       this.unita = '',
+      this.prima = false,
       this.esempio = '',
       this.formati = const []})
       : super(key: key);
   final String valore, dire, unita, esempio;
+  final bool prima;
   final Future<void> Function(String)? scrivi;
   final List<TextInputFormatter> formati;
 
@@ -473,9 +476,12 @@ class _CifraState extends State<Cifra> {
   Widget build(BuildContext context) {
     final c = Colori.di(context);
     final stile = inter(14, peso: w600, colore: c.t);
+    final unita = ExcludeSemantics(
+        child: Text(widget.unita, style: inter(13.5, colore: c.t2)));
     return fermo(
         widget.scrivi == null,
         Row(mainAxisSize: MainAxisSize.min, children: [
+          if (widget.prima) ...[unita, const SizedBox(width: 8)],
           Scrivibile(_fuoco,
               child: Container(
                   width: 74,
@@ -504,12 +510,10 @@ class _CifraState extends State<Cifra> {
                                   widget.esempio, stile.copyWith(color: c.t2)),
                               onSubmitted: (_) =>
                                   _scrivi()).workaroundFreezeLinuxMint())))),
-          if (widget.unita.isNotEmpty)
-            Padding(
-                padding: const EdgeInsetsDirectional.only(start: 8),
-                child: ExcludeSemantics(
-                    child:
-                        Text(widget.unita, style: inter(13.5, colore: c.t2))))
+          if (widget.unita.isNotEmpty && !widget.prima) ...[
+            const SizedBox(width: 8),
+            unita
+          ]
         ]));
   }
 }
@@ -903,7 +907,9 @@ class Striscia extends StatelessWidget {
     return Container(
         margin:
             sopra || fondo != null ? null : const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsetsDirectional.fromSTEB(18, 11, 12, 11),
+        // in fondo in colonna con i comandi dei riquadri qui sotto
+        padding:
+            EdgeInsetsDirectional.fromSTEB(18, 11, fondo == null ? 12 : 18, 11),
         decoration: BoxDecoration(
             color: fondo ?? (ambra ? c.ambrab : (sopra ? c.p1 : c.p2)),
             borderRadius: BorderRadius.circular(16),
