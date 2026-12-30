@@ -188,7 +188,10 @@ class _EliminaState extends State<_Elimina> {
   Widget build(BuildContext context) {
     final dentro = _dentro, errore = _errore;
     final frasi = [
-      if (dentro != null && _cartelle.isNotEmpty)
+      if (dentro != null &&
+          _cartelle.isNotEmpty &&
+          // con anche dei file, «dentro» non si capirebbe di cosa
+          (dentro.isNotEmpty || _cartelle.length == widget.voci.length))
         dentro.isEmpty
             ? translate('There is nothing inside.')
             : dentro.length == 1

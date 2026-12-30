@@ -105,6 +105,33 @@ pub fn core_main() -> Option<CoreMainAction> {
         }
         i += 1;
     }
+    // CondividOS: chi apre il file scaricato e ha già l'app. A questa copia il servizio non risponde
+    // (direbbe «Non sei in linea»): se l'app è più vecchia la si aggiorna, altrimenti si apre quella.
+    #[cfg(windows)]
+    {
+        const REOPENED: &str = "CONDIVIDOS_REOPENED"; // mai due volte di fila
+        if std::env::args().len() == 1
+            && std::env::var_os(REOPENED).is_none()
+            && crate::platform::is_installed()
+            && !crate::platform::is_cur_exe_the_installed()
+        {
+            if crate::ui_interface::is_installed_lower_version() {
+                // con la vecchia aperta main.cpp riporterebbe davanti la sua finestra
+                if crate::run_me(vec!["--install"]).is_ok() {
+                    return None;
+                }
+            } else {
+                let (_, _, _, exe) = crate::platform::get_install_info();
+                std::env::set_var(REOPENED, "1");
+                if let Ok(Some(child)) = crate::platform::run_exe_direct(&exe, vec![], true) {
+                    // il permesso di venire davanti vale per un processo solo: passa a quello
+                    unsafe { winapi::um::winuser::AllowSetForegroundWindow(child.id() as u32) };
+                    return None;
+                }
+            }
+        }
+        std::env::remove_var(REOPENED); // o resterebbe al browser aperto da qui
+    }
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     if args.is_empty() {
         #[cfg(target_os = "linux")]

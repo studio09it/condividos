@@ -9,6 +9,7 @@ import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/common/widgets/piano.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/casa/collegarsi.dart';
+import 'package:flutter_hbb/desktop/casa/computer.dart';
 import 'package:flutter_hbb/desktop/casa/finestrelle.dart';
 import 'package:flutter_hbb/desktop/casa/pannello.dart';
 import 'package:flutter_hbb/desktop/casa/pezzi.dart';
@@ -887,6 +888,7 @@ void main() {
     )
   ]) {
     prova('un indirizzo che $come', (t) async {
+      expect(nelPannello(find.text('ID $indirizzo')), findsNothing);
       msg(tipo, titolo: 'Connection Error', testo: testo, a: indirizzo);
       await gira(t);
       for (final s in [
@@ -1330,5 +1332,21 @@ void main() {
     }
     expect(translateText('relay_hint_tip Something'),
         '${translate('relay_hint_tip')} Something');
+    // il server non è un computer che si può accendere
+    expect(
+        translateText(
+            'Failed to connect to rendezvous server: Please try later'),
+        'Non riesco a raggiungere il server: Riprova più tardi');
+  });
+
+  test('un indirizzo non si chiama ID', () {
+    for (final (chi, atteso) in [
+      ('613208447', 'ID 613\u{a0}208\u{a0}447'),
+      ('192.168.1.50', '192.168.1.50'),
+      ('ufficio.local:21118', 'ufficio.local:21118'),
+      ('613208447@mio.server.it', 'ID 613208447@mio.server.it')
+    ]) {
+      expect(conId(chi), atteso);
+    }
   });
 }

@@ -31,9 +31,12 @@ Future<void> avvisoSemplice(
         });
 
 /// Un testo che non è nostro: si può copiare, e i suoi indirizzi si aprono.
-Widget testoDelNucleo(String testo) => Builder(
-    builder: (context) => createDialogContent(testo,
-        corpo: 14, collegamento: Colori.di(context).vt));
+/// Per conto suo: unito a quello che ha sopra, VoiceOver non lo legge.
+Widget testoDelNucleo(String testo) => Semantics(
+    container: true,
+    child: Builder(
+        builder: (context) => createDialogContent(testo,
+            corpo: 14, collegamento: Colori.di(context).vt)));
 
 /// Una riga di [Gruppo] da scegliere, con una spiegazione sotto.
 class RigaScelta extends StatelessWidget {

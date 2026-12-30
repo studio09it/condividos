@@ -86,11 +86,12 @@ Future<void> installa(WidgetTester t,
     String dove = cartella,
     Map<String, String> prima = const {},
     bool chiaro = false,
+    bool installata = false,
     bool daDestra = false}) async {
   finto.fissi
     ..['installInstallPath'] = dove
     ..['installInstallOptions'] = jsonEncode(prima)
-    ..['mainIsInstalled'] = false
+    ..['mainIsInstalled'] = installata
     ..['mainGetAppName'] = (_) => Future<String>.value('CondividOS');
   t.view.devicePixelRatio = 2;
   t.view.physicalSize = misura * 2;
@@ -435,6 +436,19 @@ void main() {
     await installa(t);
     expect(testo('Run without install'), findsNothing);
     expect(testo('Install'), findsOneWidget);
+  });
+
+  prova('se c\'è già ed è più vecchia si aggiorna', (t) async {
+    finto.fissi['mainIsInstalledLowerVersion'] = true;
+    await installa(t); // non installata: anche allora quella c'è «più vecchia»
+    expect(testo('Update'), findsNothing);
+    expect(testo('Run without install'), findsOneWidget);
+    await installa(t, installata: true);
+    expect(
+        testo('This version is newer than the installed one.'), findsOneWidget);
+    expect(testo('Run without install'), findsNothing);
+    await premi(t, 'Update');
+    expect(installato(), (' startmenu desktopicon', cartella));
   });
 
   prova('la stampante resta scelta solo se c\'è ancora', (t) async {

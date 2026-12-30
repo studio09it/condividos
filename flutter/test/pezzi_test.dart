@@ -15,7 +15,8 @@ import 'package:flutter_hbb/desktop/casa/stile.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart'
     show SettingsTabKey;
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_hbb/utils/multi_window_manager.dart' show WindowType;
+import 'package:flutter_test/flutter_test.dart' hide isMacOS;
 import 'package:get/get.dart';
 
 import 'casa_test.dart' show tagliate;
@@ -493,6 +494,58 @@ void main() {
     expect(premuti, 1);
     expect(aiuto, findsNothing);
     await mouse.removePointer();
+  });
+
+  testWidgets('col dito un fumetto si apre tenendo premuto', (t) async {
+    var premuti = 0;
+    await _monta(
+        t,
+        Center(
+            child: Tocco(
+                vai: () => premuti++,
+                aiuto: 'Un fumetto',
+                figlio: (_, __, ___) =>
+                    const SizedBox(width: 34, height: 34))));
+    final dito = await t.startGesture(t.getCenter(find.byType(Tocco)));
+    await t.pump(const Duration(milliseconds: 600));
+    await gira(t);
+    expect(find.text('Un fumetto'), findsOneWidget);
+    await dito.up();
+    await gira(t);
+    // era per leggere, non per premere; e poi se ne va
+    expect(premuti, 0);
+    await t.pump(const Duration(seconds: 3));
+    await gira(t);
+    expect(find.text('Un fumetto'), findsNothing);
+    await t.tap(find.byType(Tocco));
+    expect(premuti, 1);
+  });
+
+  testWidgets('la misura di una finestra a schermo intero non si salva',
+      (t) async {
+    var intero = true;
+    final salvate = <String>[];
+    finto.fissi['setLocalFlutterOption'] = (Map a) {
+      salvate.add('${a['k']}');
+      return Future<void>.value();
+    };
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('window_manager'),
+        (c) async => switch (c.method) {
+              'isFullScreen' => intero,
+              'getBounds' => {
+                  'x': 0.0,
+                  'y': 0.0,
+                  'width': 1920.0,
+                  'height': 1080.0
+                },
+              _ => false
+            });
+    await saveWindowPosition(WindowType.Main, flush: true);
+    expect(salvate, isMacOS ? isEmpty : isNotEmpty);
+    intero = false;
+    await saveWindowPosition(WindowType.Main, flush: true);
+    expect(salvate, isNotEmpty);
   });
 
   testWidgets('di due fumetti uno dentro l\'altro parla quello più interno',

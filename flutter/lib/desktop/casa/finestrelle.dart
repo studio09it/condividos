@@ -636,6 +636,8 @@ class SottoNome extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ExcludeSemantics(
+                // sul Mac Flutter non dà un nome ai campi: si legge questo
+                excluding: !isMacOS,
                 child: Text(nome,
                     style:
                         inter(14, peso: w600, colore: Colori.di(context).t))),

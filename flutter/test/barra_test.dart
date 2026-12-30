@@ -243,7 +243,10 @@ List<String> barra(WidgetTester t) {
 
 /// Mette il fuoco su quello che si preme, come arrivandoci con Tab.
 void fuoco(WidgetTester t, Finder tocco) => Focus.of(t.element(find
-        .descendant(of: tocco, matching: find.byType(GestureDetector))
+        .descendant(
+            of: find.descendant(
+                of: tocco, matching: find.byType(FocusableActionDetector)),
+            matching: find.byType(GestureDetector))
         .first))
     .requestFocus();
 
@@ -1431,6 +1434,15 @@ void main() {
     expect(x, closeTo(.5 - 60 / corsa, .01));
     expect(scelte['remote-menubar-edge'], 'top');
     expect(scelte['remote-menubar-drag-x'], '$x');
+
+    // anche col dito fermo un momento prima di muoversi
+    final dito = await t.startGesture(t.getCenter(chiamato('Sposta la barra')));
+    await t.pump(const Duration(milliseconds: 700));
+    await dito.moveBy(const Offset(40, 0)); // questo fa solo partire il gesto
+    await dito.moveBy(const Offset(20, 0));
+    await dito.up();
+    await gira(t);
+    expect(dove(t).left, closeTo(prima.left, 1));
 
     // non esce dalla finestra
     await t.drag(chiamato('Sposta la barra'), const Offset(-900, 0));

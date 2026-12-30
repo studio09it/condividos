@@ -116,8 +116,9 @@ pub fn install_me(_options: String, _path: String, _silent: bool, _debug: bool) 
                         err.code() == ::windows::Win32::Foundation::ERROR_CANCELLED.to_hresult()
                     })
             {
+                // without the final "!" message_box overwrites the clipboard
                 crate::platform::windows::message_box(&format!(
-                    "{}\n{err:#}",
+                    "{}\n{err:#}!",
                     crate::lang::translate("Installation failed!".to_owned())
                 ));
             }

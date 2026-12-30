@@ -20,6 +20,7 @@ import 'package:flutter_hbb/desktop/pages/file_manager_page.dart'
 import 'package:flutter_hbb/desktop/widgets/list_search_action_listener.dart';
 import 'package:flutter_hbb/models/file_model.dart';
 import 'package:flutter_hbb/utils/event_loop.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart' hide isMacOS;
 import 'package:image_picker/image_picker.dart' show XFile;
 
@@ -925,6 +926,26 @@ void main() {
     expect(find.text('Qualcosa non si è potuto eliminare'), findsOneWidget);
     await tocca(t, find.text("Togli dall'elenco"));
 
+    // una cartella vuota con dei file: di «dentro» non c'è niente da dire
+    for (final (altri, frase) in [
+      (<String>[], "Dentro non c'è niente. Non passa dal cestino"),
+      (['Note riunione.txt'], 'Non passano dal cestino')
+    ]) {
+      for (final n in ['Preventivi', ...altri]) {
+        await tocca(t, nel(0, col('Scegli $n')));
+      }
+      await tocca(t, nel(0, col('Elimina')));
+      expect(
+          find.descendant(
+              of: find.byType(Finestrella),
+              matching: find.textContaining(RegExp('^$frase'))),
+          findsOneWidget);
+      await tocca(t, find.text('Annulla').last);
+      for (final n in ['Preventivi', ...altri]) {
+        await tocca(t, nel(0, col('Scegli $n')));
+      }
+    }
+
     // un collegamento a una cartella: solo lui, quello che c'è dentro no
     finto.chiamate.clear();
     voce(mio, 'Preventivi').entryType = 2;
@@ -1582,6 +1603,26 @@ void main() {
       '1 GB'
     ]);
     expect(quantoPesa(2516582, en), '2.4\u{a0}MB');
+    // i nomi scelti nell'app e quelli che dà il sistema
+    for (final (nome, atteso) in [
+      ('it', '18 dic'),
+      ('de_DE.UTF-8', '18. Dez.'),
+      ('en_GB', '18 Dec'),
+      ('en-US', 'Dec 18'),
+      ('pt-br', '18 de dez.'),
+      ('zh-Hans-CN', '12月18日'),
+      ('kz', '18 жел.'),
+      // i nostri testi serbi sono in latino
+      ('sr_RS', '18. dec'),
+      ('nn_NO', '18. des.')
+    ]) {
+      late MaterialLocalizations l;
+      final lingua = linguaFlutter(nome);
+      expect(GlobalMaterialLocalizations.delegate.isSupported(lingua), isTrue);
+      GlobalMaterialLocalizations.delegate.load(lingua).then((x) => l = x);
+      expect(l.formatShortMonthDay(DateTime(2026, 12, 18)), atteso,
+          reason: nome);
+    }
   });
 
   testWidgets('si chiede una cosa per volta, e chiusa la scheda più niente',

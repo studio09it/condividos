@@ -671,6 +671,15 @@ void main() {
       expect(t.binding.lifecycleState, AppLifecycleState.resumed);
       expect(scrive(), isTrue);
     }
+    // con un menu aperto frecce e Invio restano al menu: di là rifarebbero
+    // l'ultimo comando
+    await t.tap(find.text('Ufficio-Reception #1'), buttons: kSecondaryButton);
+    await gira(t);
+    await torna();
+    expect(scrive(), isFalse);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await gira(t);
+    expect(scrive(), isTrue);
     // con una domanda aperta la tastiera resta alla domanda
     finto.fissi['sessionGetRemember'] = Future<bool?>.value(false);
     manda(pc, 'msgbox', {
