@@ -1,5 +1,12 @@
 """Quello che serve a tutte le tappe. `qui` è il computer di chi si collega, `la` quello a cui ci si collega:
-su Linux sono due utenti con due schermi (`:99` e `:98`), su Windows e Mac è la stessa macchina e `la is qui`."""
+su Linux sono due utenti con due schermi (`:99` e `:98`), su Windows e Mac è la stessa macchina e `la is qui`.
+
+Visto davvero sulle macchine di GitHub (30/12/2026, con la 1.5.8 vecchia):
+- Linux: i nomi arrivano, ma il VALORE dei campi di testo no (p["valore"] è vuoto) e i fumetti (Tooltip) nemmeno: valgono solo testo visibile ed etichette (Semantics label). Il contenuto di un campo si controlla dall'effetto, non leggendolo.
+- Windows: nomi, fumetti e valori ci sono tutti; i nomi uniti stanno su più righe, oppure separati da ". " se vengono da etichetta e fumetto insieme.
+- Tutte le finestre dell'app hanno barra propria: la finestra di sistema non ha titolo né pulsanti da premere, i comandi riduci/ingrandisci/chiudi sono pezzi dell'interfaccia (sul Mac no: sono quelli di sistema).
+- La finestra di chi riceve, quando ci si collega con la password giusta, può comparire già ridotta a icona: allora finestre() di `la` non la dà.
+- Le finestre nuove si aprono tutte quasi sopra le altre: prima di cliccare in una che non è l'ultima aperta serve davanti(fin)."""
 import json, os, pathlib, re, shutil, socket, subprocess, sys, threading, time, traceback
 import mani
 from mani import WIN, MAC, FOTO
