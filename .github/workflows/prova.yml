@@ -36,6 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - name: Il server vero non si tocca
+        if: ${{ !matrix.giro.vero }}
         run: |
           source .github/prova/cosa.env
           N="condividos.com www.condividos.com server.condividos.com api.rustdesk.com rs-ny.rustdesk.com"
