@@ -458,8 +458,9 @@ class _ImpostazioniState extends State<Impostazioni>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SizedBox(
-                          // in tedesco due nomi andrebbero a capo
-                          width: w < 860 ? 220 : (w < 1000 ? 244 : 276),
+                          // in tedesco due nomi andrebbero a capo. Su Windows
+                          // la finestra di partenza, larga 1000, ne ha 984 utili
+                          width: w < 860 ? 220 : (w < 980 ? 244 : 276),
                           child: _indice(c)),
                       Expanded(child: _voci(c, w, altri))
                     ]);
