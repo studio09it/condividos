@@ -6,7 +6,14 @@ Visto davvero sulle macchine di GitHub (30/12/2026, con la 1.5.8 vecchia):
 - Windows: nomi, fumetti e valori ci sono tutti; i nomi uniti stanno su più righe, oppure separati da ". " se vengono da etichetta e fumetto insieme.
 - Tutte le finestre dell'app hanno barra propria: la finestra di sistema non ha titolo né pulsanti da premere, i comandi riduci/ingrandisci/chiudi sono pezzi dell'interfaccia (sul Mac no: sono quelli di sistema).
 - La finestra di chi riceve, quando ci si collega con la password giusta, può comparire già ridotta a icona: allora finestre() di `la` non la dà.
-- Le finestre nuove si aprono tutte quasi sopra le altre: prima di cliccare in una che non è l'ultima aperta serve davanti(fin)."""
+- Le finestre nuove si aprono tutte quasi sopra le altre: prima di cliccare in una che non è l'ultima aperta serve davanti(fin).
+
+Visto davvero con l'ASPETTO NUOVO (Linux, 30/12/2026):
+- Titoli: la principale "CondividOS"; una sessione "<nome del computer> - CondividOS" (l'IP al posto del nome solo la prima volta che ci si collega); file, tunnel e terminale
+  "<nome> - Scambia file - CondividOS", "<nome> - Tunnel - CondividOS", "<nome> - Terminale - CondividOS"; chi riceve "<ID di chi si collega, a gruppi con spazi \\xa0> - CondividOS".
+  L'IP nel titolo quindi NON c'è: per riconoscere la finestra di un collegamento c'è collegamento(f).
+- La principale si apre 1000x680, chi riceve 380x640 in alto a destra; "Mostra i comandi" è la barra della sessione quando si è ritirata da sola.
+- L'ID si legge nel nome del pulsante "Copia il tuo ID, 90 828 492"; la password in "Copia la password, 8 e t 5 i z" (una lettera alla volta)."""
 import json, os, pathlib, re, shutil, socket, subprocess, sys, threading, time, traceback
 import mani
 from mani import WIN, MAC, FOTO
@@ -124,11 +131,17 @@ def apri_app(**opzioni):
     return f and next((x for x in qui.finestre() if x["id"] == f["id"]), f)
 
 
+def collegamento(f):
+    """Se [f] è la finestra di un collegamento, cioè non la principale né quella di chi riceve (che si intitola con l'ID di chi si collega)."""
+    nome = f["titolo"].split(" - ")[0]
+    return " - " in f["titolo"] and "Connection Manager" not in f["titolo"] and not re.fullmatch(r"[\d\s\u2066\u2069]+", nome)
+
+
 def collega(tipo="--connect", *altro, password=PW, secondi=40):
     """Apre un collegamento dalla riga di comando, con l'app già aperta: --connect, --file-transfer, --terminal, --port-forward, --view-camera. Rende la sua finestra.
-    ATTENZIONE su Windows e Mac: a comparire per prima può essere quella di chi riceve; si riconosce dal titolo, che per questa contiene l'IP."""
+    Su Windows e Mac può comparire anche quella di chi riceve: collegamento(f) le distingue."""
     noti = {f["id"] for f in qui.finestre()}
     lancia(tipo, IP, *(["--password", password] if password else []), *altro)
-    f = aspetta(lambda: next((f for f in qui.finestre() if f["id"] not in noti and IP in f["titolo"]), None), secondi)
+    f = aspetta(lambda: next((f for f in qui.finestre() if f["id"] not in noti and collegamento(f)), None), secondi)
     if f: time.sleep(5)
     return f
