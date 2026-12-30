@@ -111,7 +111,7 @@ def collegati():
     """Collegati allo schermo e con la finestra di chi riceve grande. Se il passo prima ha lasciato altro si ricomincia, con la password."""
     global s
     r = riceve(striscia=False)
-    if not (s and r and aspetta(collegato, 3) and vede(base.la, r, "sta usando il tuo computer", secondi=3)):
+    if not (s and r and aspetta(collegato, 3) and vede(base.la, r, "Collegamento attivo", secondi=3)):
         da_capo(); s = entra(); r = grande(); sistema()
     qui.davanti(s); return r
 
@@ -157,7 +157,7 @@ def richiesta():
     va = vede(la, r, "Tutto tranne: mouse e tastiera"); la.ritrai("ricevo-07-cosa-potra-fare", r)
     esito("ricevo: prima di accettare si sceglie cosa potrà fare", va)
     premi(la, r, "Accetta")
-    va = vede(la, r, "Collegamento attivo", f"{NOME} sta usando il tuo computer", "da meno di un minuto"); la.ritrai("ricevo-08-accettata", r)
+    va = vede(la, r, "Collegamento attivo", f"{NOME} è in collegamento", "da meno di un minuto"); la.ritrai("ricevo-08-accettata", r)
     esito("ricevo: accettando si legge chi è collegato e da quanto", va)
     va = aspetta(collegato, 25); time.sleep(1); qui.ritrai("ricevo-09-collegato", s)
     esito("ricevo: accettando il collegamento parte", va)
@@ -174,7 +174,7 @@ def riduce():
         esito("ricevo: se nessuno la usa si riduce a icona da sola", va and "Iconic" in la._sh("xprop", "-id", str(r["id"]), "WM_STATE"))
         la.davanti(r)
     else:
-        al_posto("ricevo: se nessuno la usa si riduce a una striscia da sola", 440, 72, 44, 12)
+        al_posto("ricevo: se nessuno la usa si riduce a una striscia da sola", 480, 72, 44, 12)
         va = vede(la, r, f"{NOME} è in collegamento", "Da ", "minut"); la.ritrai("ricevo-10-ridotta", r)
         esito("ricevo: la striscia dice chi è collegato e da quanto", va)
         premi(la, r, "Apri i dettagli")
@@ -192,9 +192,11 @@ def permessi():
     esito("ricevo: si leggono tutti i permessi", vede(la, r, *PERMESSI))
     va = permesso("Mouse e tastiera", True) and comandi(True); sistema()
     esito("ricevo: dando mouse e tastiera compaiono i loro comandi", va)
+    esito("ricevo: con mouse e tastiera si legge che lo sta usando", vede(la, r, f"{NOME} sta usando il tuo computer"))
     if DUE: esito("ricevo: con mouse e tastiera un comando arriva nel terminale di là", scrive())
     va = permesso("Mouse e tastiera", False) and comandi(False); la.ritrai("ricevo-12-senza-tastiera", r); qui.ritrai("ricevo-13-senza-tastiera-di-qua", s)
     esito("ricevo: togliendo mouse e tastiera i loro comandi spariscono", va)
+    esito("ricevo: senza mouse e tastiera non si legge più che lo sta usando", vede(la, r, f"{NOME} è in collegamento") and "sta usando il tuo computer" not in scritto(la, r))
     if DUE: esito("ricevo: senza mouse e tastiera il comando non arriva", not scrive())
     esito("ricevo: ridando mouse e tastiera i loro comandi tornano", permesso("Mouse e tastiera", True) and comandi(True))
     if not DUE: return  # su un computer solo gli appunti sono gli stessi
@@ -233,7 +235,7 @@ def due():
     esito("ricevo: un fumetto aperto non si prende il clic della scheda che copre", ai_file(min(max(x - t["x"] - meta, 8 - meta), meta - 8)))  # nel punto della scheda più vicino al pulsante: il centro può restare scoperto
     la.premi(r, ", schermo", parte=True); vede(la, r, f"{NOME} sta usando il tuo computer")
 
-    premi(la, r, "Riduci a una striscia"); al_posto("ricevo: ridotta a mano è una striscia", 440, 72, 44)
+    premi(la, r, "Riduci a una striscia"); al_posto("ricevo: ridotta a mano è una striscia", 480, 72, 44)
     va = vede(la, r, "Collegamenti attivi: 2", "Scollega tutti"); la.ritrai("ricevo-19-striscia-a-mano", r)
     esito("ricevo: la striscia conta i due collegamenti", va)
     premi(la, r, "Apri i dettagli"); al_posto("ricevo: dalla striscia torna grande", 380, 640, 44)

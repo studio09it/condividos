@@ -211,7 +211,7 @@ def elenco_e_ricerca(fin):
     ci = {l: {n for n in disco(l) if "/" not in n} - {NASCOSTO} for l in DOVE}
     for l in DOVE: visti = set(elenco(fin, l)); esito(f"file: si vede quello che c'è sul disco, senza i nascosti ({DETTO[l]})", visti == ci[l], visti ^ ci[l])
     scegli(fin, "qui", "carte")  # sul Mac, chiusa una finestrella dove si scriveva, la tastiera torna alla finestra solo con un clic: Esc non arriverebbe
-    qui.clic(*righe(fin, "qui", "carte")[0], True); esito("file: il tasto destro dice cosa si può fare", frase(fin, "Apri carte", "Invia", "Rinomina", "Elimina…")); qui.tasto("Escape")
+    qui.clic(*righe(fin, "qui", "carte")[0], True); esito("file: il tasto destro dice cosa si può fare", frase(fin, "Apri carte", "Invia", "Rinomina", "Elimina")); qui.tasto("Escape")
 
     for detto, attesi in (("mostra i file nascosti", ci["la"] | {NASCOSTO}), ("li nasconde di nuovo", ci["la"])):
         premi(fin, "Altro", "la"); premi(fin, "Mostra i file nascosti"); esito("file: " + detto, aspetta(lambda: set(elenco(fin, "la")) == attesi, 8))

@@ -10,21 +10,21 @@ SCATTI = 7 if WIN else 4 if MAC else 14  # della rotella, per scendere di circa 
 # ogni pagina con il suo ultimo comando
 PAGINE = {"Generali": "Lingua: Italiano", "Chi si collega a me": "Chi può collegarsi",
           "Quando mi collego": "Stampa senza chiedere" if WIN else "Cambia, Cartella delle registrazioni",
-          "Avanzate": "Cattura con DirectX" if WIN else "Rendering texture" if MAC else "Disegna senza scheda video", "Informazioni": "Sito web"}
+          "Avanzate": "Cattura con DirectX" if WIN else "Usa il rendering delle texture" if MAC else "Disegna senza scheda video", "Informazioni": "Sito web"}
 # cosa si cerca, come si chiama l'interruttore, in che file finisce, quanto vale dopo il primo clic e dopo il secondo
 OPZIONI = (("anche in basso", "Permetti la barra anche in basso", LOCALI, "allow-multi-edge-toolbar-dock", "YN"),
            ("barra nascosta", "Parti con la barra nascosta", DI_PARTENZA, "collapse_toolbar", "YN"),
            ("qualita alla linea", "Adatta la qualità alla linea", DEL_COMPUTER, "enable-abr", "NY"))
 # da src/lang/*.rs: Settings, General, Who connects to me, When I connect, Advanced, About, Appearance, Light, Dark, Follow System, Login, «Language: …»
 TESTI = {
-    "it": ["Impostazioni", "Generali", "Chi si collega a me", "Quando mi collego", "Avanzate", "Informazioni", "Aspetto", "Chiaro", "Scuro", "Come il sistema", "Accedi", "Lingua: Italiano (it)"],
-    "en": ["Settings", "General", "Who connects to me", "When I connect", "Advanced", "About", "Appearance", "Light", "Dark", "Follow system", "Login", "Language: English (en)"],
-    "de": ["Einstellungen", "Allgemein", "Wer sich mit mir verbindet", "Wenn ich mich verbinde", "Erweitert", "Über", "Darstellung", "Hell", "Dunkel", "Systemstandard", "Anmelden", "Sprache: Deutsch (de)"],
-    "fr": ["Paramètres", "Général", "Qui se connecte à moi", "Quand je me connecte", "Avancé", "À propos", "Apparence", "Clair", "Sombre", "Comme le système", "Connexion", "Langue: Français (fr)"],
-    "es": ["Ajustes", "General", "Quién se conecta a mí", "Cuando me conecto", "Avanzado", "Acerca de", "Apariencia", "Claro", "Oscuro", "Como el sistema", "Iniciar sesión", "Idioma: Español (es)"],
-    "ja": ["設定", "一般", "接続を受けるとき", "接続するとき", "詳細設定", "このアプリについて", "外観", "ライト", "ダーク", "システム設定に従う", "ログイン", "言語: 日本語 (ja)"],
-    "ar": ["الإعدادات", "عام", "من يتصل بي", "عندما أتصل", "متقدم", "عن", "المظهر", "فاتح", "غامق", "نفس نظام التشغيل", "تسجيل الدخول", "اللغة: العربية (ar)"],
-    "zh-cn": ["设置", "常规", "别人连接我", "我连接别人", "高级", "关于", "外观", "浅色", "深色", "跟随系统", "登录", "语言: 简体中文 (zh-cn)"]}
+    "it": ["Impostazioni", "Generali", "Chi si collega a me", "Quando mi collego", "Avanzate", "Informazioni", "Aspetto", "Chiaro", "Scuro", "Come il sistema", "Accedi", "Lingua: Italiano"],
+    "en": ["Settings", "General", "Who connects to me", "When I connect", "Advanced", "About", "Appearance", "Light", "Dark", "Follow system", "Log in", "Language: English"],
+    "de": ["Einstellungen", "Allgemein", "Wer sich mit mir verbindet", "Wenn ich mich verbinde", "Erweitert", "Über", "Darstellung", "Hell", "Dunkel", "Systemstandard", "Anmelden", "Sprache: Deutsch"],
+    "fr": ["Paramètres", "Général", "Qui se connecte à moi", "Quand je me connecte", "Avancé", "À propos", "Apparence", "Clair", "Sombre", "Comme le système", "Connexion", "Langue: Français"],
+    "es": ["Ajustes", "General", "Quién se conecta a mí", "Cuando me conecto", "Avanzado", "Acerca de", "Apariencia", "Claro", "Oscuro", "Como el sistema", "Iniciar sesión", "Idioma: Español"],
+    "ja": ["設定", "一般", "接続を受けるとき", "接続するとき", "詳細設定", "このアプリについて", "外観", "ライト", "ダーク", "システム設定に従う", "ログイン", "言語: 日本語"],
+    "ar": ["الإعدادات", "عام", "من يتصل بي", "عندما أتصل", "متقدم", "عن", "المظهر", "فاتح", "غامق", "نفس نظام التشغيل", "تسجيل الدخول", "اللغة: العربية"],
+    "zh-cn": ["设置", "常规", "别人连接我", "我连接别人", "高级", "关于", "外观", "浅色", "深色", "跟随系统", "登录", "语言: 简体中文"]}
 numero = itertools.count(1)
 
 
@@ -145,7 +145,7 @@ def protette(f):
     vecchia = opzione(SEGRETI, "password")
     qui.premi(f, ", Password fissa", 8, parte=True); qui.aspetta_nome(f, "Salva", 8)  # «Imposta, …» o «Cambia, …»; la tastiera è già nel primo campo
     invia("corta"); esito("impostazioni: la password si scrive due volte", qui.aspetta_nome(f, "Ripeti la password", 5))
-    invia("corta"); esito("impostazioni: una password debole è rifiutata", qui.aspetta_nome(f, "Serve ancora: almeno 8 caratteri, un numero, una maiuscola", 5)); scatta("password-debole", f)
+    invia("corta"); esito("impostazioni: una password debole è rifiutata", qui.aspetta_nome(f, "Cosa manca ancora: almeno 8 caratteri, un numero, una maiuscola", 5)); scatta("password-debole", f)
     cancella(5); invia(PW); esito("impostazioni: due password diverse sono rifiutate", qui.aspetta_nome(f, "Non sono uguali: riscrivile", 5)); cancella(5); invia(PW)
     nuova = aspetta(lambda: opzione(SEGRETI, "password") != vecchia and opzione(SEGRETI, "password"), 10)  # si cifra ogni volta in modo diverso: cambia anche se è la stessa
     esito("impostazioni: la password fissa è salvata, e non in chiaro", nuova and PW not in nuova)
@@ -164,7 +164,7 @@ def scorciatoie(f):
 
 def lingua(f):
     tocca(f, "Generali")
-    for tendina, voce, l in (("Lingua: Italiano (it)", "Français (fr)", "fr"), ("Langue: Français (fr)", "Italiano (it)", "it")):
+    for tendina, voce, l in (("Lingua: Italiano", "Français", "fr"), ("Langue: Français", "Italiano", "it")):
         tocca(f, tendina); tocca(f, voce); va = aspetta(lambda: opzione(LOCALI, "lang") == l and set(TESTI[l]) <= detti(f), 12)
         esito(f"impostazioni: dall'app la lingua diventa {voce}", va, (opzione(LOCALI, "lang"), sorted(set(TESTI[l]) - detti(f))))
 

@@ -224,7 +224,7 @@ def computer_spento():
     servizio(False); aspetta(lambda: not porta(21118), 20); aspetta(lambda: scarica(di_qui), .1)  # una richiesta sola
     va = qui.aspetta_nome(f, "Collegamento interrotto", 20); time.sleep(12); qui.ritrai("terminale-16-computer-spento", f); resta = qui.trova(f, "Collegamento interrotto"); t = qui.testo(f)
     esito("terminale: se l'altro computer sparisce il tunnel lo dice e aspetta", va and resta and "Riprovo tra" not in t, t[:300].replace("\n", " | "))
-    esito("terminale: e dice perché", f"{IP} non risponde" in t)
+    esito("terminale: e dice perché", f"{IP}:21118 non risponde" in t)
     servizio(True); aspetta(lambda: porta(21118), 60); time.sleep(3); qui.premi(f, "Riprova"); time.sleep(2)
     esito("terminale: tornato l'altro computer, dopo «Riprova» il tunnel funziona", arriva(di_qui) and qui.trova(f, riga))
     esito("terminale: dopo «Riprova» ad ascoltare è sempre uno solo", ascoltano(di_qui) == 1, ascoltano(di_qui)); qui.ritrai("terminale-17-dopo-riprova", f)

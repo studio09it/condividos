@@ -65,7 +65,7 @@ def principale(secondi=60):
 def installatore(secondi=60):
     """La finestra di installazione, già disegnata; None se non arriva. Si intitola «Installazione - CondividOS»; fino al 30/12/2026 «CondividOS - Install»."""
     f = qui.finestra("Install", secondi)
-    if f: qui.aspetta_nome(f, "Installa CondividOS", 30); davanti(f)
+    if f: aspetta(lambda: qui.trova(f, "Installa CondividOS") or qui.trova(f, "Aggiorna CondividOS"), 30); davanti(f)
     return f
 
 
@@ -107,7 +107,7 @@ def scegli(f, sopra):
 
 def installa(f, foto):
     """A pulsante già premuto: vero se finisce, cioè se la finestra si chiude da sola. Un avviso di Windows vuol dire che non ci è riuscita."""
-    qui.aspetta_nome(f, "Sto installando CondividOS", 8); qui.foto(foto, f)  # non ritrai(): può aver già finito, e di una finestra chiusa non si leggono i nomi
+    aspetta(lambda: qui.trova(f, "Sto installando CondividOS") or qui.trova(f, "In corso"), 8); qui.foto(foto, f)  # non ritrai(): può aver già finito, e di una finestra chiusa non si leggono i nomi
     aspetta(lambda: dialogo() or not ora(f), 150, 1)
     if not dialogo(): return not ora(f)
     qui.foto(f"{foto}-avviso"); qui.tasto("Return"); time.sleep(2)

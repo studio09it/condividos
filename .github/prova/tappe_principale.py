@@ -107,21 +107,21 @@ def primo_avvio():
 def misure():
     """Dalla più larga alla più stretta: i comandi ci devono essere sempre, anche raccolti in un menu."""
     _, f = avvia(); aspetta(lambda: not fuori(f, "Copia la password"), 40)  # finché non è pronta mancano i suoi pulsanti
-    for n, larga in enumerate((1300, 1000, 760, 440), 3):
+    stretta, alta = (456, 528) if WIN else (440, 554 if MAC else 520)  # su Windows si contano i bordi invisibili; sul Mac la barra che tiene in riga i tre pulsanti aggiunge 34 punti
+    for n, larga in enumerate((1300, 1000, 760, stretta), 3):
         qui.misura(f, 40, 50, larga, 700)
         esito(f"principale: si porta a {larga} di larghezza", vicino(dove(f)[2:], (larga, 700), 12), dove(f))
         no = fuori(f, *COMANDI); esito(f"principale: larga {larga} ha tutti i comandi", not no, no); qui.ritrai(f"principale-0{n}-larga-{larga}", f)
         menu = fuori(f, "Preferiti") and qui.premi(f, "Recenti"); time.sleep(.5)
         no = fuori(f, *RACCOLTE); esito(f"principale: larga {larga} dà tutte le raccolte", not no, no)
         if menu:
-            if larga == 440: qui.ritrai("principale-07-raccolte", f)
+            if larga == stretta: qui.ritrai("principale-07-raccolte", f)
             qui.tasto("Escape")
-    alta = 554 if MAC else 520  # sul Mac la barra che tiene in riga i tre pulsanti aggiunge 34 punti
-    minima = lambda: vicino(dove(f)[2:], (440, alta), 12)
+    minima = lambda: vicino(dove(f)[2:], (stretta, alta), 6)
     qui.misura(f, 40, 50, 1000, 700); x, y, w, h = dove(f); trascina(x + w - 3, y + h - 3, -800, -600)
-    esito(f"principale: tirando l'angolo si stringe fino a 440 per {alta}", minima(), dove(f))
-    qui.misura(f, 40, 50, 300, 300); esito(f"principale: sotto 440 per {alta} non si va", minima(), dove(f))
-    qui.misura(f, 40, 50, 440, alta); no = fuori(f, *COMANDI); qui.ritrai("principale-08-minima", f)
+    esito(f"principale: tirando l'angolo si stringe fino a {stretta} per {alta}", minima(), dove(f))
+    qui.misura(f, 40, 50, 300, 300); esito(f"principale: sotto {stretta} per {alta} non si va", minima(), dove(f))
+    qui.misura(f, 40, 50, stretta, alta); no = fuori(f, *COMANDI); qui.ritrai("principale-08-minima", f)
     if no: qui.rotella(260, 500, -6); no = fuori(f, *no)  # con un avviso in cima, le raccolte cominciano più giù
     esito("principale: alla misura minima si arriva a tutti i comandi", not no, no)
 

@@ -22,6 +22,7 @@ def aggiorna(come, nuovo):
     if "Install" not in f["titolo"]: esito(f"aggiorna: {come}, propone di aggiornare", qui.premi(f, "Aggiorna"))
     f = installatore(20); qui.ritrai(f"aggiorna-{come}-2", f)
     if not esito(f"aggiorna: {come}, si apre l'installazione", f): return
+    esito(f"aggiorna: {come}, il titolo dice che aggiorna", qui.trova(f, "Aggiorna CondividOS"))
     avvia(SETUP); time.sleep(10); c = [f["titolo"] for f in qui.finestre() if "Install" in f["titolo"]]; esito(f"aggiorna: {come}, riaprendo il file la finestra resta una", len(c) == 1, c); davanti(f)
     va = (qui.trova(f, "Aggiorna") and qui.premi(f, "Aggiorna") or qui.premi(f, "Installa")) and installa(f, f"aggiorna-{come}-3")
     esito(f"aggiorna: {come}, finisce e la versione è quella nuova", va and registro("BuildDate") == nuovo, (va, registro("BuildDate"), nuovo))

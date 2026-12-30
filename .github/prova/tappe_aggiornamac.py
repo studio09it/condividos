@@ -33,7 +33,7 @@ def prova():
         if come == "aperta": vecchia(); prima = in_funzione(); comando("open", "-a", str(APP)); esito("aggiornamac: la vecchia è aperta", aspetta(principale, 40)); time.sleep(5); qui.foto("aggiornamac-0-vecchia")
         f = con_open(app); qui.ritrai(f"aggiornamac-{come}-1-dal-disco", f)
         if not esito(f"aggiornamac: {come}, dal disco propone di aggiornare", f and qui.premi(f, "Aggiorna", 20)): return
-        inizio = time.time(); va = aspetta(lambda: impronte(APP) == nuove, 120); qui.foto(f"aggiornamac-{come}-2-dopo")
+        inizio = time.time(); time.sleep(.5); qui.foto(f"aggiornamac-{come}-1b-in-corso"); va = aspetta(lambda: impronte(APP) == nuove, 120); qui.foto(f"aggiornamac-{come}-2-dopo")
         esito(f"aggiornamac: {come}, quella installata diventa la nuova", va, f"{time.time() - inizio:.0f} secondi")
         p = aspetta(principale, 90); time.sleep(6); qui.ritrai(f"aggiornamac-{come}-3-riaperta", p)
         esito(f"aggiornamac: {come}, si riapre da sola e quella del disco si chiude", p and finito(f), p and di_chi(p))
