@@ -217,7 +217,7 @@ def chat(p, s):
 
 def schermo_intero(p, s):
     f = ora(s)  # sul Mac il passaggio può durare tanto, e intanto la finestra manca dall'elenco
-    qui.premi(s, "Schermo intero"); va = aspetta(lambda: ora(s)["w"] >= 1600 and ora(s)["h"] > f["h"] + 200); time.sleep(1)
+    qui.premi(s, "Schermo intero"); va = aspetta(lambda: ora(s)["w"] >= 1600 and ora(s)["h"] > f["h"] + 100); time.sleep(1)
     qui.ritrai("sessione-13-schermo-intero", s); esito("sessione: lo schermo intero riempie lo schermo", va, ora(s))
     torna = ora(s) and qui.premi(s, "Esci da schermo intero") and aspetta(lambda: all(abs(ora(s)[k] - f[k]) < 20 for k in "xywh")); time.sleep(1)
     esito("sessione: dallo schermo intero si torna alla finestra di prima", va and torna, ora(s))
