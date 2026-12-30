@@ -1,0 +1,154 @@
+"""Le mani e gli occhi della prova: finestre, clic, tasti, foto e quello che l'app dice a un lettore di schermo.
+Windows: MSAA (oleacc). Linux: AT-SPI, xdotool e import."""
+import os, pathlib, re, subprocess, sys, time
+WIN = sys.platform == "win32"
+FOTO = pathlib.Path("foto"); FOTO.mkdir(exist_ok=True)
+
+if WIN:
+    import ctypes, ctypes.wintypes as w
+    from PIL import ImageGrab
+    import comtypes, comtypes.client, comtypes.automation
+    comtypes.client.GetModule("oleacc.dll")
+    from comtypes.gen.Accessibility import IAccessible
+    u = ctypes.windll.user32
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)
+
+    def finestre():
+        out = []
+        @ctypes.WINFUNCTYPE(ctypes.c_bool, w.HWND, w.LPARAM)
+        def f(h, _):
+            if u.IsWindowVisible(h):
+                n = u.GetWindowTextLengthW(h); t = ctypes.create_unicode_buffer(n + 1); u.GetWindowTextW(h, t, n + 1)
+                c = ctypes.create_unicode_buffer(256); u.GetClassNameW(h, c, 256)
+                r = w.RECT(); u.GetWindowRect(h, ctypes.byref(r)); p = w.DWORD(); u.GetWindowThreadProcessId(h, ctypes.byref(p))
+                if "FLUTTER" in c.value and r.right > r.left:
+                    out.append({"id": h, "titolo": t.value, "classe": c.value, "pid": p.value, "x": r.left, "y": r.top, "w": r.right - r.left, "h": r.bottom - r.top})
+            return True
+        u.EnumWindows(f, 0)
+        return out
+
+    def _vista(h):
+        trovate = []
+        @ctypes.WINFUNCTYPE(ctypes.c_bool, w.HWND, w.LPARAM)
+        def f(k, _):
+            c = ctypes.create_unicode_buffer(256); u.GetClassNameW(k, c, 256)
+            if c.value == "FLUTTERVIEW": trovate.append(k)
+            return True
+        u.EnumChildWindows(h, f, 0)
+        return (trovate or [h])[0]
+
+    def albero(fin, giri=2):
+        """[(livello, ruolo, nome, valore, stato, x, y, w, h)]; la prima domanda accende i nomi, la seconda li legge."""
+        h, out = _vista(fin["id"]), []
+        def un(a, k, liv):
+            def g(f, d=""):
+                try: return f()
+                except Exception: return d
+            nome, ruolo, val, st = g(lambda: a.accName(k)) or "", g(lambda: a.accRole(k), 0), g(lambda: a.accValue(k)) or "", g(lambda: a.accState(k), 0)
+            r = g(lambda: a.accLocation(k), (0, 0, 0, 0))
+            out.append((liv, ruolo, nome, val, st, *r))
+        def giu(a, liv):
+            if liv > 60 or len(out) > 3000: return
+            un(a, 0, liv)
+            n = a.accChildCount
+            if not n: return
+            arr, ott = (comtypes.automation.VARIANT * n)(), ctypes.c_long()
+            ctypes.oledll.oleacc.AccessibleChildren(a, 0, n, arr, ctypes.byref(ott))
+            for i in range(ott.value):
+                v = arr[i].value
+                if isinstance(v, int): un(a, v, liv + 1)
+                elif v is not None: giu(v.QueryInterface(IAccessible), liv + 1)
+        for i in range(giri):
+            out.clear(); p = ctypes.POINTER(IAccessible)()
+            ctypes.oledll.oleacc.AccessibleObjectFromWindow(h, 0xFFFFFFFC, ctypes.byref(IAccessible._iid_), ctypes.byref(p))
+            try: giu(p, 0)
+            except Exception as e: out.append((0, "errore", repr(e), "", 0, 0, 0, 0, 0))
+            if len(out) > 6: break
+            time.sleep(1.5)
+        return out
+
+    def muovi(x, y): u.SetCursorPos(int(x), int(y))
+    def clic(x, y, destro=False):
+        muovi(x, y); time.sleep(.25); a, b = (8, 16) if destro else (2, 4)
+        u.mouse_event(a, 0, 0, 0, 0); time.sleep(.07); u.mouse_event(b, 0, 0, 0, 0); time.sleep(.4)
+    def rotella(x, y, giri):
+        muovi(x, y); time.sleep(.2)
+        for _ in range(abs(giri)): u.mouse_event(0x0800, 0, 0, 120 if giri > 0 else -120, 0); time.sleep(.08)
+        time.sleep(.5)
+    class _KI(ctypes.Structure): _fields_ = [("vk", w.WORD), ("scan", w.WORD), ("fl", w.DWORD), ("t", w.DWORD), ("ex", ctypes.c_void_p), ("riempi", ctypes.c_ulong * 2)]
+    class _IN(ctypes.Structure): _fields_ = [("tipo", w.DWORD), ("ki", _KI)]
+    def _tasto(vk, scan, fl): i = _IN(1, _KI(vk, scan, fl, 0, None)); u.SendInput(1, ctypes.byref(i), ctypes.sizeof(_IN))
+    def scrivi(t):
+        for c in t: _tasto(0, ord(c), 4); _tasto(0, ord(c), 6); time.sleep(.03)
+        time.sleep(.3)
+    VK = dict(Return=13, Escape=27, Tab=9, BackSpace=8, Delete=46, Down=40, Up=38, Left=37, Right=39, ctrl=17, shift=16, alt=18, F2=113)
+    def tasto(nome):
+        k = [VK.get(p) or ord(p.upper()) for p in nome.split("+")]
+        for v in k: _tasto(v, 0, 0)
+        for v in reversed(k): _tasto(v, 0, 2)
+        time.sleep(.4)
+    def misura(fin, x, y, larga, alta): u.SetWindowPos(fin["id"], 0, x, y, larga, alta, 0x14); time.sleep(1.2)
+    def davanti(fin): u.keybd_event(0x12, 0, 0, 0); u.keybd_event(0x12, 0, 2, 0); u.SetForegroundWindow(fin["id"]); time.sleep(.6)
+    def chiudi(fin): u.PostMessageW(fin["id"], 0x10, 0, 0); time.sleep(1.5)
+    def foto(nome, fin=None):
+        f = FOTO / f"{nome}.png"; r = None
+        if fin: d = next((x for x in finestre() if x["id"] == fin["id"]), fin); r = (d["x"], d["y"], d["x"] + d["w"], d["y"] + d["h"])
+        ImageGrab.grab(r, all_screens=True).save(f); print("  foto", nome, r or "", flush=True)
+else:
+    import gi
+    gi.require_version("Atspi", "2.0")
+    from gi.repository import Atspi
+    Atspi.init()
+    def _sh(*a): return subprocess.run(a, capture_output=True, text=True).stdout
+    def finestre():
+        out = []
+        for i in _sh("xdotool", "search", "--onlyvisible", "--name", ".*").split():
+            g = dict(x.split("=") for x in _sh("xdotool", "getwindowgeometry", "--shell", i).split() if "=" in x)
+            cl = _sh("xprop", "-id", i, "WM_CLASS", "_NET_WM_PID", "WM_NAME", "WM_STATE")
+            if not re.search(r"condividos|rustdesk", cl.split("\n")[0], re.I) or "WM_STATE:  not found" in cl or int(g.get("WIDTH", 0)) < 30: continue
+            p = re.search(r"_NET_WM_PID.*= (\d+)", cl)
+            out.append({"id": int(i), "titolo": _sh("xdotool", "getwindowname", i).strip(), "classe": cl.split("\n")[0], "pid": int(p[1]) if p else 0, "x": int(g["X"]), "y": int(g["Y"]), "w": int(g["WIDTH"]), "h": int(g["HEIGHT"])})
+        return out
+    def albero(fin, giri=2):
+        """Tutte le finestre dell'app col suo pid: [(livello, ruolo, nome, valore, stato, x, y, w, h)] di quella che sta lì."""
+        def giu(n, liv, out):
+            if n is None or liv > 60 or len(out) > 3000: return
+            try:
+                c = n.get_component_iface(); e = c.get_extents(Atspi.CoordType.SCREEN) if c else None
+                st = [s.value_nick for s in n.get_state_set().get_states()]
+                t = n.get_text_iface(); val = t.get_text(0, min(200, t.get_character_count())) if t else ""
+                out.append((liv, n.get_role_name(), n.get_name() or "", val, ",".join(st), *((e.x, e.y, e.width, e.height) if e else (0, 0, 0, 0))))
+                for i in range(n.get_child_count()): giu(n.get_child_at_index(i), liv + 1, out)
+            except Exception as x: out.append((liv, "errore", repr(x), "", "", 0, 0, 0, 0))
+        tutte, d = [], Atspi.get_desktop(0)
+        for i in range(d.get_child_count()):
+            a = d.get_child_at_index(i)
+            try:
+                if a is None or a.get_process_id() != fin["pid"]: continue
+                for j in range(a.get_child_count()):
+                    o = []; giu(a.get_child_at_index(j), 0, o); tutte.append(o)
+            except Exception as x: print("  albero:", x)
+        def vicina(o): return min((abs(q[5] - fin["x"]) + abs(q[6] - fin["y"]) + abs(q[7] - fin["w"]) + abs(q[8] - fin["h"]) for q in o[:4]), default=9e9)
+        return min(tutte, key=vicina, default=[])
+    def muovi(x, y): _sh("xdotool", "mousemove", str(int(x)), str(int(y)))
+    def clic(x, y, destro=False): _sh("xdotool", "mousemove", str(int(x)), str(int(y)), "sleep", "0.25", "click", "3" if destro else "1"); time.sleep(.4)
+    def rotella(x, y, giri): muovi(x, y); time.sleep(.2); _sh("xdotool", "click", "--repeat", str(abs(giri)), "--delay", "80", "4" if giri > 0 else "5"); time.sleep(.5)
+    def scrivi(t): _sh("xdotool", "type", "--delay", "40", "--", t); time.sleep(.3)
+    def tasto(nome): _sh("xdotool", "key", nome); time.sleep(.4)
+    def misura(fin, x, y, larga, alta): _sh("xdotool", "windowmove", str(fin["id"]), str(x), str(y), "windowsize", str(fin["id"]), str(larga), str(alta)); time.sleep(1.5)
+    def davanti(fin): _sh("xdotool", "windowactivate", "--sync", str(fin["id"])); time.sleep(.6)
+    def chiudi(fin): _sh("wmctrl", "-i", "-c", str(fin["id"])); time.sleep(1.5)
+    def foto(nome, fin=None):
+        f = str(FOTO / f"{nome}.png")
+        subprocess.run(["import", "-window", "root", f], check=True)
+        if fin:
+            d = next((x for x in finestre() if x["id"] == fin["id"]), fin)
+            subprocess.run(["convert", f, "-crop", f"{d['w']}x{d['h']}+{d['x']}+{d['y']}", "+repage", f], check=True)
+        print("  foto", nome, (fin["w"], fin["h"]) if fin else "", flush=True)
+
+def scrivi_albero(nome, fin):
+    a = albero(fin)
+    (FOTO / f"{nome}.txt").write_text("\n".join("  " * r[0] + f"{r[1]} | {r[2]!r} | {r[3]!r} | {r[4]} | {r[5:]}" for r in a), encoding="utf-8")
+    nomi = [r[2] for r in a if r[2]]
+    print(f"  albero {nome}: {len(a)} pezzi, {len(nomi)} con un nome", flush=True)
+    return a
