@@ -139,6 +139,8 @@ class _TerminalPageState extends State<TerminalPage>
   @override
   void onWindowFocus() {
     if (_ffi.dialogManager.aperto || gFFI.dialogManager.aperto) return;
+    // un menu aperto si tiene frecce e Invio: di là rifarebbero un comando
+    if (ModalRoute.of(context)?.isCurrent == false) return;
     _requestFocusIfSelected();
     WidgetsBinding.instance.scheduleFrame();
   }

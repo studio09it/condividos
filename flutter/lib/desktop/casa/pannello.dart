@@ -264,7 +264,7 @@ class _PannelloState extends State<Pannello> {
     final titolo = q.titolo ?? widget.nome;
     final sotto = _resta > 0
         ? traduci('Trying again in {} s.', _resta)
-        : q.sotto ?? (titolo == id ? '' : 'ID $id');
+        : q.sotto ?? (titolo == id ? '' : conId(widget.id));
     final unito = q.fase == Fase.unito;
     final disegno = q.fase == Fase.spento ? null : widget.id;
     VoidCallback? premi(Tasto t) => _aspetta ? null : () => _premi(t.$2);

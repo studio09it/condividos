@@ -74,7 +74,7 @@ class Collegarsi {
   bool get _mai => ffi.ffiModel.pi.isSet.isFalse;
 
   /// A un indirizzo (non a un ID) ci si collega solo in modo diretto.
-  bool get _indirizzo => RegExp(r'^[^@]*[.:]').hasMatch(ffi.id);
+  bool get _indirizzo => eIndirizzo(ffi.id);
   String get _aspetta => '${ffi.sessionId}-waiting-for-image';
 
   Tasto get _annulla => (translate('Cancel'), chiudi);

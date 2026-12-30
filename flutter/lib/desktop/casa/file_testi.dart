@@ -36,14 +36,30 @@ String traduciDue(String chiave, Object primo, Object secondo) =>
         .replaceFirst('\u0001', '$primo')
         .replaceFirst('\u0002', '$secondo');
 
-/// Date e numeri nella lingua scelta per l'app, se non è quella del sistema.
+/// Una lingua come la chiama Flutter: [nome] è quello scelto per l'app (pt-br)
+/// o quello che dà il sistema (fi_FI.UTF-8, zh-Hans-CN).
+Locale linguaFlutter(String nome) {
+  final pezzi = nome.split(RegExp('[-_.@]'));
+  final codice =
+      const {'kz': 'kk', 'ge': 'ka', 'nn': 'nb'}[pezzi.first] ?? pezzi.first;
+  return codice == 'sr'
+      // i nostri testi serbi sono in caratteri latini
+      ? const Locale.fromSubtags(languageCode: 'sr', scriptCode: 'Latn')
+      : Locale(codice,
+          pezzi.skip(1).where((p) => p.length == 2).firstOrNull?.toUpperCase());
+}
+
+/// Date e numeri nella lingua dell'app: quella scelta oppure, come fanno i
+/// testi, quella del sistema. MaterialApp ne conosce solo alcune.
 MaterialLocalizations linguaDi(BuildContext context) {
   final di = MaterialLocalizations.of(context);
-  final scelta = bind.mainGetLocalOption(key: kCommConfKeyLang).split('-');
-  if (scelta.first.isEmpty) return di;
-  final lingua = Locale(
-      const {'kz': 'kk', 'ge': 'ka'}[scelta.first] ?? scelta.first,
-      scelta.length > 1 ? scelta[1].toUpperCase() : null);
+  var nome = bind.mainGetLocalOption(key: kCommConfKeyLang);
+  if (nome.isEmpty) {
+    nome = localeName;
+    // l'app non ha la lingua del sistema ed è in inglese: anche le date
+    if (!nome.startsWith('en') && translate('today') == 'today') return di;
+  }
+  final lingua = linguaFlutter(nome);
   MaterialLocalizations? sua;
   if (GlobalMaterialLocalizations.delegate.isSupported(lingua)) {
     // è già tutto qui: risponde subito

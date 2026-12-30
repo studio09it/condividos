@@ -37,6 +37,10 @@ class _InstallaState extends State<Installa> with WindowListener {
   bool _guarda = false, _chiede = false, _installa = false;
   bool get _ferma => _guarda || _chiede || _installa;
 
+  /// C'è già, ma più vecchia: chi apre il file nuovo arriva subito qui.
+  final _aggiorna =
+      bind.mainIsInstalled() && bind.mainIsInstalledLowerVersion();
+
   @override
   void initState() {
     super.initState();
@@ -179,8 +183,9 @@ class _InstallaState extends State<Installa> with WindowListener {
                                     const SizedBox(height: 10),
                                     Text(
                                         inDueRighe(
-                                            translate(
-                                                'So this computer can be reached even with the app closed.'),
+                                            translate(_aggiorna
+                                                ? 'This version is newer than the installed one.'
+                                                : 'So this computer can be reached even with the app closed.'),
                                             inter(15),
                                             min(400, testo)),
                                         style: inter(15, colore: c.t2))
@@ -206,13 +211,14 @@ class _InstallaState extends State<Installa> with WindowListener {
   }
 
   Widget _pulsanti() => Wrap(spacing: 8, runSpacing: 8, children: [
-        Pulsante(translate('Install'),
+        Pulsante(translate(_aggiorna ? 'Update' : 'Install'),
             tono: Tono.verde,
             alto: 50,
             corpo: 16,
             lati: const EdgeInsets.symmetric(horizontal: 26),
             vai: _ferma ? null : _vai),
-        if (!bind.installShowRunWithoutInstall())
+        // con quella installata il servizio non risponde a questa copia
+        if (!_aggiorna && !bind.installShowRunWithoutInstall())
           Pulsante(translate('Run without install'),
               alto: 50,
               vai: _ferma ? null : () => bind.installRunWithoutInstall())

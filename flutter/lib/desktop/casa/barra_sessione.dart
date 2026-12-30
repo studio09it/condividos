@@ -666,26 +666,28 @@ class _BarraSessioneState extends State<BarraSessione> {
                     decreasedValue: percento(-.05),
                     onIncrease: () => _sposta(.05),
                     onDecrease: () => _sposta(-.05),
-                    child: Tocco(
-                        vai: () {},
-                        dire: translate('Move the toolbar'),
-                        aiuto: translate('Drag to move the toolbar'),
-                        raggio: 8,
-                        preme: false,
-                        figlio: (context, _, __) => MouseRegion(
-                            cursor: _presa == null
-                                ? SystemMouseCursors.grab
-                                : SystemMouseCursors.grabbing,
-                            child: SizedBox(
-                                width: 24,
-                                height: 38,
-                                child: Center(
-                                    child: SvgPicture.string(_seiPunti,
-                                        width: 10,
-                                        height: 18,
-                                        excludeFromSemantics: true,
-                                        colorFilter: ColorFilter.mode(
-                                            c.t2, BlendMode.srcIn))))))))));
+                    child: Aiuto(
+                        translate('Drag to move the toolbar'),
+                        dito: false,
+                        Tocco(
+                            vai: () {},
+                            dire: translate('Move the toolbar'),
+                            raggio: 8,
+                            preme: false,
+                            figlio: (context, _, __) => MouseRegion(
+                                cursor: _presa == null
+                                    ? SystemMouseCursors.grab
+                                    : SystemMouseCursors.grabbing,
+                                child: SizedBox(
+                                    width: 24,
+                                    height: 38,
+                                    child: Center(
+                                        child: SvgPicture.string(_seiPunti,
+                                            width: 10,
+                                            height: 18,
+                                            excludeFromSemantics: true,
+                                            colorFilter: ColorFilter.mode(c.t2,
+                                                BlendMode.srcIn)))))))))));
   }
 
   static const _seiPunti =

@@ -444,9 +444,14 @@ class _ToccoState extends State<Tocco> {
 /// Il fumetto che spiega un'icona. Quello di Flutter 3.24 si prende i clic di
 /// quello che copre: chi scendeva dal pulsante a quello sotto premeva a vuoto.
 class Aiuto extends StatefulWidget {
-  const Aiuto(this.testo, this.figlio, {Key? key}) : super(key: key);
+  const Aiuto(this.testo, this.figlio, {Key? key, this.dito = true})
+      : super(key: key);
   final String testo;
   final Widget figlio;
+
+  /// Col dito si apre tenendo premuto. Non su quello che si trascina: chi si
+  /// ferma un attimo prima di muoverlo non lo sposterebbe più.
+  final bool dito;
 
   @override
   State<Aiuto> createState() => _AiutoState();
@@ -499,8 +504,23 @@ class _AiutoState extends State<Aiuto> {
             final intorno = _intorno;
             if (intorno != null && intorno._sopra) intorno._aspetta();
           },
-          child:
-              Listener(onPointerDown: (_) => _togli(), child: widget.figlio)));
+          // col dito si tiene premuto, e quello che c'è sotto non parte
+          child: GestureDetector(
+              excludeFromSemantics: true,
+              supportedDevices: const {
+                PointerDeviceKind.touch,
+                PointerDeviceKind.stylus,
+                PointerDeviceKind.invertedStylus
+              },
+              onLongPress: widget.testo.isEmpty || !widget.dito
+                  ? null
+                  : () {
+                      _fumetto.show();
+                      _attesa?.cancel();
+                      _attesa = Timer(const Duration(seconds: 3), _togli);
+                    },
+              child: Listener(
+                  onPointerDown: (_) => _togli(), child: widget.figlio))));
 
   Widget _disegna(BuildContext context) {
     final c = Colori.di(context);

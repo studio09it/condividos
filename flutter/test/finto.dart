@@ -82,7 +82,9 @@ class Finto implements RustdeskImpl {
       final v = a['value'] ?? a['v'];
       if (v is String) opzioni[k] = v;
     }
-    final valore = k is String ? opzioni[k] ?? '' : '';
+    // se no date e numeri li deciderebbe il computer che fa le prove
+    final valore =
+        opzioni[k] ?? (f == 'mainGetLocalOption' && k == 'lang' ? lingua : '');
     return switch (_tipi[f]) {
       'String' => valore,
       'String?' => null,

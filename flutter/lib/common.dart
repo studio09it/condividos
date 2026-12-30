@@ -1905,6 +1905,15 @@ Future<void> saveWindowPosition(WindowType type,
   Size? sz;
   late bool isMaximized;
   bool isFullscreen = stateGlobal.fullscreen.isTrue;
+  // CondividOS: a schermo intero con il pulsante verde del Mac (stateGlobal non
+  // lo sa) la misura salvata resta quella di prima
+  if (isMacOS &&
+      !isFullscreen &&
+      await (type == WindowType.Main
+          ? windowManager.isFullScreen()
+          : WindowController.fromWindowId(windowId!).isFullScreen())) {
+    return;
+  }
 
   setPreFrame() {
     final pos = bind.getLocalFlutterOption(k: windowFramePrefix + type.name);

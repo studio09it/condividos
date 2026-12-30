@@ -19,6 +19,13 @@ import 'stile.dart';
 /// a sinistra i gruppi di cifre restano nel loro ordine.
 String idIntero(String id) => formatID(id).replaceAll(' ', '\u00a0');
 
+/// Un indirizzo (192.168.1.20, ufficio.local:21118) al posto dell'ID, che dopo
+/// la @ può avere il suo server.
+bool eIndirizzo(String id) => RegExp(r'^[^@]*[.:]').hasMatch(id);
+
+/// «ID 482 913 207»; un indirizzo resta com'è.
+String conId(String id) => eIndirizzo(id) ? idIntero(id) : 'ID ${idIntero(id)}';
+
 /// Il nome da mostrare: quello scelto, quello del computer, oppure l'ID.
 String nomePc(Peer p) => p.alias.isNotEmpty
     ? p.alias
@@ -436,7 +443,7 @@ class Riga extends _Computer {
     final riga = Tocco(
         vai: vai,
         destro: destro,
-        dire: '$dire, ID ${idIntero(pc.id)}',
+        dire: '$dire, ${conId(pc.id)}',
         scelto: scelto,
         raggio: 8,
         dentro: true,
