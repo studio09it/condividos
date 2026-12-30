@@ -306,8 +306,8 @@ class Comandi extends StatelessWidget {
               alignment: Alignment.center,
               child: CustomPaint(
                   size: const Size.square(10),
-                  painter:
-                      _Segno(icona, sopra && chiude ? Colors.white : c.t)));
+                  painter: _Segno(icona, sopra && chiude ? Colors.white : c.t,
+                      MediaQuery.devicePixelRatioOf(context))));
         });
   }
 
@@ -329,18 +329,20 @@ class Comandi extends StatelessWidget {
       ]);
 }
 
-/// Un segno di quei pulsanti, a tratti di un pixel intero: quelli del carattere
-/// cadevano a cavallo di due, e sul chiaro quasi sparivano.
+/// Un segno di quei pulsanti, a tratti di pixel interi anche al 125 o al 150%:
+/// quelli del carattere cadevano a cavallo di due, e sul chiaro quasi sparivano.
 class _Segno extends CustomPainter {
-  const _Segno(this.icona, this.colore);
+  const _Segno(this.icona, this.colore, this.scala);
   final IconData icona;
   final Color colore;
+  final double scala;
 
   @override
   void paint(Canvas canvas, Size size) {
     final t = Paint()
       ..color = colore
-      ..strokeWidth = icona == IconFont.close ? 1.2 : 1
+      ..strokeWidth =
+          icona == IconFont.close ? 1.2 : max(1, scala.floor()) / scala
       ..style = PaintingStyle.stroke
       ..isAntiAlias = icona == IconFont.close;
     final r = (Offset.zero & size).deflate(.5);
@@ -368,7 +370,7 @@ class _Segno extends CustomPainter {
 
   @override
   bool shouldRepaint(_Segno prima) =>
-      prima.icona != icona || prima.colore != colore;
+      prima.icona != icona || prima.colore != colore || prima.scala != scala;
 }
 
 /// Il piano di chi è entrato; niente finché il sito non ha risposto.

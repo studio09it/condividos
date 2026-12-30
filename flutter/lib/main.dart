@@ -399,8 +399,8 @@ void runInstallPage() async {
   await windowManager.ensureInitialized();
   await initEnv(kAppTypeMain);
   _runApp('', const Installa(), MyTheme.currentThemeMode());
-  WindowOptions windowOptions =
-      getHiddenTitleBarWindowOptions(size: Size(800, 650), center: true);
+  WindowOptions windowOptions = getHiddenTitleBarWindowOptions(
+      size: await cheEntri(800, 650), center: true);
   windowManager.waitUntilReadyToShow(windowOptions, () async {
     windowManager.setTitle('${translate('Installation')} - ${getWindowName()}');
     windowManager.show();

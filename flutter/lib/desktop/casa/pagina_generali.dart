@@ -43,8 +43,9 @@ class PaginaGenerali extends PaginaImp {
         SezioneImp('', [
           Imp.pezzo(translate('Account'), (_, ferma) => _Account(ferma),
               parole: [
+                // anche in inglese, dove «Login» si legge «Log in»
                 for (final k in ['Login', 'Logout', 'Upgrade to Pro'])
-                  translate(k),
+                  '$k ${translate(k)}',
                 traduci('{} minutes a day', '')
               ].join(' '))
         ]),

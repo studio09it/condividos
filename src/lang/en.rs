@@ -463,5 +463,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("You need it to connect to other computers. It is free: {} minutes a day.", "You need an account to connect to other computers. It is free: {} minutes a day."),
         ("Create it", "Sign up"),
         ("Login", "Log in"),
+        ("Logout", "Log out"),
     ].iter().cloned().collect();
 }

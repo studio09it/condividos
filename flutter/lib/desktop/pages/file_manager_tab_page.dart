@@ -35,6 +35,8 @@ class _FileManagerTabPageState extends State<FileManagerTabPage> {
     tabController.onSelected = (id) {
       WindowController.fromWindowId(windowId())
           .setTitle(getWindowNameWithId(id));
+      // la coda dice dove stanno i messaggi: ora vale quella di questa scheda
+      collegamento('ft_$id')?.fileModel.jobController.jobTable.refresh();
     };
     tabController.onRemoved = (_, id) => onRemoveId(id);
     apreProtezione(params['id']);

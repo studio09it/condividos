@@ -298,8 +298,9 @@ class _Pagina extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Colori.di(context);
-    // i messaggi stanno sopra la riga in fondo
-    sottoMessaggi = ascolta.isEmpty ? 22 : 72;
+    // i messaggi stanno sopra la riga in fondo, che c'è quando c'è da copiare;
+    // sempre: tornando su una scheda la pagina non si ridisegna
+    sottoMessaggi = 72;
     return LayoutBuilder(builder: (context, spazio) {
       final stretta = spazio.maxWidth < 760;
       final lati = spazio.maxWidth < 860 ? 16.0 : 32.0;

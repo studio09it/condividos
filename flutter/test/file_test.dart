@@ -135,8 +135,10 @@ List<String> persi(WidgetTester t, Size finestra) => [
           () {
             final box = e.renderObject! as RenderBox;
             final r = box.localToGlobal(Offset.zero) & box.size;
-            final siVede = (Offset.zero & finestra).contains(r.topLeft) &&
-                (Offset.zero & finestra).contains(r.bottomRight) &&
+            // «Chiudi» di Windows arriva fino al bordo
+            final tutta = (Offset.zero & finestra).inflate(.1);
+            final siVede = tutta.contains(r.topLeft) &&
+                tutta.contains(r.bottomRight) &&
                 t.hitTestOnBinding(r.center).path.any((x) => x.target == box);
             return siVede ? null : '${(e.widget as Tocco).dire} $r';
           }()
@@ -307,6 +309,28 @@ void main() {
     // chiusa quella, di nuovo all'elenco
     await tasto(t, LogicalKeyboardKey.arrowUp);
     expect(scelti(mio), ['Contratto Rossi.docx']);
+    // l'altra scheda aspetta ancora la sua cartella
+    await t.pump(const Duration(seconds: 31));
+  });
+
+  prova('tornando su una scheda i messaggi non coprono la coda', (t) async {
+    await tocca(t, nel(0, col('Scegli Listino primavera.pdf')));
+    await tocca(t, col('Invia, 1'));
+    manda(id, 'job_done', {'id': '${coda.single.id}', 'file_num': '1'});
+    await gira(t);
+    const altro = '311902458';
+    await altraScheda(t, altro, kWindowEventNewFileTransfer);
+    await gira(t);
+    await collegato(t, altro);
+    await pannelli(t, altro);
+    await t.tap(find.text('Ufficio-Reception').first,
+        kind: PointerDeviceKind.mouse);
+    await gira(t, 6);
+    dici('Fatto');
+    await gira(t);
+    expect(t.getRect(find.text('Fatto')).bottom,
+        lessThan(t.getRect(find.byType(Coda).first).top));
+    zitto();
     // l'altra scheda aspetta ancora la sua cartella
     await t.pump(const Duration(seconds: 31));
   });
@@ -1431,7 +1455,8 @@ void main() {
     ]) {
       prova('larga ${l.round()}$come',
           misura: Size(l, a), parole: parole, daDestra: daDestra, (t) async {
-        final due = l >= 760;
+        // su Windows non c'è il bordo di un punto per lato
+        final due = l >= (suWindows ? perDue : perDue + 2);
         expect(find.byType(Pannello), due ? findsNWidgets(2) : findsOneWidget);
         void controlla(String cosa) {
           expect(persi(t, Size(l, a)), isEmpty, reason: cosa);
@@ -1470,6 +1495,26 @@ void main() {
       });
     }
   }
+
+  prova('con i trasferimenti aperti si vede almeno un file intero',
+      misura: const Size(440, 608), (t) async {
+    for (final n in quiFile.sublist(2)) {
+      await t.ensureVisible(col('Scegli $n'));
+      await tocca(t, col('Scegli $n'));
+    }
+    await tocca(t, col('Invia, 4'));
+    await tocca(t, col('Tutti i trasferimenti').first);
+    await tocca(t, col('Cerca in questa cartella'));
+    expect(coda, hasLength(4));
+    expect(
+        t
+            .getSize(find
+                .descendant(
+                    of: find.byType(Pannello), matching: find.byType(ListView))
+                .first)
+            .height,
+        greaterThan(42));
+  });
 
   prova('nomi e percorsi lunghissimi', misura: const Size(440, 520), (t) async {
     final lunga = mia('/${'cartella con un nome lungo/' * 20}ultima cartella');
