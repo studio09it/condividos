@@ -36,7 +36,7 @@ def prepara_mac():
     # appena accesa la macchina è sovraccarica: il 30/12/2026 il Dock, che anima lo schermo intero, è rimasto due minuti ad aspettare le icone
     prima = os.getloadavg()[0]; t = time.time(); aspetta(lambda: os.getloadavg()[0] < 2 * os.cpu_count(), 240, 3); di("carico:", round(prima, 1), "->", round(os.getloadavg()[0], 1), "in", round(time.time() - t), "secondi, processori", os.cpu_count())
     # quando è fermo nemmeno TextEdit si riduce a icona o va a schermo intero (giro 52835404535): riparte senza icone da caricare, e si comincia solo quando TextEdit ci riesce
-    if "tienidue" not in sys.argv:  # quella la vuole com'è
+    if not {"tienidue", "ruba"} & set(sys.argv):  # quelle la vogliono com'è
         for k in ("persistent-apps", "persistent-others"): subprocess.run(["defaults", "write", "com.apple.dock", k, "-array"])
         subprocess.run(["killall", "Dock"]); time.sleep(6)
         esito("la macchina è sana: TextEdit va nel Dock, a schermo intero e torna", importlib.import_module("tappe_confronto").sana())
