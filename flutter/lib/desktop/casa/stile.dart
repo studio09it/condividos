@@ -474,7 +474,10 @@ class _AiutoState extends State<Aiuto> {
   /// Quando se n'è andato l'ultimo: passando all'icona accanto non si riaspetta.
   static var _ultimo = DateTime(0);
 
-  final _fumetto = OverlayPortalController();
+  /// Non un OverlayPortal: da Flutter 3.44, con due nello stesso pulsante (il
+  /// nome e la × di una scheda), quando se ne apre uno il lettore di schermo
+  /// resta senza parole in tutta la finestra.
+  OverlayEntry? _fumetto;
   Timer? _attesa;
   bool _sopra = false;
 
@@ -485,89 +488,102 @@ class _AiutoState extends State<Aiuto> {
     _attesa?.cancel();
     if (widget.testo.isEmpty) return;
     final subito = adesso().difference(_ultimo).inMilliseconds < 300;
-    _attesa = Timer(Duration(milliseconds: subito ? 0 : 600), _fumetto.show);
+    _attesa = Timer(Duration(milliseconds: subito ? 0 : 600), _mostra);
+  }
+
+  void _mostra() {
+    if (_fumetto != null) return;
+    final c = Colori.di(context), strati = Overlay.of(context);
+    final questo = context.findRenderObject()! as RenderBox;
+    final centro = questo.localToGlobal(questo.size.center(Offset.zero),
+        ancestor: strati.context.findRenderObject());
+    _fumetto = OverlayEntry(builder: (context) => _disegna(context, c, centro));
+    strati.insert(_fumetto!);
   }
 
   void _togli() {
     _attesa?.cancel();
-    if (!_fumetto.isShowing) return;
+    if (_fumetto == null) return;
     _ultimo = adesso();
-    _fumetto.hide();
+    _fumetto!
+      ..remove()
+      ..dispose();
+    _fumetto = null;
+  }
+
+  @override
+  void didUpdateWidget(Aiuto prima) {
+    super.didUpdateWidget(prima);
+    if (prima.testo == widget.testo) return;
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _fumetto?.markNeedsBuild());
   }
 
   @override
   void dispose() {
-    _attesa?.cancel();
+    _togli();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => OverlayPortal(
-      controller: _fumetto,
-      overlayChildBuilder: _disegna,
-      child: MouseRegion(
-          onEnter: (_) {
-            _sopra = true;
-            _intorno?._togli();
-            _aspetta();
+  Widget build(BuildContext context) => MouseRegion(
+      onEnter: (_) {
+        _sopra = true;
+        _intorno?._togli();
+        _aspetta();
+      },
+      onExit: (_) {
+        _sopra = false;
+        _togli();
+        final intorno = _intorno;
+        if (intorno != null && intorno._sopra) intorno._aspetta();
+      },
+      // col dito si tiene premuto, e quello che c'è sotto non parte
+      child: GestureDetector(
+          excludeFromSemantics: true,
+          supportedDevices: const {
+            PointerDeviceKind.touch,
+            PointerDeviceKind.stylus,
+            PointerDeviceKind.invertedStylus
           },
-          onExit: (_) {
-            _sopra = false;
-            _togli();
-            final intorno = _intorno;
-            if (intorno != null && intorno._sopra) intorno._aspetta();
-          },
-          // col dito si tiene premuto, e quello che c'è sotto non parte
-          child: GestureDetector(
-              excludeFromSemantics: true,
-              supportedDevices: const {
-                PointerDeviceKind.touch,
-                PointerDeviceKind.stylus,
-                PointerDeviceKind.invertedStylus
-              },
-              onLongPress: widget.testo.isEmpty || !widget.dito
-                  ? null
-                  : () {
-                      _fumetto.show();
-                      _attesa?.cancel();
-                      _attesa = Timer(const Duration(seconds: 3), _togli);
-                    },
-              child: Listener(
-                  onPointerDown: (_) => _togli(), child: widget.figlio))));
+          onLongPress: widget.testo.isEmpty || !widget.dito
+              ? null
+              : () {
+                  _mostra();
+                  _attesa?.cancel();
+                  _attesa = Timer(const Duration(seconds: 3), _togli);
+                },
+          child:
+              Listener(onPointerDown: (_) => _togli(), child: widget.figlio)));
 
-  Widget _disegna(BuildContext context) {
-    final c = Colori.di(context);
-    final questo = this.context.findRenderObject()! as RenderBox;
-    return Positioned.fill(
-        child: IgnorePointer(
-            child: CustomSingleChildLayout(
-                delegate: _Vicino(questo.localToGlobal(
-                    questo.size.center(Offset.zero),
-                    ancestor: Overlay.of(context).context.findRenderObject())),
-                child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: 1),
-                    duration: durata(context, 150),
-                    builder: (_, v, figlio) =>
-                        Opacity(opacity: v, child: figlio),
-                    child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
-                        // si deve staccare dalle due metà, che hanno colori
-                        // opposti
-                        decoration: BoxDecoration(
-                            color: c.p3,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: c.ln),
-                            boxShadow: [
-                              BoxShadow(
-                                  color: c.ombra,
-                                  blurRadius: 16,
-                                  offset: const Offset(0, 4))
-                            ]),
-                        child: DefaultTextStyle(
-                            style: inter(12.5, colore: c.t),
-                            child: Text(widget.testo)))))));
-  }
+  Widget _disegna(BuildContext context, Colori c, Offset centro) =>
+      Positioned.fill(
+          child: IgnorePointer(
+              child: CustomSingleChildLayout(
+                  delegate: _Vicino(centro),
+                  child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration: durata(context, 150),
+                      builder: (_, v, figlio) =>
+                          Opacity(opacity: v, child: figlio),
+                      child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          // si deve staccare dalle due metà, che hanno colori
+                          // opposti
+                          decoration: BoxDecoration(
+                              color: c.p3,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: c.ln),
+                              boxShadow: [
+                                BoxShadow(
+                                    color: c.ombra,
+                                    blurRadius: 16,
+                                    offset: const Offset(0, 4))
+                              ]),
+                          child: DefaultTextStyle(
+                              style: inter(12.5, colore: c.t),
+                              child: Text(widget.testo)))))));
 }
 
 /// Appena sotto a [centro], o sopra. Dove non ci sta (la striscia di chi riceve
