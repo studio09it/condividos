@@ -715,11 +715,8 @@ void raccolteDaMostrare() {
             AnimatedBuilder(
                 animation: m,
                 builder: (context, _) => Gruppo(alto: 50, [
-                      // Recenti c'è sempre; se era stata nascosta si può riavere
                       for (final r in PeerTabIndex.values)
-                        if (m.isEnabled[r.index] &&
-                            (r != PeerTabIndex.recent ||
-                                !m.isVisibleEnabled[r.index]))
+                        if (m.isEnabled[r.index])
                           Row(children: [
                             Expanded(
                                 child: ExcludeSemantics(
@@ -728,8 +725,12 @@ void raccolteDaMostrare() {
                             const SizedBox(width: 14),
                             Interruttore(m.isVisibleEnabled[r.index],
                                 dire: translate(nomiRaccolte[r]!),
-                                vai: () => m.setTabVisible(
-                                    r.index, !m.isVisibleEnabled[r.index]))
+                                // l'ultima rimasta non si toglie
+                                vai: m.isVisibleEnabled[r.index] &&
+                                        m.visibleEnabledOrderedIndexs.length < 2
+                                    ? null
+                                    : () => m.setTabVisible(
+                                        r.index, !m.isVisibleEnabled[r.index]))
                           ])
                     ]))
           ]);

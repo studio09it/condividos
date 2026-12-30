@@ -182,7 +182,6 @@ void main() {
     _prova('permessi di amministratore, se si possono dare', (t) async {
       await apriRicevuta(t);
       await arriva(t, collegamento('schermo'));
-      await premi(t, 'Cosa potrà fare');
       final leva = _leva('Permessi di amministratore');
       expect(leva, findsNothing);
 

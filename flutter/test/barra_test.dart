@@ -854,7 +854,10 @@ void main() {
             'Oscura il suo schermo',
             ['sessionTogglePrivacyMode privacy_mode_impl_mag true']
           ),
-          ("Blocca l'altro computer alla fine", [opzione('lock-after-session-end')])
+          (
+            "Blocca l'altro computer alla fine",
+            [opzione('lock-after-session-end')]
+          )
         ]
       ),
       (
@@ -935,9 +938,19 @@ void main() {
     expect(await tocca(t, chiamato('Aumenta: Immagini al secondo')),
         ['sessionSetCustomFps 35']);
     expect(await tocca(t, chiamato('Diminuisci: Dimensione')), [
-      'sessionSetFlutterOption custom_scale_percent 95',
+      'sessionSetFlutterOption custom_scale_percent 99',
       'sessionSetViewStyle custom'
     ]);
+    // sotto il 100% c'è un terzo della linea, non un decimo
+    for (final (posto, quanto) in [(1 / 6, 52), (1 / 3, 100)]) {
+      finto.chiamate.clear();
+      final linea = t.getRect(cursore(0)).deflate(14);
+      await t.tapAt(linea.centerLeft + Offset(linea.width * posto, 0));
+      await gira(t);
+      final scala = chieste().first.split(' ');
+      expect(scala[1], 'custom_scale_percent');
+      expect(int.parse(scala[2]), closeTo(quanto, quanto == 100 ? 0 : 2));
+    }
 
     // oltre il 100% solo se lo si chiede; togliendolo si torna a 100
     double massimo() => t.widget<Slider>(cursore(1)).max;
@@ -1093,7 +1106,7 @@ void main() {
     KBLayoutType.value = forma;
     await tocca(t, 'Tastiera');
     expect(await tocca(t, chiamato('Aumenta: Velocità del trackpad')),
-        ['sessionSetTrackpadSpeed 110']);
+        ['sessionSetTrackpadSpeed 105']);
     expect(find.text('Stessa lettera'), findsOneWidget);
     await tocca(t, 'Se i tasti non arrivano bene');
     // la forma conta solo verso un Mac, da un altro sistema

@@ -1516,6 +1516,11 @@ showSetOSPassword(
           sessionId: sessionId,
           name: 'auto-login',
           value: autoLogin ? 'Y' : '');
+      // CondividOS: come sui computer
+      if (autoLogin) {
+        bloccaAllaFine(sessionId);
+        showToast(translate('At the end the computer gets locked'));
+      }
       if (text != '' && login) {
         bind.sessionInputOsPassword(sessionId: sessionId, value: text);
       }

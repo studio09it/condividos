@@ -529,6 +529,13 @@ void main() {
     finto.fissi['mainIsInstalled'] = true;
     await premi(t, 'Install');
     expect(installato(), (' startmenu desktopicon', dove));
+    // fino alla 1.5.6 il programma installato aveva un altro nome, e per l'app
+    // non c'è: la cartella è la sua lo stesso
+    finto.chiamate.clear();
+    File('$dove/rustdesk.exe').writeAsStringSync('x');
+    await installa(t, dove: dove);
+    await premi(t, 'Install');
+    expect(installato(), (' startmenu desktopicon', dove));
   });
 
   prova('una cartella che non si può leggere ferma tutto', (t) async {

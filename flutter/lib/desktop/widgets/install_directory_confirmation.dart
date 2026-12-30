@@ -46,8 +46,11 @@ String _motivo(Object? error) =>
         : '$error';
 
 Future<bool> _needsDirectoryWarning(String directoryPath) async {
-  if (bind.mainIsInstalled() &&
-      path.equals(directoryPath, bind.installInstallPath())) {
+  // CondividOS: fino alla 1.5.6 il programma installato si chiamava ancora
+  // rustdesk.exe, e l'app non lo riconosce
+  if (path.equals(directoryPath, bind.installInstallPath()) &&
+      (bind.mainIsInstalled() ||
+          await File(path.join(directoryPath, 'rustdesk.exe')).exists())) {
     return false;
   }
   final directory = Directory(directoryPath);
@@ -88,8 +91,8 @@ class _InstallDirectoryWarningState extends State<InstallDirectoryWarning> {
                   snapshot.hasError
                       ? '${translate('The folder cannot be read')}. ${_motivo(snapshot.error)}'
                       : translate(_nonemptyDirectoryWarning),
-                  style:
-                      inter(13, colore: snapshot.hasError ? c.rosso : c.ambra))),
+                  style: inter(13,
+                      colore: snapshot.hasError ? c.rosso : c.ambra))),
         );
       },
     );

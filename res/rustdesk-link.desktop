@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=CondividOS
 NoDisplay=true
-MimeType=x-scheme-handler/rustdesk;
+MimeType=x-scheme-handler/condividos;
 TryExec=rustdesk
 Exec=rustdesk %u
 Icon=rustdesk

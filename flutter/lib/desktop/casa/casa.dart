@@ -66,10 +66,10 @@ bool _perNome(Peer p, String testo) {
       RegExp(r'^\d+$').hasMatch(cifre) && parole.contains(cifre);
 }
 
-/// Cerca in nome, utente e nota; l'ID va scritto dall'inizio.
+/// Cerca in nome, utente, nota e ID, anche solo le ultime cifre.
 bool corrisponde(Peer p, String testo) =>
     _perNome(p, testo) ||
-    p.id.toLowerCase().startsWith(trimID(testo).toLowerCase());
+    p.id.toLowerCase().contains(trimID(testo).toLowerCase());
 
 /// A chi collegarsi con quello che è scritto, fra i computer trovati [l]: uno
 /// di quelli, o un ID nuovo. Se non si capisce, il perché.
@@ -444,7 +444,8 @@ class _CasaState extends State<Casa> with WindowListener {
   Future<void> _collega(Peer p,
       {Modo modo = Modo.schermo, bool chiedi = false}) async {
     // un indirizzo o un ID di un altro server non passano dal nostro
-    if (_fuori && !RegExp(r'[.:@]').hasMatch(p.id)) {
+    final nostro = !RegExp(r'[.:@]').hasMatch(p.id);
+    if (nostro && _fuori) {
       await loginDialog();
       if (!mounted || !gFFI.userModel.isLogin) return;
     }
@@ -464,7 +465,8 @@ class _CasaState extends State<Casa> with WindowListener {
     bool finiti() =>
         u.piano.value == 'free' &&
         u.secondiUsati.value >= u.minutiFree.value * 60;
-    if (finiti() &&
+    if (nostro &&
+        finiti() &&
         await u
             .aggiornaConto()
             .timeout(const Duration(seconds: 4), onTimeout: () => false) &&
@@ -617,7 +619,12 @@ class _CasaState extends State<Casa> with WindowListener {
           if (ricordata && scrive)
             Voce(translate('Forget Password'),
                 icona: 'lucchetto', vai: () => _dimentica(id, rubrica)),
-          if (aperte || rubrica && scrive) Voce.linea,
+          if (aperte || rubrica && (scrive || presente.length > 1)) Voce.linea,
+          if (!aperte && rubrica && presente.length > 1)
+            Voce(translate('Already in'),
+                icona: 'rubrica',
+                ferma: true,
+                sotto: presente.map(ab.translatedName).join(', ')),
           if (aperte)
             Voce(
                 translate(rubrica
@@ -854,7 +861,8 @@ class _CasaState extends State<Casa> with WindowListener {
           ]);
 
   void _menuVista(Rect dove) {
-    final elenco = peerCardUiType.value == PeerUiType.list;
+    // chi nella versione di prima aveva scelto le tessere piccole
+    final elenco = peerCardUiType.value != PeerUiType.grid;
     void vista(PeerUiType v) {
       peerCardUiType.value = v;
       if (!isOptionFixed(kOptionPeerCardUiType)) {
@@ -1012,7 +1020,7 @@ class _CasaState extends State<Casa> with WindowListener {
     final l = _elenco();
     final senza = rete == Rete.internet;
     final ignoto = senza || rete == Rete.collegamento;
-    final vistaElenco = peerCardUiType.value == PeerUiType.list;
+    final vistaElenco = peerCardUiType.value != PeerUiType.grid;
     final conAccount = r == PeerTabIndex.ab || r == PeerTabIndex.group;
     final guasto = conAccount && dentro && u.networkError.isNotEmpty;
     // finché non è arrivato la prima volta, l'elenco non è vuoto: non si sa
@@ -1337,6 +1345,8 @@ class _CasaState extends State<Casa> with WindowListener {
           Pastiglia(t,
               colore: ab.getCurrentAbTagColor(t),
               scelta: scelte.contains(t),
+              destro:
+                  ab.current.canWrite() ? () => etichetta(vecchia: t) : null,
               vai: () => tocca(t)),
         Pastiglia(translate('Without tags'),
             scelta: scelte.contains(kUntagged), vai: () => tocca(kUntagged))

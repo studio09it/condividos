@@ -1099,6 +1099,12 @@ class FfiModel with ChangeNotifier {
         (title == "Connection Error" || type == "restarting");
     final showNoteEdit = noteAllowed && !hasRetry;
     final collega = diCollegamento(dialogManager);
+    // CondividOS: sui telefoni sopra non c'è il nome, come nel pannello dei
+    // computer, e non si capirebbe chi è spento
+    if (collega == null &&
+        const ['Remote desktop is offline', 'Timeout'].contains(text)) {
+      text = '${parent.target?.collegarsi.nome ?? ''}\n${translate(text)}';
+    }
     if (collega != null) {
       collega.messaggio(type, title, text, link,
           conto: hasRetry ? _reconnects : 0, nota: noteAllowed);

@@ -936,6 +936,18 @@ void main() {
     sua.changeCurrentKey(MessageKey(id, 7));
     await gira(t);
     expect(t.getTopLeft(find.text('Ciao da Laura')).dy, lessThan(20));
+    // di un altro giorno si legge anche quale
+    expect(find.textContaining('ieri'), findsNothing);
+    final ieri = DateTime.now();
+    sua.insertMessage(
+        MessageKey(id, 7),
+        ChatMessage(
+            text: 'Di prima',
+            user: ChatUser(id: id, firstName: 'Laura'),
+            createdAt: DateTime(ieri.year, ieri.month, ieri.day - 1, 9, 5)));
+    sua.changeCurrentKey(MessageKey(id, 7));
+    await gira(t);
+    expect(find.text('ieri, 9:05'), findsOneWidget);
 
     finto.chiamate.clear();
     await t.enterText(find.byType(TextField), 'Buongiorno');

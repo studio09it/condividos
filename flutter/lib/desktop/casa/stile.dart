@@ -839,11 +839,16 @@ class PulsanteIcona extends StatelessWidget {
 /// Pastiglia da scegliere: le etichette della rubrica.
 class Pastiglia extends StatelessWidget {
   const Pastiglia(this.testo,
-      {Key? key, required this.scelta, required this.vai, this.colore})
+      {Key? key,
+      required this.scelta,
+      required this.vai,
+      this.destro,
+      this.colore})
       : super(key: key);
   final String testo;
   final bool scelta;
   final VoidCallback vai;
+  final VoidCallback? destro;
   final Color? colore;
 
   @override
@@ -851,6 +856,7 @@ class Pastiglia extends StatelessWidget {
     final c = Colori.di(context);
     return Tocco(
         vai: vai,
+        destro: destro == null ? null : (_) => destro!(),
         scelto: scelta,
         raggio: 16,
         preme: false,

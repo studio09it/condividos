@@ -693,7 +693,10 @@ class _CampoState extends State<_Campo> {
                             child: Row(children: [
                               SizedBox(width: stretto ? 13 : 16),
                               if (!d.fuori) ...[
-                                Icona('cerca', lato: 21, colore: c.t),
+                                // il resto sono le forme estese, per esperti
+                                Aiuto(
+                                    translate('id_input_tip').split('\n').first,
+                                    Icona('cerca', lato: 21, colore: c.t)),
                                 SizedBox(width: stretto ? 8 : 10)
                               ],
                               prima,

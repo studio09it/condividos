@@ -44,6 +44,7 @@ Voce _cursore(ComandiSessione s, String chiave, String nome, num letto,
         {required num da,
         required num a,
         num passo = 5,
+        num? terzo,
         String Function(int)? scritto,
         required void Function(int)? vai}) =>
     Voce.pezzo((_) => Cursore(
@@ -53,6 +54,7 @@ Voce _cursore(ComandiSessione s, String chiave, String nome, num letto,
         da: da.toDouble(),
         a: a.toDouble(),
         passo: passo.toDouble(),
+        terzo: terzo?.toDouble(),
         scritto: (v) => scritto?.call(v.round()) ?? '${v.round()}%',
         vai: vai == null ? null : (v) => s.tieni(chiave, v),
         // al computer lo si dice quando il cursore si ferma
@@ -197,6 +199,8 @@ List<Voce> vociSchermo(ComandiSessione s) {
       _cursore(s, 'scala', 'Size', s.scala,
           da: kScaleCustomMinPercent,
           a: kScaleCustomMaxPercent,
+          passo: 1,
+          terzo: kScaleCustomPivotPercent,
           vai: s.scegliScala),
     if (stile == kRemoteViewStyleOriginal && s.adattabile)
       Voce(translate('Adjust Window'), vai: s.adattaFinestra),
@@ -424,7 +428,6 @@ List<Voce> vociTastiera(ComandiSessione s) {
     _cursore(s, 'trackpad', 'Trackpad speed', s.ffi.inputModel.trackpadSpeed,
         da: kMinTrackpadSpeed,
         a: kMaxTrackpadSpeed,
-        passo: 10,
         vai: s.guarda ? null : s.scegliTrackpad),
     if (_seNonArrivano(s).isNotEmpty)
       Voce(translate('If the keys come out wrong'),

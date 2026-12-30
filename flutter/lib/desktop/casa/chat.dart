@@ -5,6 +5,7 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/models/chat_model.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
+import 'file_testi.dart';
 import 'menu.dart';
 import 'stile.dart';
 
@@ -141,7 +142,11 @@ class _MessaggiState extends State<_Messaggi> {
                         Padding(
                             padding: const EdgeInsets.fromLTRB(4, 3, 4, 0),
                             child: Text(
-                                '${t.hour}:${'${t.minute}'.padLeft(2, '0')}',
+                                [
+                                  if (!DateUtils.isSameDay(t, DateTime.now()))
+                                    giornoDi(t, linguaDi(context)),
+                                  '${t.hour}:${'${t.minute}'.padLeft(2, '0')}'
+                                ].join(', '),
                                 textDirection: TextDirection.ltr,
                                 style: inter(12, colore: c.t2)))
                     ]))));
