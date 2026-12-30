@@ -2,6 +2,7 @@
 sull'altro computer e si guarda quello. Il tunnel porta a un piccolo sito acceso di là, che si apre da una porta di qui."""
 from base import *
 import base, tempfile, urllib.request
+from tappe_ricevo import acceso
 
 LAVORO = (pathlib.Path(tempfile.gettempdir()).resolve() if WIN else pathlib.Path("/tmp")) / "prova-terminale"
 PAGINA, GROSSO = "Ciao dall'altro computer: perché così va.\n".encode(), os.urandom(3_000_000)
@@ -130,7 +131,9 @@ def piu_schede():
 
 
 def resta_aperto():
-    f = apri("--terminal"); pronta(f); prima = shell("lasciata"); qui.premi(f, TIENI); time.sleep(1); qui.ritrai("terminale-07-tieni-aperto", f); via = chiudi(f); time.sleep(3)
+    f = apri("--terminal"); pronta(f); prima = shell("lasciata"); qui.premi(f, TIENI); time.sleep(1)
+    if not esito("terminale: un clic accende «Tieni aperto»", acceso(qui.trova(f, TIENI))): qui.foto("terminale-07b-schermo")
+    qui.ritrai("terminale-07-tieni-aperto", f); via = chiudi(f); time.sleep(3)
     esito("terminale: con «Tieni aperto» la finestra si chiude e la shell no", via and prima and not finita(prima), (via, prima))
     f = apri("--terminal"); pronta(f); s = shell("ritrovata"); qui.ritrai("terminale-08-ritrovato", f)
     esito("terminale: ricollegandosi si ritrova la stessa shell", prima and s == prima, (prima, s))
