@@ -570,7 +570,7 @@ class DatiSessione extends StatelessWidget {
                                           c, i, translate(nome), valore ?? '-')
                                   ])))))),
               PositionedDirectional(
-                  top: 8,
+                  top: 7,
                   end: 5,
                   child: PulsanteIcona('x',
                       dire: translate('Hide connection data'),
