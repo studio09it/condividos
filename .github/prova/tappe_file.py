@@ -102,7 +102,7 @@ def trova(fin, nome, lato=None, alto=0, parte=False):
 def premi(fin, nome, lato=None, **k):
     p = aspetta(lambda: trova(fin, nome, lato, **k), 10)
     if not p: raise LookupError(f"non trovo {nome!r} ({DETTO.get(lato, 'in tutta la finestra')})")
-    qui.clic(p["x"] + p["w"] // 2, p["y"] + p["h"] // 2)
+    x, y = p["x"] + p["w"] // 2, p["y"] + p["h"] // 2; qui.scansa(fin, x, y); qui.clic(x, y)
 def scrivi(fin, pulsante, testo, tutto=True):
     """Nella finestrella con quel pulsante, dove il campo ha già la tastiera; poi Invio."""
     if not aspetta(lambda: trova(fin, pulsante, alto=40), 8): raise LookupError(f"non si apre la finestrella con {pulsante!r}")

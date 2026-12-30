@@ -127,7 +127,16 @@ elif MAC:
         ff = _ax(app, "AXWindows", []) or []
         return min(ff, key=lambda e: (_ax(e, "AXTitle") != d["titolo"], sum(abs(a - b) for a, b in zip(_posto(e), (d["x"], d["y"], d["w"], d["h"])))), default=None)
 
+    def _nomi(pid, va): AS.AXUIElementSetAttributeValue(AS.AXUIElementCreateApplication(pid), "AXEnhancedUserInterface", va); time.sleep(1.5)
+    def persi():
+        """Gli aggiornamenti per il lettore di schermo che il motore ha buttato via: da lì i nomi mancano o sono vecchi. Con la 1.6.0 succede appena si apre un fumetto dentro un altro pulsante."""
+        return (FOTO / "app.log").read_bytes().count(b"Failed to update ui::AXTree")
+    _gia = [0]
     def albero(fin, giri=3):
+        if persi() > _gia[0]:  # il mouse via dal fumetto, a metà del bordo sinistro, e i nomi da capo
+            print("   il lettore di schermo ha perso dei pezzi: da capo", flush=True); muovi(2, Q.CGDisplayPixelsHigh(Q.CGMainDisplayID()) // 2); time.sleep(.4)
+            for va in (False, True): _nomi(fin["pid"], va)
+            _gia[0] = persi()
         out = []
         def giu(e, liv):
             if liv > 60 or len(out) > 3000: return
@@ -141,7 +150,7 @@ elif MAC:
             # le finestre piccole hanno pochi pezzi: basta che qualcuno, oltre alla finestra, abbia un nome suo
             if len(out) > 12 or sum(bool(r[2]) and r[2] != fin["titolo"] for r in out) > 1: break
             # ogni finestra ha un motore suo, che comincia a dire i nomi solo quando l'attributo CAMBIA
-            for va in (False, True): AS.AXUIElementSetAttributeValue(AS.AXUIElementCreateApplication(fin["pid"]), "AXEnhancedUserInterface", va); time.sleep(1.5)
+            for va in (False, True): _nomi(fin["pid"], va)
         return out
 
     def _mouse(tipo, x, y, tasto=0, clic=1):
@@ -149,8 +158,28 @@ elif MAC:
         Q.CGEventSetFlags(e, 0)  # se no dopo ctrl o cmd un clic li avrebbe ancora premuti
         Q.CGEventSetIntegerValueField(e, Q.kCGMouseEventClickState, clic); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.05)
     def muovi(x, y): _mouse(Q.kCGEventMouseMoved, x, y)
+    guardate = set()
+    def libera(x, y):
+        """Una domanda di macOS davanti a quel punto (quella sulla rete locale compare quando vuole) si prende i clic: si risponde di no."""
+        def schermo(): return Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly | Q.kCGWindowListExcludeDesktopElements, 0) or []
+        for f in schermo():  # da davanti a dietro
+            n, chi, b = f["kCGWindowNumber"], f.get("kCGWindowOwnerName"), f["kCGWindowBounds"]
+            if not (b["X"] <= x < b["X"] + b["Width"] and b["Y"] <= y < b["Y"] + b["Height"]): continue
+            if chi == "CondividOS": return
+            if n in guardate or b["Width"] > 700: continue  # il Dock e altri hanno finestre trasparenti grandi quanto lo schermo
+            guardate.add(n); pezzi = []
+            def giu(e, liv=0):
+                pezzi.append((e, str(_ax(e, "AXRole", "")), next((str(v) for v in (_ax(e, k) for k in ("AXTitle", "AXDescription", "AXValue")) if v), "")))
+                for c in (_ax(e, "AXChildren", []) or []) if liv < 12 else []: giu(c, liv + 1)
+            for e in _ax(AS.AXUIElementCreateApplication(f["kCGWindowOwnerPID"]), "AXWindows", []) or []: giu(e)
+            print("   davanti a", (x, y), "c'è una finestra di", chi, tuple(int(v) for v in b.values()), "|".join(t for _, _, t in pezzi if t)[:300], flush=True)
+            no = next((e for e, r, t in pezzi if r == "AXButton" and t.replace("\u2019", "'") == "Don't Allow"), None)
+            if no is None and chi != "UserNotificationCenter": continue
+            if no is not None: print("   premo «Don't Allow»:", AS.AXUIElementPerformAction(no, "AXPress"), flush=True); time.sleep(1.5)
+            if any(g["kCGWindowNumber"] == n for g in schermo()): subprocess.run(["killall", chi]); time.sleep(1.5)
+            print("   è ancora lì:", any(g["kCGWindowNumber"] == n for g in schermo()), flush=True)
     def clic(x, y, destro=False):
-        muovi(x, y); time.sleep(.25); a, b, t = (Q.kCGEventRightMouseDown, Q.kCGEventRightMouseUp, 1) if destro else (Q.kCGEventLeftMouseDown, Q.kCGEventLeftMouseUp, 0)
+        libera(x, y); muovi(x, y); time.sleep(.25); a, b, t = (Q.kCGEventRightMouseDown, Q.kCGEventRightMouseUp, 1) if destro else (Q.kCGEventLeftMouseDown, Q.kCGEventLeftMouseUp, 0)
         _mouse(a, x, y, t); _mouse(b, x, y, t); time.sleep(.4)
     def rotella(x, y, giri):
         muovi(x, y)
