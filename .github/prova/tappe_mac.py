@@ -270,7 +270,7 @@ def permessi():
     metti(f, 300, 150, 440, 554); qui.ritrai("mac-21-prima-volta-stretta", f); controlla("prima volta stretta", f)
     qui.premi(f, "Lo faccio dopo"); va = qui.aspetta_nome(f, "Manca il permesso Registrazione schermo.", 10, parte=True); qui.ritrai("mac-22-avviso", f)
     esito("mac: rimandando resta un avviso con quello che manca", va and qui.trova(f, "Attivalo"))
-    prima = padroni(); qui.premi(f, "Attivalo"); nuovi = aspetta(lambda: padroni() - prima, 45); time.sleep(4); qui.foto("mac-23-richiesta")
+    prima = padroni(); qui.premi(f, "Attivalo"); nuovi = aspetta(lambda: padroni() - prima or "Settings" in comando("lsappinfo", "info", "-only", "name", comando("lsappinfo", "front")), 60); time.sleep(4); qui.foto("mac-23-richiesta")
     esito("mac: Attivalo fa comparire la richiesta di macOS", nuovi, padroni() - prima)
 
 

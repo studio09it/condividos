@@ -6,7 +6,7 @@ import base, ctypes
 SETUP = pathlib.Path("CondividOS-setup.exe").resolve()
 SOLITA = pathlib.Path(EXE).parent
 SCELTA = pathlib.Path(r"C:\Programmi di prova\CondividOS")  # nella finestra di Windows si sceglie quella sopra: l'ultima la aggiunge l'app
-COPIA = pathlib.Path(os.environ.get("LOCALAPPDATA", ""), "rustdesk")
+COPIA = pathlib.Path(os.environ.get("LOCALAPPDATA", ""), "condividos")
 MENU, ICONA, STAMPANTE = "Aggiungi al menu Start", "Metti l'icona sul desktop", "Installa la stampante CondividOS"
 
 

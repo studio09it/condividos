@@ -1,7 +1,7 @@
 """Solo Windows: chi ha la versione del sito apre il file nuovo, che la aggiorna. Parte dal programma nuovo messo da prova.py: lo toglie e mette quello del sito.
 La seconda volta la versione vecchia è aperta: è il caso di tutti, perché l'avviso di versione nuova sta nella sua finestra."""
 from base import *
-from tappe_installazione import EXE, SETUP, avvia, chiedi, disinstalla, ferma_copia, installa, installatore, percorso, principale, registro
+from tappe_installazione import EXE, SETUP, avvia, chiedi, davanti, disinstalla, ferma_copia, installa, installatore, percorso, principale, registro
 
 
 def vecchia():
@@ -14,17 +14,20 @@ def vecchia():
 
 def aggiorna(come, nuovo):
     """Il file nuovo, aperto: porta all'installazione, da solo o con «Aggiorna», e alla fine c'è il programma nuovo, aperto e in linea col suo servizio."""
-    avvia(SETUP); f = aspetta(lambda: next((f for f in qui.finestre() if "Install" in f["titolo"] or f["titolo"] == "CondividOS" and percorso(f).name == "rustdesk.exe" and f["w"] > 300), None), 40); time.sleep(3)
+    avvia(SETUP)
+    if come == "aperta": time.sleep(.5); avvia(SETUP)  # due doppi clic di fila
+    f = aspetta(lambda: next((f for f in qui.finestre() if "Install" in f["titolo"] or f["titolo"] == "CondividOS" and percorso(f).name == "rustdesk.exe" and f["w"] > 300), None), 40); time.sleep(3)
     if not esito(f"aggiorna: {come}, il file nuovo si vede", f): return qui.foto(f"aggiorna-{come}-niente")
     qui.ritrai(f"aggiorna-{come}-1", f)
     if "Install" not in f["titolo"]: esito(f"aggiorna: {come}, propone di aggiornare", qui.premi(f, "Aggiorna"))
     f = installatore(20); qui.ritrai(f"aggiorna-{come}-2", f)
     if not esito(f"aggiorna: {come}, si apre l'installazione", f): return
+    avvia(SETUP); time.sleep(10); c = [f["titolo"] for f in qui.finestre() if "Install" in f["titolo"]]; esito(f"aggiorna: {come}, riaprendo il file la finestra resta una", len(c) == 1, c); davanti(f)
     va = (qui.trova(f, "Aggiorna") and qui.premi(f, "Aggiorna") or qui.premi(f, "Installa")) and installa(f, f"aggiorna-{come}-3")
     esito(f"aggiorna: {come}, finisce e la versione è quella nuova", va and registro("BuildDate") == nuovo, (va, registro("BuildDate"), nuovo))
     p = principale(); esito(f"aggiorna: {come}, si riapre il programma installato", p and percorso(p) == pathlib.Path(EXE), p and percorso(p))
     esito(f"aggiorna: {come}, è in linea con il suo servizio", qui.aspetta_nome(p, "Copia la password, ", parte=True)); qui.ritrai(f"aggiorna-{come}-4", p)
-    c = [f for f in qui.finestre() if f["titolo"] == "CondividOS" and f["w"] > 300]; esito(f"aggiorna: {come}, resta una finestra sola", len(c) == 1, c)
+    c = [f for f in qui.finestre() if f["w"] > 300]; esito(f"aggiorna: {come}, resta una finestra sola", len(c) == 1 and c[0]["titolo"] == "CondividOS", c)
 
 
 def prova():
