@@ -25,7 +25,10 @@ def aggiorna(come, nuovo):
     if not esito(f"aggiorna: {come}, si apre l'installazione", f): return
     esito(f"aggiorna: {come}, il titolo dice cosa fa", qui.trova(f, ("Installa" if "1.5.6" in come else "Aggiorna") + " CondividOS"))
     avvia(SETUP); time.sleep(10); c = [f["titolo"] for f in qui.finestre() if "Install" in f["titolo"]]; esito(f"aggiorna: {come}, riaprendo il file la finestra resta una", len(c) == 1, c); davanti(f)
-    va = (qui.trova(f, "Aggiorna") and qui.premi(f, "Aggiorna") or qui.premi(f, "Installa")) and installa(f, f"aggiorna-{come}-3")
+    va = qui.trova(f, "Aggiorna") and qui.premi(f, "Aggiorna") or qui.premi(f, "Installa"); aspetta(lambda: any(qui.trova(f, x) for x in ("Sto installando CondividOS", "In corso", "Installa qui")), 8); chiede = qui.trova(f, "Installa qui")  # nella sua cartella non deve chiedere niente
+    esito(f"aggiorna: {come}, non dubita della sua cartella", not chiede)
+    if chiede: qui.ritrai(f"aggiorna-{come}-dubbio", f); qui.premi(f, "Installa qui")
+    va = va and installa(f, f"aggiorna-{come}-3")
     esito(f"aggiorna: {come}, finisce e la versione è quella nuova", va and registro("BuildDate") == nuovo, (va, registro("BuildDate"), nuovo))
     p = principale(); esito(f"aggiorna: {come}, si riapre il programma installato", p and percorso(p) == pathlib.Path(EXE), p and percorso(p))
     esito(f"aggiorna: {come}, è in linea con il suo servizio", qui.aspetta_nome(p, "Copia la password, ", parte=True)); qui.ritrai(f"aggiorna-{come}-4", p)
