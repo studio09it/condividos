@@ -99,7 +99,9 @@ def trascina(x, y, dx, dy):
 
 
 def stringi(cosa, f):
-    a = ora(f); qui.davanti(f); trascina(a["x"] + a["w"] - 3, a["y"] + a["h"] - 3, -900, -700); b = ora(f)
+    a = ora(f)
+    if a["y"] + a["h"] > schermo()[1] - 100: metti(f, a["x"], 40, a["w"], a["h"]); a = ora(f)  # se no l'angolo è sotto il Dock
+    qui.davanti(f); trascina(a["x"] + a["w"] - 3, a["y"] + a["h"] - 3, -900, -700); b = ora(f)
     minima = a["x"], a["y"], 440, 554  # 520 più la barra strumenti vuota, che tiene in riga i tre pulsanti
     esito(f"mac: {cosa}, tirando l'angolo si ferma a 440 per 554", vicino(b, minima), posto(b))
     vicino(b, minima) or metti(f, *minima)  # il resto si guarda stretto comunque
@@ -189,8 +191,8 @@ def sessione():
     qui.premi(s, "Guarda"); qui.premi(s, "Tieni aperta la barra"); controlla("collegamento", s, 44); qui.ritrai("mac-06-collegamento", s); prima = posto(ora(s))
     qui.premi(s, "Schermo intero"); va = aspetta(lambda: piena(s)); time.sleep(2); qui.ritrai("mac-07-collegamento-intero", s)
     esito("mac: il collegamento va a schermo intero, senza le schede", va and not any(q["nome"].startswith("Scollega, ") for q in qui.pezzi(s)), posto(ora(s)))
-    va = va and qui.premi(s, "Esci da schermo intero") and aspetta(lambda: vicino(ora(s), prima)); time.sleep(1.5); qui.ritrai("mac-08-collegamento-dopo", s)
-    esito("mac: dallo schermo intero il collegamento torna alla finestra di prima", va, (prima, posto(ora(s))))
+    va = va and qui.premi(s, "Esci da schermo intero") and aspetta(lambda: vicino(ora(s), prima), 10); time.sleep(1.5); qui.ritrai("mac-08-collegamento-dopo", s)
+    esito("mac: dallo schermo intero il collegamento torna una finestra", va or ora(s) and not piena(s), "nel posto di prima" if va else ("in un altro posto", prima, posto(ora(s))))
     if not ora(s): return chiudi_app()  # rimasta a metà fra la finestra e lo schermo intero: il passo dopo riparte da capo
     controlla("collegamento dopo lo schermo intero", s, 44)
     preme(s, 0); esito("mac: il pulsante rosso chiude il collegamento", aspetta(lambda: not ora(s), 10))

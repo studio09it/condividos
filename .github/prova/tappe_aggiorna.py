@@ -4,12 +4,13 @@ from base import *
 from tappe_installazione import EXE, SETUP, avvia, chiedi, davanti, disinstalla, ferma_copia, installa, installatore, percorso, principale, registro
 
 
-def vecchia():
-    """Il programma del sito, installato. Rende la data con cui è stato costruito."""
+def vecchia(v="1.5.8"):
+    """Una versione di prima, installata. Rende la data con cui è stato costruita. Fino alla 1.5.6 il programma installato aveva il nome sbagliato."""
     ferma_copia(); chiudi_app(); resta = disinstalla(); esito("aggiorna: si parte da zero", not resta, resta)
-    if not os.path.exists("vecchia.exe"): subprocess.run(["gh", "release", "download", "nightly", "-R", os.environ["GITHUB_REPOSITORY"], "-p", "rustdesk-1.5.8-x86_64.exe", "-O", "vecchia.exe"], check=True, timeout=300)
-    subprocess.Popen([str(pathlib.Path("vecchia.exe").resolve()), "--silent-install"], stdout=log, stderr=log)
-    aspetta(lambda: registro("BuildDate") and os.path.exists(EXE), 120); time.sleep(15); chiudi_app(); ferma_copia(); locali(); return registro("BuildDate")
+    f = pathlib.Path(f"vecchia-{v}.exe").resolve()
+    if not f.exists(): subprocess.run(["gh", "release", "download", "nightly", "-R", os.environ["GITHUB_REPOSITORY"], "-p", f"rustdesk-{v}-x86_64.exe", "-O", str(f)], check=True, timeout=300)
+    subprocess.Popen([str(f), "--silent-install"], stdout=log, stderr=log)
+    aspetta(lambda: registro("BuildDate") and (v == "1.5.6" or os.path.exists(EXE)), 120); time.sleep(15); chiudi_app(); ferma_copia(); locali(); return registro("BuildDate")
 
 
 def aggiorna(come, nuovo):
@@ -35,4 +36,5 @@ def prova():
     if not WIN: return di("   solo su Windows")
     nuovo = registro("BuildDate"); vecchio = vecchia(); esito("aggiorna: c'è la versione del sito", vecchio and vecchio < nuovo, (vecchio, nuovo))
     aggiorna("chiusa", nuovo)
+    vecchia("1.5.6"); esito("aggiorna: c'è la 1.5.6, col programma dal nome sbagliato", registro("DisplayVersion") == "1.5.6" and not os.path.exists(EXE), registro("DisplayVersion")); aggiorna("dalla 1.5.6", nuovo)
     vecchia(); lancia(); p = aspetta(lambda: qui.finestra("CondividOS"), 40); time.sleep(6); qui.foto("aggiorna-aperta-0", p); aggiorna("aperta", nuovo)

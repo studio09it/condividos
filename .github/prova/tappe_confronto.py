@@ -19,7 +19,7 @@ def textedit(volte):
     f = (mani._ax(mani.AS.AXUIElementCreateApplication(int(comando("pgrep", "-x", "TextEdit"))), "AXWindows", []) or [None])[0]; prima, r = in_vista("TextEdit"), []
     for va in (True, False) * volte:
         t = time.time(); mani.AS.AXUIElementSetAttributeValue(f, "AXFullScreen", va)
-        r.append(round(time.time() - t, 1) if aspetta(lambda: (in_vista("TextEdit") != prima) == va and in_vista("TextEdit"), 40, .1) else None); time.sleep(2)
+        r.append(round(time.time() - t, 1) if aspetta(lambda: in_vista("TextEdit") and bool(mani._ax(f, "AXFullScreen")) == va, 40, .1) else None); time.sleep(2)
     esito("confronto: TextEdit va e torna sempre", f is not None and None not in r, (prima, r, in_vista("TextEdit"))); qui.foto(f"confronto-textedit-{len(esiti)}"); comando("killall", "TextEdit"); time.sleep(2)
 
 

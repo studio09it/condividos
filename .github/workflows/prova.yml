@@ -59,7 +59,7 @@ jobs:
             codesign --verify --deep --strict /Applications/CondividOS.app && spctl -a -vv /Applications/CondividOS.app
             python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install --quiet pyobjc-framework-Quartz pyobjc-framework-ApplicationServices pillow
           else
-            if [ "$ORIGINE" = nightly ]; then gh release download nightly -R "$GITHUB_REPOSITORY" -p "rustdesk-1.5.8-x86_64.deb"; else gh run download "$ORIGINE" -R "$GITHUB_REPOSITORY" -n rustdesk-1.5.8-x86_64.deb; fi
+            if [ "$ORIGINE" = nightly ]; then gh release download nightly -R "$GITHUB_REPOSITORY" -p "rustdesk-1.5.8-x86_64.deb"; else gh run download "$ORIGINE" -R "$GITHUB_REPOSITORY" -p "rustdesk-*-x86_64.deb" -D pacco; find pacco -type f -name "*.deb" -exec mv {} . \;; fi
             mv rustdesk-*-x86_64.deb condividos_amd64.deb; ls -la *.deb
             sudo apt-get update -qq
             sudo apt-get install -y -qq ./condividos_amd64.deb xvfb openbox $GESTORE xdotool wmctrl imagemagick python3-pil python3-gi gir1.2-atspi-2.0 at-spi2-core x11-xserver-utils xclip libgl1-mesa-dri dbus-x11 x11-utils xdg-utils xterm fonts-noto-core fonts-noto-cjk > apt.log 2>&1 || { tail -40 apt.log; exit 1; }

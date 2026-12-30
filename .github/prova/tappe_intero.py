@@ -11,13 +11,19 @@ def verde(f):
     if b is None or mani.AS.AXUIElementPerformAction(b, "AXPress"): di("   il pulsante verde non risponde")
 
 
+def finestra(f):
+    """Se è di nuovo una finestra. Non sempre nel posto di prima: il 30/12/2026, su un Mac Apple Silicon di GitHub, ne cambiava uno anche TextEdit."""
+    return ora(f) and not piena(f) and not mani._ax(mani._finestra(f), "AXFullScreen")
+
+
 def giro(cosa, f, premi):
     prima = posto(ora(f)); tempi = []
-    for va, fatto in ((True, lambda: piena(f)), (False, lambda: vicino(ora(f), prima, 6))):
+    for va, fatto in ((True, lambda: piena(f)), (False, lambda: finestra(f))):
         t = time.time(); premi(); bene = aspetta(fatto, 60, .1); s = time.time() - t; tempi.append(round(s, 1) if bene else None)
         if not bene:
             di("   ferma a metà, verso", "lo schermo intero" if va else "la finestra", "| si vedono:", [(x["id"], posto(x)) for x in qui.finestre()], "| per macOS è intera:", mani._ax(mani._finestra(f), "AXFullScreen")); qui.foto(f"intero-meta-{cosa}-{len(esiti)}")
             if not ora(f): aspetta(lambda: ora(f), 60, .5); di("   ricompare dopo altri", round(time.time() - t - s, 1), "secondi", posto(ora(f)))
+        elif not va and not vicino(ora(f), prima, 6): di("   torna, ma in un altro posto:", prima, posto(ora(f)))
         time.sleep(2)
     return tempi
 
