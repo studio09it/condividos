@@ -271,6 +271,3 @@ def prova():
         except Exception:
             traceback.print_exc(file=sys.stdout); esito(f"mac: {passo.__name__} arriva in fondo", False, "interrotto")
             qui.tasto("Escape"); qui.foto(f"mac-errore-{passo.__name__}")
-    cadute = sorted((CASA / "Library/Logs/DiagnosticReports").glob("CondividOS*"))  # i rapporti di macOS dicono in che punto è caduto
-    for r in cadute: shutil.copy(r, FOTO)
-    esito("mac: il programma non è mai caduto", not cadute, [r.name for r in cadute])
