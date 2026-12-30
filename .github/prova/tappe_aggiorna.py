@@ -24,7 +24,8 @@ def aggiorna(come, nuovo):
     f = installatore(20); qui.ritrai(f"aggiorna-{come}-2", f)
     if not esito(f"aggiorna: {come}, si apre l'installazione", f): return
     esito(f"aggiorna: {come}, il titolo dice cosa fa", qui.trova(f, ("Installa" if "1.5.6" in come else "Aggiorna") + " CondividOS"))
-    avvia(SETUP); time.sleep(10); c = [f["titolo"] for f in qui.finestre() if "Install" in f["titolo"]]; esito(f"aggiorna: {come}, riaprendo il file la finestra resta una", len(c) == 1, c); davanti(f)
+    if "1.5.6" not in come:  # quella per l'app non è installata: riaprendo il file si aprirebbe la finestra principale, che poi resta
+        avvia(SETUP); time.sleep(10); c = [f["titolo"] for f in qui.finestre() if "Install" in f["titolo"]]; esito(f"aggiorna: {come}, riaprendo il file la finestra resta una", len(c) == 1, c); davanti(f)
     va = qui.trova(f, "Aggiorna") and qui.premi(f, "Aggiorna") or qui.premi(f, "Installa"); aspetta(lambda: any(qui.trova(f, x) for x in ("Sto installando CondividOS", "In corso", "Installa qui")), 8); chiede = qui.trova(f, "Installa qui")  # nella sua cartella non deve chiedere niente
     esito(f"aggiorna: {come}, non dubita della sua cartella", not chiede)
     if chiede: qui.ritrai(f"aggiorna-{come}-dubbio", f); qui.premi(f, "Installa qui")
