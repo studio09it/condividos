@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -440,32 +441,128 @@ class _ToccoState extends State<Tocco> {
   }
 }
 
-/// Il fumetto che spiega un'icona.
-class Aiuto extends StatelessWidget {
+/// Il fumetto che spiega un'icona. Quello di Flutter 3.24 si prende i clic di
+/// quello che copre: chi scendeva dal pulsante a quello sotto premeva a vuoto.
+class Aiuto extends StatefulWidget {
   const Aiuto(this.testo, this.figlio, {Key? key}) : super(key: key);
   final String testo;
   final Widget figlio;
 
   @override
-  Widget build(BuildContext context) {
-    final c = Colori.di(context);
-    return Tooltip(
-        message: testo,
-        excludeFromSemantics: true,
-        waitDuration: const Duration(milliseconds: 600),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        // si deve staccare dalle due metà, che hanno colori opposti
-        textStyle: inter(12.5, colore: c.t),
-        decoration: BoxDecoration(
-            color: c.p3,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: c.ln),
-            boxShadow: [
-              BoxShadow(
-                  color: c.ombra, blurRadius: 16, offset: const Offset(0, 4))
-            ]),
-        child: figlio);
+  State<Aiuto> createState() => _AiutoState();
+}
+
+class _AiutoState extends State<Aiuto> {
+  /// Quando se n'è andato l'ultimo: passando all'icona accanto non si riaspetta.
+  static var _ultimo = DateTime(0);
+
+  final _fumetto = OverlayPortalController();
+  Timer? _attesa;
+  bool _sopra = false;
+
+  /// Di due uno dentro l'altro si vede solo quello più interno.
+  _AiutoState? get _intorno => context.findAncestorStateOfType<_AiutoState>();
+
+  void _aspetta() {
+    _attesa?.cancel();
+    if (widget.testo.isEmpty) return;
+    final subito = adesso().difference(_ultimo).inMilliseconds < 300;
+    _attesa = Timer(Duration(milliseconds: subito ? 0 : 600), _fumetto.show);
   }
+
+  void _togli() {
+    _attesa?.cancel();
+    if (!_fumetto.isShowing) return;
+    _ultimo = adesso();
+    _fumetto.hide();
+  }
+
+  @override
+  void dispose() {
+    _attesa?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => OverlayPortal(
+      controller: _fumetto,
+      overlayChildBuilder: _disegna,
+      child: MouseRegion(
+          onEnter: (_) {
+            _sopra = true;
+            _intorno?._togli();
+            _aspetta();
+          },
+          onExit: (_) {
+            _sopra = false;
+            _togli();
+            final intorno = _intorno;
+            if (intorno != null && intorno._sopra) intorno._aspetta();
+          },
+          child:
+              Listener(onPointerDown: (_) => _togli(), child: widget.figlio)));
+
+  Widget _disegna(BuildContext context) {
+    final c = Colori.di(context);
+    final questo = this.context.findRenderObject()! as RenderBox;
+    return Positioned.fill(
+        child: IgnorePointer(
+            child: CustomSingleChildLayout(
+                delegate: _Vicino(questo.localToGlobal(
+                    questo.size.center(Offset.zero),
+                    ancestor: Overlay.of(context).context.findRenderObject())),
+                child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: durata(context, 150),
+                    builder: (_, v, figlio) =>
+                        Opacity(opacity: v, child: figlio),
+                    child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        // si deve staccare dalle due metà, che hanno colori
+                        // opposti
+                        decoration: BoxDecoration(
+                            color: c.p3,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: c.ln),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: c.ombra,
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 4))
+                            ]),
+                        child: DefaultTextStyle(
+                            style: inter(12.5, colore: c.t),
+                            child: Text(widget.testo)))))));
+  }
+}
+
+/// Appena sotto a [centro], o sopra. Dove non ci sta (la striscia di chi riceve
+/// è alta poco più di un pulsante) di fianco.
+class _Vicino extends SingleChildLayoutDelegate {
+  const _Vicino(this.centro);
+  final Offset centro;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints c) => c.loosen();
+
+  @override
+  Offset getPositionForChild(Size s, Size f) {
+    if (centro.dy - f.height < 34 && s.height - centro.dy - f.height < 34) {
+      final prima = centro.dx - 24 - f.width;
+      return Offset(prima < 10 ? centro.dx + 24 : prima,
+          (centro.dy - f.height / 2).clamp(0, max(0, s.height - f.height)));
+    }
+    return positionDependentBox(
+        size: s,
+        childSize: f,
+        target: centro,
+        verticalOffset: 24,
+        preferBelow: true);
+  }
+
+  @override
+  bool shouldRelayout(_Vicino prima) => prima.centro != centro;
 }
 
 class _Contorno extends CustomPainter {
@@ -914,6 +1011,14 @@ class Scrivibile extends StatelessWidget {
               onPointerDown: (e) {
                 // per lui non è un clic fuori: il suo menu resterebbe aperto
                 if (_attorno(e.position)) _chiudiMenu();
+                // un testo già scelto quando il campo si apre: Flutter sul Mac
+                // non apre il menu del tasto destro se prima non l'ha preparato
+                if (defaultTargetPlatform == TargetPlatform.macOS &&
+                    e.buttons == kSecondaryMouseButton) {
+                  _campoDi(fuoco)
+                    ?..toggleToolbar()
+                    ..hideToolbar();
+                }
               },
               child: RawGestureDetector(
                   behavior: HitTestBehavior.opaque,

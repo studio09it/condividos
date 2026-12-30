@@ -11,6 +11,7 @@ import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'computer.dart' show idIntero;
+import 'file_testi.dart' show linguaDi;
 import 'impostazioni.dart';
 import 'menu.dart';
 import 'stile.dart';
@@ -83,9 +84,8 @@ class PaginaInfo extends PaginaImp {
     final piccolo = inter(13, colore: c.t2, alto: 1.6);
     // BUILD_DATE di Rust: 2026-12-29 10:30
     final giorno = DateTime.tryParse(_data);
-    final data = giorno == null
-        ? _data
-        : MaterialLocalizations.of(context).formatCompactDate(giorno);
+    final data =
+        giorno == null ? _data : linguaDi(context).formatCompactDate(giorno);
     final [prima, ...dopo] =
         traduci('Source code: {}, license AGPL-3.0', '\u0001').split('\u0001');
     return Padding(

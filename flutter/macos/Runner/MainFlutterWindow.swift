@@ -55,9 +55,28 @@ class MainFlutterWindow: NSWindow {
         )
     }
 
+    #if arch(x86_64)
+    /// CondividOS: sui Mac Intel c'è ancora Flutter 3.24, che cade quando
+    /// VoiceOver, o un programma che legge le finestre, si spegne (i Mac con
+    /// Flutter 3.44 no). Una volta accesa, l'accessibilità resta accesa.
+    private static let keepSemantics: Void = {
+        let name = NSSelectorFromString("setSemanticsEnabled:")
+        guard let method = class_getInstanceMethod(FlutterEngine.self, name) else { return }
+        typealias Setter = @convention(c) (FlutterEngine, Selector, Bool) -> Void
+        let original = unsafeBitCast(method_getImplementation(method), to: Setter.self)
+        let onlyOn: @convention(block) (FlutterEngine, Bool) -> Void = { engine, on in
+            if on { original(engine, name, on) }
+        }
+        method_setImplementation(method, imp_implementationWithBlock(onlyOn))
+    }()
+    #endif
+
     override func awakeFromNib() {
         rustdesk_core_main();
         _ = MainFlutterWindow.fullscreenObserver
+        #if arch(x86_64)
+        _ = MainFlutterWindow.keepSemantics
+        #endif
         let flutterViewController = FlutterViewController.init()
         let windowFrame = self.frame
         self.contentViewController = flutterViewController

@@ -507,7 +507,8 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
     );
   }
   // osPassword
-  if (isDefaultConn && perms['keyboard'] != false) {
+  // CondividOS: in «Guarda» l'altro computer non li accetta, come sotto il testo
+  if (isDefaultConn && !ffiModel.viewOnly && perms['keyboard'] != false) {
     v.add(
       TTextMenu(
         nome: 'OS Password',
@@ -532,6 +533,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
   }
   // paste
   if (isDefaultConn &&
+      !ffiModel.viewOnly &&
       pi.platform != kPeerPlatformAndroid &&
       perms['keyboard'] != false) {
     v.add(TTextMenu(
@@ -1138,8 +1140,9 @@ Future<List<TToggleMenu>> toolbarDisplayToggle(
       perms['file'] != false &&
       (isSupportIfPeer_1_2_3 || isSupportIfPeer_1_2_4)) {
     final enabled = !ffiModel.viewOnly;
-    final value = bind.sessionGetToggleOptionSync(
-        sessionId: sessionId, arg: kOptionEnableFileCopyPaste);
+    final value = enabled &&
+        bind.sessionGetToggleOptionSync(
+            sessionId: sessionId, arg: kOptionEnableFileCopyPaste);
     v.add(TToggleMenu(
         value: value,
         actionId: kShortcutActionToggleEnableFileCopyPaste,

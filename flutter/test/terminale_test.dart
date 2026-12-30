@@ -633,6 +633,59 @@ void main() {
     expect(fuoco.hasFocus, isTrue, reason: 'menu');
   });
 
+  prova('tornando alla finestra si può scrivere', (t) async {
+    Future<void> torna() async {
+      await t.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'mixin.one/flutter_multi_window_channel',
+          const StandardMethodCodec()
+              .encodeMethodCall(const MethodCall('onEvent', {
+            'fromWindowId': 1,
+            'arguments': {'eventName': 'focus', 'windowId': 1}
+          })),
+          (_) {});
+      await vero(t); // il sistema risponde fuori dal tempo finto
+    }
+
+    bool scrive() => t
+        .widget<TerminalView>(find.byType(TerminalView))
+        .focusNode!
+        .hasPrimaryFocus;
+    await apriCollegata(t, Finestra.terminale, const Size(760, 700));
+    // mentre si collega si passa a un altro programma, e intanto si chiude il
+    // riquadro d'attesa, che aveva la tastiera
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await gira(t);
+    await collegato(t, pc, sistema: 'Linux');
+    await aperto(t, 1);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await torna();
+    expect(scrive(), isTrue);
+    // sul Mac una finestra secondaria può restare «nascosta» anche da davanti
+    if (isMacOS) {
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden]) {
+        t.binding.handleAppLifecycleStateChanged(s);
+      }
+      await gira(t);
+      expect(scrive(), isFalse);
+      await torna();
+      expect(t.binding.lifecycleState, AppLifecycleState.resumed);
+      expect(scrive(), isTrue);
+    }
+    // con una domanda aperta la tastiera resta alla domanda
+    finto.fissi['sessionGetRemember'] = Future<bool?>.value(false);
+    manda(pc, 'msgbox', {
+      'type': 'input-password',
+      'title': '',
+      'text': '',
+      'link': '',
+      'hasRetry': 'false'
+    });
+    await gira(t);
+    await torna();
+    expect(t.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+        isTrue);
+  });
+
   prova('un altro computer nella stessa finestra', (t) async {
     await terminale(t);
     await daFuori(t, kWindowEventNewTerminal, {'id': altro});
@@ -644,6 +697,23 @@ void main() {
     await gira(t);
     expect(chiamate('sessionToggleOption').single['sessionId'],
         ffiDi('terminal_$altro').sessionId);
+  });
+
+  prova('il titolo della finestra dice sempre che computer è', (t) async {
+    await terminale(t);
+    final titoli = <String>[];
+    const canale = MethodChannel('mixin.one/flutter_multi_window');
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(canale,
+        (c) async {
+      if (c.method == 'setTitle') titoli.add(c.arguments['title']);
+      return c.method.startsWith('is') ? false : null;
+    });
+    await premi(t, 'Nuova scheda');
+    expect(titoli.last, 'Ufficio-Reception - Terminale - CondividOS');
+    // il nome arriva quando il computer risponde
+    await daFuori(t, kWindowEventNewTerminal, {'id': altro});
+    await collegato(t, altro, sistema: 'Linux');
+    expect(titoli.last, 'NAS-Archivio - Terminale - CondividOS');
   });
 
   prova('i tasti vanno al terminale che si vede, o alla sua domanda',

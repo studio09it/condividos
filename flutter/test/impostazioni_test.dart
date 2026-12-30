@@ -551,9 +551,12 @@ void main() {
   });
 
   prova('Informazioni', (t) async {
+    // il sistema è in inglese: la data è quella della lingua scelta per l'app
+    finto.opzioni[kCommConfKeyLang] = 'it';
     await apri(t, SettingsTabKey.about);
     expect(find.text('482\u00a0913\u00a0207'), findsOneWidget);
-    expect(find.textContaining('Versione 1.5.7, del '), findsOneWidget);
+    expect(
+        find.textContaining('Versione 1.5.7, del 29/12/2026'), findsOneWidget);
     final anno = DateTime.now().year;
     // la licenza vuole che si veda da dove viene e dov'è il codice
     for (final x in [

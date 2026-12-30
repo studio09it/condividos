@@ -11,6 +11,7 @@ import 'package:get/get.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import 'computer.dart';
+import 'file_testi.dart' show linguaDi;
 import 'finestrelle.dart';
 import 'menu.dart';
 import 'stile.dart';
@@ -401,7 +402,7 @@ class _Fidato extends StatelessWidget {
                   scade
                       ? traduci(
                           'until {}',
-                          MaterialLocalizations.of(context).formatCompactDate(
+                          linguaDi(context).formatCompactDate(
                               DateTime.fromMillisecondsSinceEpoch(d.expiresAt)))
                       : translate('no expiry')
                 ].join(', '),

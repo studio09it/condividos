@@ -139,9 +139,12 @@ class Schede extends StatefulWidget {
   State<Schede> createState() => _SchedeState();
 }
 
-class _SchedeState extends State<Schede> {
+class _SchedeState extends State<Schede> with MultiWindowListener {
   Worker? _cambia;
   String? _davanti;
+
+  /// A schermo intero il Mac toglie i semafori.
+  bool _intero = false;
 
   String? get _aperta {
     final stato = widget.schede.state.value;
@@ -166,7 +169,10 @@ class _SchedeState extends State<Schede> {
             .popUntil((r) => r is PageRoute);
       });
     });
-    if (isMacOS) RdPlatformChannel.instance.centerTrafficLights();
+    if (isMacOS) {
+      RdPlatformChannel.instance.centerTrafficLights();
+      DesktopMultiWindow.addListener(this);
+    }
     // su Windows le finestre secondarie non hanno questo pezzo
     if (!isWindows) window_size.setWindowMinSize(const Size(440, 520));
     // finestrelle e messaggi vanno sulla scheda aperta
@@ -181,9 +187,25 @@ class _SchedeState extends State<Schede> {
 
   @override
   void dispose() {
+    if (isMacOS) DesktopMultiWindow.removeListener(this);
     _cambia?.dispose();
     super.dispose();
   }
+
+  // sul Mac una finestra secondaria può non sapere di essere tornata davanti, e
+  // fino a un clic la tastiera non sarebbe di nessuno (flutter/flutter#155977)
+  @override
+  void onWindowFocus() => ServicesBinding.instance.channelBuffers.push(
+      SystemChannels.lifecycle.name,
+      SystemChannels.lifecycle.codec
+          .encodeMessage('${AppLifecycleState.resumed}'),
+      (_) {});
+
+  @override
+  void onWindowEnterFullScreen() => setState(() => _intero = true);
+
+  @override
+  void onWindowLeaveFullScreen() => setState(() => _intero = false);
 
   String _pc(String chiave) => widget.pc?.call(chiave) ?? chiave;
   String _nome(String chiave) =>
@@ -204,9 +226,16 @@ class _SchedeState extends State<Schede> {
 
   @override
   Widget build(BuildContext context) => Obx(() {
-        if (stateGlobal.showTabBar.isFalse) return const SizedBox.shrink();
         final stato = widget.schede.state.value;
         final tutte = List.of(stato.tabs), aperta = stato.selected;
+        if (aperta < tutte.length) {
+          // il nome del computer può arrivare dopo la finestra
+          final chiave = tutte[aperta].key;
+          final nome = nomeScheda(_pc(chiave), widget.ffi?.call(chiave));
+          WindowController.fromWindowId(kWindowId!)
+              .setTitle('$nome - ${getWindowName()}');
+        }
+        if (stateGlobal.showTabBar.isFalse) return const SizedBox.shrink();
         final avviso = widget.avviso?.call() ?? '';
         final c = Colori.di(context);
         return SizedBox(
@@ -218,7 +247,7 @@ class _SchedeState extends State<Schede> {
                   final comandi = Comandi.servono;
                   final conAvviso = avviso.isNotEmpty && w >= Schede.perAvviso;
                   final soloAvviso = avviso.isNotEmpty && !conAvviso;
-                  final sinistra = isMacOS ? 88.0 : 10.0;
+                  final sinistra = isMacOS && !_intero ? 88.0 : 10.0;
                   final resto = sinistra +
                       (comandi ? (stretta ? 126 : 144) : 10) +
                       (conAvviso ? larghezza(avviso, inter(13)) + 24 : 0) +

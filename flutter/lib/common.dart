@@ -41,7 +41,7 @@ import 'desktop/casa/barra.dart' show finestraNuova, primaMisura;
 import 'desktop/casa/collegarsi.dart' show diCollegamento;
 import 'desktop/casa/pannello.dart' show NellaScheda;
 import 'desktop/casa/finestrelle.dart' show Finestrella;
-import 'desktop/casa/menu.dart' show dici;
+import 'desktop/casa/menu.dart' show dici, traduci;
 import 'desktop/casa/schede.dart' show nomeScheda;
 import 'desktop/casa/stile.dart' show Colori, Pulsante, Tono, bricolage;
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
@@ -1450,8 +1450,16 @@ Widget msgboxIcon(String type) {
   return Offstage();
 }
 
+String nonRisponde(String indirizzo) => traduci(
+    '{} does not answer: check that it is on, then try again.', indirizzo);
+
 /// Quello che dice il nucleo, tradotto.
 String translateText(String text) {
+  // un indirizzo che non risponde: l'errore del sistema è in inglese
+  final muto =
+      RegExp(r'^Failed to (?:connect to (\S+): |access remote (\S+)\. )')
+          .firstMatch(text);
+  if (muto != null) return nonRisponde(muto[1] ?? muto[2]!);
   if (text.indexOf('Failed') == 0 && text.indexOf(': ') > 0) {
     List<String> words = text.split(': ');
     for (var i = 0; i < words.length; ++i) {
@@ -2011,8 +2019,8 @@ Future _saveSessionWindowPosition(WindowType windowType, int windowId,
           id: peerId, k: windowFramePrefix + windowType.name);
       var lpos = LastWindowPosition.loadFromString(peerPos);
       return LastWindowPosition(
-              lpos?.width ?? pos.offsetWidth,
-              lpos?.height ?? pos.offsetHeight,
+              lpos?.width ?? pos.width,
+              lpos?.height ?? pos.height,
               lpos?.offsetWidth ?? pos.offsetWidth,
               lpos?.offsetHeight ?? pos.offsetHeight,
               isMaximized,

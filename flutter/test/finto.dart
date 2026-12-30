@@ -5,7 +5,8 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
-import 'package:flutter_hbb/desktop/casa/stile.dart' show adesso, Scrivibile;
+import 'package:flutter_hbb/desktop/casa/stile.dart'
+    show adesso, Aiuto, Scrivibile;
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/generated_bridge.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -263,6 +264,10 @@ Future<void> cliccaIRiquadri(WidgetTester t, int quanti,
     expect(testo.selection.extentOffset, greaterThan(1), reason: '$i, Maiusc');
   }
 }
+
+/// Quello che ha questo fumetto.
+Finder conAiuto(String testo) =>
+    find.byWidgetPredicate((w) => w is Aiuto && w.testo == testo);
 
 /// La finestra principale, larga e alta come si vuole.
 Future<void> apriFinestra(WidgetTester tester, Size misura,

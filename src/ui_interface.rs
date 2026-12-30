@@ -116,7 +116,10 @@ pub fn install_me(_options: String, _path: String, _silent: bool, _debug: bool) 
                         err.code() == ::windows::Win32::Foundation::ERROR_CANCELLED.to_hresult()
                     })
             {
-                crate::platform::windows::message_box(&format!("Installation failed:\n{err:#}!"));
+                crate::platform::windows::message_box(&format!(
+                    "{}\n{err:#}",
+                    crate::lang::translate("Installation failed!".to_owned())
+                ));
             }
         }
         std::process::exit(0);

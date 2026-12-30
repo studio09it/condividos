@@ -1722,5 +1722,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Install here", "Buraya yükle"),
         ("The folder cannot be read", "Klasör okunamıyor"),
         ("Update failed", "Güncelleme başarısız oldu"),
+        ("{} does not answer: check that it is on, then try again.", "{} yanıt vermiyor: açık olduğunu kontrol edip tekrar deneyin."),
     ].iter().cloned().collect();
 }

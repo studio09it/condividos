@@ -587,7 +587,14 @@ void main() {
         await apriBarra(t);
         await tocca(t, 'Guarda');
       },
-      const ['Ctrl + Alt + Canc', 'Blocca lo schermo', ...giochi],
+      const [
+        'Invia',
+        'Ctrl + Alt + Canc',
+        'Password di sistema',
+        'Testo copiato',
+        'Blocca lo schermo',
+        ...giochi
+      ],
       const [],
       [
         'Copia e incolla',
@@ -811,6 +818,17 @@ void main() {
     expect(sopra.value, !prima);
     expect(acceso(t, "Mostra i suoi tasti sull'immagine"), !prima);
     await esc(t);
+  });
+
+  prova('guardando non si copia niente, e si vede', (t) async {
+    await apriBarra(t);
+    await tocca(t, 'Schermo');
+    const voci = ['Copia e incolla', 'Copia e incolla di file'];
+    expect([for (final v in voci) acceso(t, v)], [true, true]);
+    await esc(t);
+    await tocca(t, 'Guarda');
+    await tocca(t, 'Schermo');
+    expect([for (final v in voci) acceso(t, v)], [false, false]);
   });
 
   prova('i menu: ogni scelta arriva di là e si vede subito', (t) async {

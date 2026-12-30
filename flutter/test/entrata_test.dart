@@ -819,6 +819,15 @@ void main() {
       expect(cmStretta.value, isTrue);
     });
 
+    _prova('finché la finestra è alta non si vede la striscia', (t) async {
+      await dentro(t);
+      cmStretta.value = true; // la misura nuova arriva dopo
+      await t.pump();
+      expect(find.bySemanticsLabel('Apri i dettagli'), findsNothing);
+      expect(find.bySemanticsLabel('Riduci a una striscia'), findsWidgets);
+      cmStretta.value = false;
+    });
+
     _prova('un menu rimasto aperto non la copre', (t) async {
       await apriRicevuta(t);
       await stati['chiamata']!(t);

@@ -1722,5 +1722,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Install here", "Встановити сюди"),
         ("The folder cannot be read", "Не вдається прочитати теку"),
         ("Update failed", "Не вдалося оновити"),
+        ("{} does not answer: check that it is on, then try again.", "{} не відповідає: перевірте, чи він увімкнений, і спробуйте ще раз."),
     ].iter().cloned().collect();
 }
