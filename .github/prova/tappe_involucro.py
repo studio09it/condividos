@@ -21,24 +21,34 @@ def scritto(h): t = ctypes.create_unicode_buffer(300); mani.u.GetDlgItemTextW(h,
 def rispondi(h, id): mani.u.PostMessageW(h, 0x111, id, 0); return aspetta(lambda: not mani.u.IsWindow(h), 10)  # 2 Annulla, 4 Riprova
 
 
+def dalla(versione, sua, altra):
+    """La copia di [versione], che sta nella cartella [sua], aperta quando arriva quella nuova. Falso se non si apre."""
+    v = f"involucro dalla {versione}"
+    for d in (NUOVA, VECCHIA): shutil.rmtree(d, ignore_errors=True)
+    vecchia = scarica(os.environ["GITHUB_REPOSITORY"], ["nightly"], f"rustdesk-{versione}-x86_64.exe", f"vecchia-{versione}.exe")
+    avvia(vecchia); f = principale(90); sola = [("CondividOS", str(sua / "rustdesk.exe"))]
+    if not esito(f"{v}: la copia del sito si apre dalla sua cartella", f and percorso(f) == sua / "rustdesk.exe", copie()): return False
+    time.sleep(8); prima = stato(sua); di_prima = nucleo(sua)
+    avvia(SETUP); h = avviso(60); time.sleep(1); qui.foto(f"involucro-1-avviso-{versione}")
+    esito(f"{v}: con un'altra versione aperta lo dice", h and "still open" in scritto(h), h and scritto(h))
+    esito(f"{v}: alla copia aperta non tocca niente", stato(sua) == prima and ora(f), len(prima))
+    esito(f"{v}: Annulla la lascia com'è", h and rispondi(h, 2) and (time.sleep(8) or copie() == sola), copie())
+    avvia(SETUP); h = avviso(60); esito(f"{v}: Riprova senza chiuderla lo ridice", h and rispondi(h, 4) and avviso(10)); h = avviso()
+    qui.chiudi(f); esito(f"{v}: la copia vecchia si chiude", aspetta(lambda: not ora(f), 20)); h and rispondi(h, 4); p = principale(90); qui.foto(f"involucro-2-nuova-{versione}")
+    esito(f"{v}: chiusa quella, Riprova apre la nuova, nella stessa cartella", p and percorso(p) == sua / "rustdesk.exe" and nucleo(sua) != di_prima and not altra.exists(), (copie(), di_prima, nucleo(sua)))
+    avvia(SETUP); time.sleep(12); esito(f"{v}: la stessa aperta due volte torna davanti senza chiedere niente", not avviso() and copie() == sola, copie())
+    nuovo = nucleo(sua); ferma_copia(); avvia(sua / "rustdesk.exe"); p = principale(60); time.sleep(4); qui.foto(f"involucro-2-icona-{versione}")
+    esito(f"{v}: un'icona fatta con la versione vecchia apre la nuova", p and percorso(p) == sua / "rustdesk.exe" and nucleo(sua) == nuovo, copie())
+    ferma_copia(); return nuovo
+
+
 def prova():
     if not WIN: return di("   solo su Windows")
     ferma_copia(); chiudi_app(); resta = disinstalla(); esito("involucro: si parte senza niente di installato", not resta, resta)
-    for d in (NUOVA, VECCHIA): shutil.rmtree(d, ignore_errors=True)
-    vecchia = scarica(os.environ["GITHUB_REPOSITORY"], ["nightly"], "rustdesk-1.6.0-x86_64.exe", "vecchia.exe")
-    avvia(vecchia); f = principale(90)
-    if not esito("involucro: la copia del sito si apre dalla sua cartella", f and percorso(f) == VECCHIA / "rustdesk.exe", copie()): return
-    time.sleep(8); prima = stato(VECCHIA); di_prima = nucleo(VECCHIA)
-    avvia(SETUP); h = avviso(60); time.sleep(1); qui.foto("involucro-1-avviso")
-    esito("involucro: con un'altra versione aperta lo dice", h and "still open" in scritto(h), h and scritto(h))
-    esito("involucro: alla copia aperta non tocca niente", stato(VECCHIA) == prima and ora(f), len(prima))
-    esito("involucro: Annulla la lascia com'è", h and rispondi(h, 2) and (time.sleep(8) or copie() == [("CondividOS", str(VECCHIA / "rustdesk.exe"))]), copie())
-    avvia(SETUP); h = avviso(60); esito("involucro: Riprova senza chiuderla lo ridice", h and rispondi(h, 4) and avviso(10)); h = avviso()
-    qui.chiudi(f); esito("involucro: la copia vecchia si chiude", aspetta(lambda: not ora(f), 20)); h and rispondi(h, 4); p = principale(90); qui.foto("involucro-2-nuova")
-    esito("involucro: chiusa quella, Riprova apre la nuova, nella stessa cartella", p and percorso(p) == VECCHIA / "rustdesk.exe" and nucleo(VECCHIA) != di_prima and not NUOVA.exists(), (copie(), di_prima, nucleo(VECCHIA)))
-    avvia(SETUP); time.sleep(12); esito("involucro: la stessa aperta due volte torna davanti senza chiedere niente", not avviso() and copie() == [("CondividOS", str(VECCHIA / "rustdesk.exe"))], copie())
-    nuovo = nucleo(VECCHIA); ferma_copia(); avvia(VECCHIA / "rustdesk.exe"); p = principale(60); time.sleep(4); qui.foto("involucro-2-icona")
-    esito("involucro: un'icona fatta con la versione vecchia apre la nuova", p and percorso(p) == VECCHIA / "rustdesk.exe" and nucleo(VECCHIA) == nuovo, copie())
+    # fino alla 1.5.8 la cartella era quella di RustDesk
+    if not dalla("1.6.0", NUOVA, VECCHIA): return
+    nuovo = dalla("1.5.8", VECCHIA, NUOVA)
+    if not nuovo: return
     ferma_copia(); shutil.rmtree(VECCHIA, ignore_errors=True); avvia(SETUP); p = principale(90)
     esito("involucro: chi non l'ha mai avuta la apre dalla cartella sua", p and percorso(p) == NUOVA / "rustdesk.exe" and not VECCHIA.exists() and nucleo(NUOVA) == nuovo, copie())
     ferma_copia(); avvia(scarica("rustdesk/rustdesk", [], "rustdesk-*-x86_64.exe", "di-rustdesk.exe")); r = aspetta(lambda: next((f for f in qui.finestre() if f["titolo"] == "RustDesk" and f["w"] > 300), None), 90); time.sleep(8)
