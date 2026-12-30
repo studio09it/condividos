@@ -190,26 +190,31 @@ else:
             out.append({"id": int(i), "titolo": _sh("xdotool", "getwindowname", i).strip(), "classe": cl.split("\n")[0], "pid": int(p[1]) if p else 0, "x": int(g["X"]), "y": int(g["Y"]), "w": int(g["WIDTH"]), "h": int(g["HEIGHT"])})
         return out
     def albero(fin, giri=2):
-        """Tutte le finestre dell'app col suo pid: [(livello, ruolo, nome, valore, stato, x, y, w, h)] di quella che sta lì."""
-        def giu(n, liv, out):
+        """Il motore di Flutter si blocca 25 secondi se gli si chiede dove sta la sua presa (l'oggetto fra GTK e l'interfaccia): lì il posto non si chiede.
+        Sotto, i posti partono dall'angolo della finestra."""
+        def giu(n, liv, out, muta=False):
             if n is None or liv > 60 or len(out) > 3000: return
             try:
-                c = n.get_component_iface(); e = c.get_extents(Atspi.CoordType.SCREEN) if c else None
+                ruolo, c = n.get_role_name(), None if muta else n.get_component_iface()
+                e = c.get_extents(Atspi.CoordType.WINDOW) if c else None
                 st = [s.value_nick for s in n.get_state_set().get_states()]
                 t = n.get_text_iface(); val = t.get_text(0, min(200, t.get_character_count())) if t else ""
-                out.append((liv, n.get_role_name(), n.get_name() or "", val, ",".join(st), *((e.x, e.y, e.width, e.height) if e else (0, 0, 0, 0))))
-                for i in range(n.get_child_count()): giu(n.get_child_at_index(i), liv + 1, out)
+                out.append((liv, ruolo, n.get_name() or "", val, ",".join(st), *((e.x, e.y, e.width, e.height) if e else (0, 0, 0, 0))))
+                for i in range(n.get_child_count()): giu(n.get_child_at_index(i), liv + 1, out, ruolo == "filler" and e and e.width <= 0)
             except Exception as x: out.append((liv, "errore", repr(x), "", "", 0, 0, 0, 0))
-        tutte, d = [], Atspi.get_desktop(0)
-        for i in range(d.get_child_count()):
-            a = d.get_child_at_index(i)
-            try:
+        d = next((x for x in finestre() if x["id"] == fin["id"]), fin)
+        for _ in range(giri):
+            tutte, casa = [], Atspi.get_desktop(0)
+            for i in range(casa.get_child_count()):
+                a = casa.get_child_at_index(i)
                 if a is None or a.get_process_id() != fin["pid"]: continue
                 for j in range(a.get_child_count()):
-                    o = []; giu(a.get_child_at_index(j), 0, o); tutte.append(o)
-            except Exception as x: print("  albero:", x)
-        def vicina(o): return min((abs(q[5] - fin["x"]) + abs(q[6] - fin["y"]) + abs(q[7] - fin["w"]) + abs(q[8] - fin["h"]) for q in o[:4]), default=9e9)
-        return min(tutte, key=vicina, default=[])
+                    f = a.get_child_at_index(j)
+                    if f and f.get_name() == d["titolo"]: o = []; giu(f, 0, o); tutte.append(o)
+            o = max(tutte, key=len, default=[])
+            if len(o) > 8: break
+            time.sleep(1)
+        return [(*r[:5], r[5] + d["x"], r[6] + d["y"], r[7], r[8]) if r[7] > 0 else r for r in o]
     def muovi(x, y): _sh("xdotool", "mousemove", str(int(x)), str(int(y)))
     def clic(x, y, destro=False): _sh("xdotool", "mousemove", str(int(x)), str(int(y)), "sleep", "0.25", "click", "3" if destro else "1"); time.sleep(.4)
     def rotella(x, y, giri): muovi(x, y); time.sleep(.2); _sh("xdotool", "click", "--repeat", str(abs(giri)), "--delay", "80", "4" if giri > 0 else "5"); time.sleep(.5)
