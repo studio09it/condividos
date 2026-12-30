@@ -120,12 +120,12 @@ elif MAC:
         return (int(p.x), int(p.y), int(s.width), int(s.height))
 
     def _finestra(fin):
-        """La finestra AX che sta nel posto di [fin]."""
+        """La finestra AX col titolo di [fin] e, fra quelle, nel suo posto: se è sparita dallo schermo non se ne prende un'altra."""
         app = AS.AXUIElementCreateApplication(fin["pid"])
         AS.AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface", True)
         d = next((x for x in finestre() if x["id"] == fin["id"]), fin)
         ff = _ax(app, "AXWindows", []) or []
-        return min(ff, key=lambda e: sum(abs(a - b) for a, b in zip(_posto(e), (d["x"], d["y"], d["w"], d["h"]))), default=None)
+        return min(ff, key=lambda e: (_ax(e, "AXTitle") != d["titolo"], sum(abs(a - b) for a, b in zip(_posto(e), (d["x"], d["y"], d["w"], d["h"])))), default=None)
 
     def albero(fin, giri=3):
         out = []

@@ -105,6 +105,11 @@ def stringi(cosa, f):
     vicino(b, minima) or metti(f, *minima)  # il resto si guarda stretto comunque
 
 
+def salvata(cosa):
+    """La larghezza che l'app ricorda per quel tipo di finestra."""
+    m = re.search(rf"^wm_{ {'principale': 'Main', 'file': 'FileTransfer'}[cosa] } = '(.*)'$", (CONF / "CondividOS_local.toml").read_text(encoding="utf-8"), re.M); return m and json.loads(m[1]).get("width")
+
+
 def scorciatoia(t): qui.tasto(t); qui.tasto("Escape")  # senza un tasto semplice dopo, per il Mac ctrl e cmd restano premuti: il clic seguente sarebbe un altro
 
 
@@ -112,6 +117,7 @@ def intero(cosa, f, foto, alta=52):
     """A schermo intero col pulsante verde, e ritorno: in mezzo l'app toglie e rimette la barra strumenti che le tiene i pulsanti in riga. Rende il marchio, se c'è scritto."""
     prima = posto(ora(f)); preme(f, 2); va = aspetta(lambda: piena(f), 10); time.sleep(1.5); qui.ritrai(foto, f); t = qui.trova(f, "CondividOS")
     esito(f"mac: {cosa}, il pulsante verde porta a schermo intero", va, posto(ora(f)))
+    m = salvata(cosa); esito(f"mac: {cosa}, a schermo intero la misura che ricorda resta quella di prima", m and abs(m - prima[2]) < 4, (m, prima))
     scorciatoia("ctrl+cmd+f"); va = aspetta(lambda: vicino(ora(f), prima), 8); esito(f"mac: {cosa}, ctrl cmd F riporta alla finestra di prima", va, (prima, posto(ora(f))))
     if not va: mani.AS.AXUIElementSetAttributeValue(mani._finestra(f), "AXFullScreen", False); aspetta(lambda: vicino(ora(f), prima), 8)
     time.sleep(1.5); controlla(f"{cosa} dopo lo schermo intero", f, alta); return t
