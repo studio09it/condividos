@@ -49,6 +49,7 @@ jobs:
         run: |
           source .github/prova/cosa.env
           ORIGINE="${{ matrix.giro.origine }}"; [ -n "$ORIGINE" ] || source .github/prova/cosa.env
+          gh() { for i in 1 2 3; do command gh "$@" && return; sleep 15; done; return 1; }  # su queste macchine la rete a volte cade a metà (giro 52853224430)
           if [ "$RUNNER_OS" = Windows ]; then
             if [ "$ORIGINE" = nightly ]; then gh release download nightly -R "$GITHUB_REPOSITORY" -p "rustdesk-1.6.0-x86_64.exe"; else gh run download "$ORIGINE" -R "$GITHUB_REPOSITORY" -n prova-windows; fi
             mv rustdesk-*-x86_64.exe CondividOS-setup.exe; ls -la *.exe
