@@ -124,7 +124,7 @@ elif MAC:
         ff = _ax(app, "AXWindows", []) or []
         return min(ff, key=lambda e: sum(abs(a - b) for a, b in zip(_posto(e), (d["x"], d["y"], d["w"], d["h"]))), default=None)
 
-    def albero(fin, giri=2):
+    def albero(fin, giri=3):
         out = []
         def giu(e, liv):
             if liv > 60 or len(out) > 3000: return
@@ -136,6 +136,8 @@ elif MAC:
             out.clear(); e = _finestra(fin)
             if e is not None: giu(e, 0)
             if len(out) > 12: break
+            # ogni finestra ha un motore suo, che comincia a dire i nomi solo quando l'attributo CAMBIA: _finestra lo riaccende
+            AS.AXUIElementSetAttributeValue(AS.AXUIElementCreateApplication(fin["pid"]), "AXEnhancedUserInterface", False)
             time.sleep(1.5)
         return out
 
