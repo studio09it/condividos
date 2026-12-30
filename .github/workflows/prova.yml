@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         giro: ${{ fromJSON(needs.scelta.outputs.giri) }}
-    name: ${{ matrix.giro.tappe }} ${{ matrix.giro.sistema }}
+    name: ${{ matrix.giro.nome }} ${{ matrix.giro.sistema }}
     runs-on: ${{ matrix.giro.sistema }}
     timeout-minutes: 30
     defaults:
@@ -45,6 +45,7 @@ jobs:
       - name: L'app
         run: |
           source .github/prova/cosa.env
+          ORIGINE="${{ matrix.giro.origine }}"; [ -n "$ORIGINE" ] || source .github/prova/cosa.env
           if [ "$RUNNER_OS" = Windows ]; then
             if [ "$ORIGINE" = nightly ]; then gh release download nightly -R "$GITHUB_REPOSITORY" -p "rustdesk-1.5.8-x86_64.exe"; else gh run download "$ORIGINE" -R "$GITHUB_REPOSITORY" -n prova-windows; fi
             mv rustdesk-*-x86_64.exe CondividOS-setup.exe; ls -la *.exe

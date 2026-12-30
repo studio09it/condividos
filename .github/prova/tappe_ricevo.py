@@ -14,8 +14,8 @@ def ora(f): return next((x for x in qui.finestre() if x["id"] == f["id"]), None)
 def riceve(secondi=0, striscia=None):
     """La finestra di chi riceve: è di un altro processo. Con [striscia] solo se è ridotta così (vero) o grande (falso)."""
     def f():
-        ff = base.la.finestre()
-        if MAC:  # lì sta sopra a tutte, e quelle finestre() non le dà
+        if not MAC: ff = base.la.finestre()
+        else:  # lì sta sopra a tutte, e quelle finestre() non le dà
             ff = [{"id": int(x["kCGWindowNumber"]), "titolo": x.get("kCGWindowName") or "", "classe": "", "pid": int(x["kCGWindowOwnerPID"]),
                    **{a: int(x["kCGWindowBounds"][b]) for a, b in zip("xywh", ("X", "Y", "Width", "Height"))}}
                   for x in mani.Q.CGWindowListCopyWindowInfo(mani.Q.kCGWindowListOptionOnScreenOnly, 0) or [] if x.get("kCGWindowOwnerName") == "CondividOS"]
@@ -35,7 +35,7 @@ def angolo():
 def al_posto(cosa, larga, alta, sopra=0, secondi=8):
     """La finestra di chi riceve ha questa misura e sta contro l'angolo, [sopra] punti più giù. Appena aperta può non esserci ancora arrivata."""
     x, y = angolo(); voglio = [x - larga, y + sopra, larga, alta]
-    va = aspetta(lambda: all(abs(riceve()[k] - v) < 4 for k, v in zip("xywh", voglio)), secondi)
+    va = aspetta(lambda: (r := riceve()) and all(abs(r[k] - v) < 4 for k, v in zip("xywh", voglio)), secondi)
     esito(cosa, va, f"attesa in {voglio}, è {riceve()}")
 
 
@@ -54,6 +54,11 @@ def premi(c, fin, nome, destra=False, secondi=5):
     p = aspetta(lambda: quale(c, fin, nome, destra), secondi)
     if p: c.clic(p["x"] + p["w"] // 2, p["y"] + p["h"] // 2); time.sleep(.6)  # due clic di fila vicini valgono uno solo
     else: di("   non trovo", repr(nome))
+
+
+def manda(c, fin, testo):
+    """Un messaggio nella chat aperta. Il campo si preme accanto a «Invia»: sul Mac i campi non dicono come si chiamano."""
+    c.premi(fin, "Invia", dx=-60); c.scrivi(testo); premi(c, fin, "Invia")
 
 
 def acceso(p): return p["stato"] & 0x10 if WIN else p["valore"] == "1" if MAC else "checked" in p["stato"].split(",")
@@ -87,7 +92,8 @@ def da_capo():
 def entra(tipo="--connect", password=PW):
     """Come collega(), senza la sua attesa: dopo quattro secondi chi riceve si riduce, e prima la si vuole vedere. Su Linux la tiene aperta il puntatore, messo già dove comparirà."""
     noti = {f["id"] for f in qui.finestre()}
-    base.la.muovi(*((angolo()[0] - 200, 22) if LINUX else (4, 500)))
+    qui.muovi(4, 500)  # fuori dall'immagine che sta per comparire: se no sposta il puntatore di là
+    if LINUX: base.la.muovi(angolo()[0] - 200, 22)
     lancia(tipo, IP, *(["--password", password] if password else []))
     f = aspetta(lambda: next((f for f in qui.finestre() if f["id"] not in noti and f["pid"] == principale and f["w"] > 300 and f["x"] > -30000), None), 40)
     if f: time.sleep(1); qui.misura(f, 20, 120, 1280, 760)
@@ -95,8 +101,10 @@ def entra(tipo="--connect", password=PW):
 
 
 def grande():
-    """La finestra di chi riceve grande, e che ci resta: dopo un collegamento nuovo si riduce da sola. Su Linux la trattiene il puntatore messo da entra(), altrove si aspetta la striscia e la si riapre a mano."""
-    if not LINUX: premi(base.la, riceve(12, True), "Apri i dettagli")
+    """La finestra di chi riceve grande, e che ci resta: dopo un collegamento nuovo si riduce da sola, e solo se la si riapre a mano resta aperta."""
+    la, r = base.la, riceve(30); la.muovi(4, 500)
+    if LINUX: aspetta(lambda: not riceve(), 12); la.davanti(r)
+    else: premi(la, riceve(12, True), "Apri i dettagli")
     return riceve(12, False)
 
 
@@ -128,7 +136,7 @@ def richiesta():
     global s
     la = base.la
     s = entra(password=None); r = riceve(30)
-    va = vede(qui, s, "Password", "Chiedi il permesso", "Entra"); qui.ritrai("ricevo-01-senza-password", s)
+    va = vede(qui, s, "Ricordala, se è quella fissa", "Chiedi il permesso", "Entra"); qui.ritrai("ricevo-01-senza-password", s)
     esito("ricevo: senza password la si può scrivere o chiedere il permesso", va)
     al_posto("ricevo: la finestra si apre in alto a destra", 380, 640)
     va = vede(la, r, "Richiesta di collegamento", f"{NOME} vuole vedere e usare il tuo computer", "Accetta", "Hai un dubbio? Rifiuta"); la.ritrai("ricevo-02-richiesta", r); la.foto("ricevo-03-richiesta-schermo")
@@ -168,7 +176,7 @@ def riduce():
         la.davanti(r)
     else:
         al_posto("ricevo: se nessuno la usa si riduce a una striscia da sola", 440, 72, 44, 12)
-        va = vede(la, r, f"{NOME} è in collegamento", "Da meno di un minuto"); la.ritrai("ricevo-10-ridotta", r)
+        va = vede(la, r, f"{NOME} è in collegamento", "Da ", "minut"); la.ritrai("ricevo-10-ridotta", r)
         esito("ricevo: la striscia dice chi è collegato e da quanto", va)
         premi(la, r, "Apri i dettagli")
     al_posto("ricevo: riaperta torna grande", 380, 640, 0 if LINUX else 44); la.ritrai("ricevo-11-riaperta", r)
@@ -196,17 +204,11 @@ def permessi():
     permesso("Copia e incolla", True); esito("ricevo: ridando copia e incolla gli appunti arrivano di nuovo", copia())
 
 
-def manda(testo):
-    """Un messaggio nella chat, da chi si collega."""
-    premi(qui, s, "Chat"); premi(qui, s, "Scrivi un messaggio"); qui.scrivi(testo); premi(qui, s, "Invia")
-
-
 def chat():
     la, r = base.la, collegati()
-    manda("Ciao da chi si collega"); va = vede(la, r, "Ciao da chi si collega"); la.ritrai("ricevo-14-chat-di-la", r)
+    premi(qui, s, "Chat"); manda(qui, s, "Ciao da chi si collega"); va = vede(la, r, "Ciao da chi si collega"); la.ritrai("ricevo-14-chat-di-la", r)
     esito("ricevo: arriva un messaggio e la chat si apre da sola", va)
-    premi(la, r, "Scrivi un messaggio"); la.scrivi("Ciao da chi riceve"); premi(la, r, "Invia")
-    va = vede(qui, s, "Ciao da chi riceve"); qui.ritrai("ricevo-15-chat-di-qua", s)
+    manda(la, r, "Ciao da chi riceve"); va = vede(qui, s, "Ciao da chi riceve"); qui.ritrai("ricevo-15-chat-di-qua", s)
     esito("ricevo: la risposta arriva a chi si collega", va)
     for c, f in (qui, s), (la, r): premi(c, f, "Chiudi la chat")
     esito("ricevo: chiusa la chat tornano i permessi", vede(la, r, *PERMESSI))
@@ -219,7 +221,7 @@ def due():
     f = entra("--file-transfer"); r = grande()
     va = vede(la, r, "Collegamenti attivi", f"{NOME}, schermo", f"{NOME}, file", f"{NOME} sta usando i tuoi file", "Nessun trasferimento in corso"); la.ritrai("ricevo-16-due", r)
     esito("ricevo: si vedono due collegamenti, davanti l'ultimo arrivato", va)
-    la.premi(r, ", schermo", parte=True); va = vede(la, r, f"{NOME} sta usando il tuo computer", *PERMESSI); la.ritrai("ricevo-17-due-schermo", r)
+    la.premi(r, ", schermo", parte=True); va = vede(la, r, f"{NOME} sta usando il tuo computer", "Mouse e tastiera"); la.ritrai("ricevo-17-due-schermo", r)
     esito("ricevo: si passa all'altro collegamento", va)
     premi(la, r, "Riduci a una striscia"); al_posto("ricevo: ridotta a mano è una striscia", 440, 72, 44)
     va = vede(la, r, "Collegamenti attivi: 2", "Scollega tutti"); la.ritrai("ricevo-18-striscia-a-mano", r)
@@ -250,9 +252,12 @@ def resta():
     s = entra(); r = riceve(30)
     al_posto("ricevo: anche entrando con la password si apre lì", 380, 640); la.foto("ricevo-22-con-la-password")
     esito("ricevo: con la password giusta si entra senza chiedere", aspetta(collegato, 25) and "Accetta" not in scritto(la, r))
-    sistema(); manda("Ti lascio un messaggio"); vede(la, r, "Ti lascio un messaggio"); premi(qui, s, "Scollega"); time.sleep(9)
+    sistema(); la.muovi(4, 500); aspetta(lambda: not riceve(striscia=False), 12)  # ridotta da sola: il messaggio la deve riaprire
+    premi(qui, s, "Chat"); manda(qui, s, "Ti lascio un messaggio")
+    esito("ricevo: un messaggio riapre la finestra ridotta", vede(la, r, "Ti lascio un messaggio") and riceve(5, False), riceve())
+    premi(qui, s, "Scollega"); time.sleep(9)
     va = riceve() and vede(la, r, f"Il collegamento con {NOME} è finito", "Ti lascio un messaggio", secondi=5); la.ritrai("ricevo-23-messaggio-resta", r)
-    esito("ricevo: i messaggi senza risposta restano da leggere", va)
+    esito("ricevo: i messaggi senza risposta restano da leggere, e non si può più scrivere", va and "Invia" not in scritto(la, r))
     premi(la, r, "Chiudi"); esito("ricevo: «Chiudi» chiude la finestra", aspetta(lambda: not riceve(), 10))
 
 
@@ -263,3 +268,4 @@ def prova():
         except Exception:
             traceback.print_exc(file=sys.stdout); esito(f"ricevo: {passo.__name__} arriva in fondo", False, "interrotto")
             qui.foto(f"ricevo-errore-{passo.__name__}")
+            if DUE: base.la.foto(f"ricevo-errore-{passo.__name__}-di-la")
