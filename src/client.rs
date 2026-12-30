@@ -848,8 +848,9 @@ impl Client {
         // CondividOS: chi ha scritto un ID non sa di chi è questo indirizzo, e non può accenderlo
         let mut socket = socket.map_err(|e| {
             let s = e.to_string();
-            // il secondo è senza Internet: non si trova nemmeno il nome del server
-            if s.starts_with("Failed to connect to ") || s.starts_with("failed to lookup address") {
+            // il secondo è senza Internet: non si trova nemmeno il nome del server (con WebSocket
+            // o un proxy ha altro testo davanti)
+            if s.starts_with("Failed to connect to ") || s.contains("failed to lookup address") {
                 e.context("Failed to connect to rendezvous server")
             } else {
                 e

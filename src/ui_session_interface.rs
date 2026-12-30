@@ -1314,7 +1314,11 @@ impl<T: InvokeUiSession> Session<T> {
         // 2. If the connection is established, send `Data::Close`.
         // 3. If the connection is disconnected, do nothing.
         let mut connection_round_state_lock = self.connection_round_state.lock().unwrap();
-        if self.thread.lock().unwrap().is_some() {
+        // CondividOS: un tunnel ascolta finché non gli si dice di smettere, e con due insieme la
+        // porta resterebbe aperta anche dopo averlo tolto
+        if self.is_port_forward() {
+            self.send(Data::Close);
+        } else if self.thread.lock().unwrap().is_some() {
             match connection_round_state_lock.state {
                 ConnectionState::Connecting => return,
                 ConnectionState::Connected => self.send(Data::Close),

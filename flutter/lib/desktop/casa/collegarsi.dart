@@ -479,7 +479,8 @@ class Collegarsi {
 
   /// Cosa è successo, detto a chi sta provando a collegarsi.
   Quadro _esito(String title, String text, String link, int conto) {
-    final testo = _solito(text) && !_mai
+    // un tunnel non riprova da solo: il motivo serve
+    final testo = _solito(text) && !_mai && ffi.connType != ConnType.portForward
         ? ''
         : text.contains('x11 expected')
             ? translate(

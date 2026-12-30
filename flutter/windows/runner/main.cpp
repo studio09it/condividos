@@ -156,7 +156,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (is_install_page) {
     ::SetLastError(ERROR_SUCCESS);
     ::CreateMutexW(nullptr, FALSE, L"Local\\CondividOS_install");  // dura quanto il processo
-    if (::GetLastError() == ERROR_ALREADY_EXISTS) {
+    const DWORD error = ::GetLastError();
+    // accesso negato: ce n'è già una, aperta come amministratore
+    if (error == ERROR_ALREADY_EXISTS || error == ERROR_ACCESS_DENIED) {
       HWND other = nullptr;
       while ((other = ::FindWindowExW(nullptr, other, getWindowClassName(), nullptr)) != nullptr) {
         if (::GetPropW(other, install_mark) != nullptr) {
