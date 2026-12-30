@@ -207,10 +207,33 @@ def sito_spento():
     qui.premi(f, "Togli questo tunnel"); chiudi(f)  # l'elenco è ricordato: chi viene dopo lo ritroverebbe
 
 
+def ascoltano(p):
+    """Quanti ascoltano su quella porta di questo computer."""
+    r = subprocess.run(["netstat", "-ano", "-p", "TCP"] if WIN else ["ss", "-Htln", f"sport = :{p}"], capture_output=True, text=True, errors="replace", timeout=30).stdout
+    return sum(f":{p} " in x and "LISTENING" in x for x in r.split("\n")) if WIN else len(r.split("\n")) - 1
+
+
+def computer_spento():
+    """L'altro computer sparisce: il tunnel lo dice e aspetta; «Riprova» non deve lasciare la porta aperta dopo averlo tolto."""
+    if MAC: return  # lì chi riceve è la stessa app che si collega
+    from tappe_sessione import servizio
+    di_la, di_qui = libere(2); spegni = accendi(di_la); f = apri("--port-forward"); riga = f"porta {di_la} dell'altro computer"
+    aggiungi(f, di_qui, di_la); esito("terminale: finché l'altro computer c'è il tunnel funziona", arriva(di_qui) and ascoltano(di_qui) == 1, ascoltano(di_qui))
+    servizio(False); aspetta(lambda: not porta(21118), 20); aspetta(lambda: scarica(di_qui), .1)  # una richiesta sola
+    va = qui.aspetta_nome(f, "Collegamento interrotto", 20); time.sleep(12); qui.ritrai("terminale-16-computer-spento", f); resta = qui.trova(f, "Collegamento interrotto"); t = qui.testo(f)
+    esito("terminale: se l'altro computer sparisce il tunnel lo dice e aspetta", va and resta and "Riprovo tra" not in t, t[:300].replace("\n", " | "))
+    esito("terminale: e dice perché", f"{IP} non risponde" in t)
+    servizio(True); aspetta(lambda: porta(21118), 60); time.sleep(3); qui.premi(f, "Riprova"); time.sleep(2)
+    esito("terminale: tornato l'altro computer, dopo «Riprova» il tunnel funziona", arriva(di_qui) and qui.trova(f, riga))
+    esito("terminale: dopo «Riprova» ad ascoltare è sempre uno solo", ascoltano(di_qui) == 1, ascoltano(di_qui)); qui.ritrai("terminale-17-dopo-riprova", f)
+    qui.premi(f, "Togli questo tunnel"); esito("terminale: tolto dopo «Riprova», la porta si chiude davvero", aspetta(lambda: not porta(di_qui), 10), ascoltano(di_qui))
+    chiudi(f); spegni()
+
+
 def prova():
     LAVORO.mkdir(exist_ok=True); LAVORO.chmod(0o777)  # ci scrive l'altro utente
     (LAVORO / "ciao.txt").write_bytes(PAGINA); (LAVORO / "grosso.bin").write_bytes(GROSSO); apri_app()
-    for parte in (comandi, piu_schede, resta_aperto, tunnel, sito_spento):
+    for parte in (comandi, piu_schede, resta_aperto, tunnel, sito_spento, computer_spento):
         try: parte()
         except Exception:
             traceback.print_exc(file=sys.stdout); nome = parte.__name__.replace("_", " ")
