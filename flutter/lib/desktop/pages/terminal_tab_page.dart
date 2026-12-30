@@ -67,8 +67,6 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
   _TerminalTabPageState(Map<String, dynamic> params) {
     Get.put(DesktopTabController(tabType: DesktopTabType.terminal));
     tabController.onSelected = (id) {
-      WindowController.fromWindowId(windowId())
-          .setTitle(getWindowNameWithId(id));
       // la pagina lo chiama appena nata: ora c'è il collegamento per la riga
       if (mounted) setState(() {});
     };

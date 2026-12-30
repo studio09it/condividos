@@ -557,6 +557,22 @@ void main() {
     expect(scelti(suo), isEmpty);
   });
 
+  prova('i file nascosti si copiano se si vedono da dove si copia', (t) async {
+    bool nascosti() => chiamate('sessionSendFiles').single['includeHidden'];
+    await tocca(t, nel(0, col('Altro')));
+    await tocca(t, find.text('Mostra i file nascosti'));
+    finto.chiamate.clear();
+    await tocca(t, col('Scegli Fatture 2026'));
+    await tocca(t, col('Invia, 1'));
+    expect(nascosti(), isTrue);
+
+    finto.chiamate.clear();
+    await tocca(t, find.text('Ordini dicembre.xlsx'),
+        buttons: kSecondaryButton);
+    await tocca(t, find.text('Ricevi').last);
+    expect(nascosti(), isFalse);
+  });
+
   prova('si invia e si riceve', (t) async {
     List<Object?> dette() => [
           for (final a in chiamate('sessionSendFiles'))

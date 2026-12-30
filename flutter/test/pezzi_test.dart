@@ -34,6 +34,8 @@ class _Pagina extends PaginaImp {
       [SezioneImp('Sezione di $nome', righe, protetta: protetta)];
 }
 
+TestGesture? _mouse;
+
 Future<void> _monta(WidgetTester t, Widget figlio,
     [Size misura = const Size(1000, 700)]) async {
   t.view.devicePixelRatio = 1;
@@ -436,6 +438,106 @@ void main() {
     finto.fissi.remove('mainIsInstalled');
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets("quello che c'è già in un campo è scelto, e si riscrive",
+      (t) async {
+    await _monta(t, const SizedBox.expand());
+    for (final (righe, scelto) in [(1, 'Ufficio'), (3, '')]) {
+      modulo(
+          titolo: 'Cambia nome',
+          campi: [Campo('Nome', valore: 'Ufficio', righe: righe)],
+          pulsante: 'Salva',
+          fai: (_) async => null);
+      await gira(t);
+      // quella di prima se ne sta ancora andando
+      final c =
+          t.widget<EditableText>(find.byType(EditableText).last).controller;
+      expect(c.selection.textInside(c.text), scelto, reason: '$righe');
+      // senza niente di scelto si continua da in fondo
+      expect(c.selection.extentOffset, 7);
+      gFFI.dialogManager.dismissAll();
+      await gira(t);
+    }
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('il fumetto non si prende i clic di quello che copre', (t) async {
+    var premuti = 0;
+    await _monta(
+        t,
+        Column(children: [
+          const SizedBox(height: 40),
+          Tocco(
+              vai: () {},
+              aiuto: 'Un fumetto largo quanto il pulsante sotto',
+              figlio: (_, __, ___) => const SizedBox(width: 34, height: 34)),
+          Tocco(
+              vai: () => premuti++,
+              figlio: (_, __, ___) => const SizedBox(width: 300, height: 34))
+        ]));
+    final aiuto = find.textContaining('Un fumetto');
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(t.getCenter(find.byType(Tocco).first));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(aiuto, findsNothing);
+    await t.pump(const Duration(milliseconds: 200));
+    await gira(t);
+    expect(t.getRect(aiuto).overlaps(t.getRect(find.byType(Tocco).last)), true);
+    // giù, passando sul fumetto
+    await mouse.moveTo(t.getCenter(aiuto));
+    await mouse.down(t.getCenter(aiuto));
+    await mouse.up();
+    await gira(t);
+    expect(premuti, 1);
+    expect(aiuto, findsNothing);
+    await mouse.removePointer();
+  });
+
+  testWidgets('di due fumetti uno dentro l\'altro parla quello più interno',
+      (t) async {
+    // la striscia di chi riceve è alta 72: sotto e sopra non ci stanno
+    await _monta(
+        t,
+        Center(
+            child: Aiuto(
+                'Fuori',
+                SizedBox(
+                    width: 200,
+                    height: 50,
+                    child: Row(children: [
+                      const Spacer(),
+                      Tocco(
+                          vai: () {},
+                          aiuto: 'Dentro',
+                          figlio: (_, __, ___) =>
+                              const SizedBox(width: 34, height: 34))
+                    ])))),
+        const Size(440, 72));
+    Future<void> su(Offset dove, String? atteso) async {
+      await _mouse!.moveTo(dove);
+      await t.pump(const Duration(milliseconds: 700));
+      await gira(t);
+      for (final x in ['Fuori', 'Dentro']) {
+        expect(find.text(x), x == atteso ? findsOneWidget : findsNothing,
+            reason: '$atteso');
+      }
+      if (atteso == null) return;
+      final r = t.getRect(find.text(atteso));
+      expect(
+          r.top >= 0 && r.bottom <= 72 && r.left >= 0 && r.right <= 440, isTrue,
+          reason: '$r');
+    }
+
+    _mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await _mouse!.addPointer(location: Offset.zero);
+    final fuori = t.getRect(find.byType(Aiuto).first);
+    await su(t.getCenter(find.byType(Tocco)), 'Dentro');
+    await su(fuori.centerLeft + const Offset(20, 0), 'Fuori');
+    await su(t.getCenter(find.byType(Tocco)), 'Dentro');
+    await su(Offset.zero, null);
+    await _mouse!.removePointer();
   });
 
   testWidgets('i comandi stanno anche in poco posto', (t) async {

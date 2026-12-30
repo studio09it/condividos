@@ -516,6 +516,11 @@ void main() {
     final d = piena();
     Process.runSync('chmod', ['000', d.path]);
     addTearDown(() => Process.runSync('chmod', ['755', d.path]));
+    try {
+      d.listSync();
+      // le prove per Linux su GitHub girano da amministratore: legge tutto
+      return markTestSkipped('chi prova può leggere ogni cartella');
+    } on FileSystemException catch (_) {}
     await installa(t, dove: d.path);
     await premi(t, 'Options');
     await disco(t);

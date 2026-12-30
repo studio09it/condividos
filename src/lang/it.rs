@@ -1739,5 +1739,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("The folder cannot be read", "Non riesco a leggere la cartella"),
         ("Update failed", "Aggiornamento non riuscito"),
         //
+        ("{} does not answer: check that it is on, then try again.", "{} non risponde: controlla che sia acceso, poi riprova."),
     ].iter().cloned().collect();
 }

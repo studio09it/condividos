@@ -682,7 +682,8 @@ class FileController {
 
     final toPath = otherSideData.directory.path;
     final isWindows = otherSideData.options.isWindows;
-    final showHidden = otherSideData.options.showHidden;
+    // CondividOS: conta quello che si vede da dove si copia
+    final showHidden = options.value.showHidden;
     final transferJobs = <(Entry, int)>[];
     final transferJobIds = <int>[];
     for (var from in items.items) {
@@ -775,7 +776,7 @@ class FileController {
       Entry entry, int jobID, DirectoryData destination) async {
     try {
       final emptyDirs = await fileFetcher.readEmptyDirs(
-          entry.path, false, destination.options.showHidden);
+          entry.path, false, options.value.showHidden);
       final localRoot = PathUtil.join(destination.directory.path, entry.name,
           destination.options.isWindows);
       final paths = emptyDirs

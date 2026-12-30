@@ -1722,5 +1722,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Install here", "Telepítés ide"),
         ("The folder cannot be read", "A mappa nem olvasható"),
         ("Update failed", "A frissítés nem sikerült"),
+        ("{} does not answer: check that it is on, then try again.", "{} nem válaszol: ellenőrizze, hogy be van-e kapcsolva, majd próbálja újra."),
     ].iter().cloned().collect();
 }

@@ -235,7 +235,14 @@ class Campo {
       this.sotto,
       TextEditingController? testo,
       FocusNode? fuoco})
-      : testo = testo ?? TextEditingController(text: valore),
+      : testo = testo ??
+            TextEditingController.fromValue(TextEditingValue(
+                text: valore,
+                // quello che c'è di solito si riscrive; una nota si continua
+                selection: righe > 1
+                    ? const TextSelection.collapsed(offset: -1)
+                    : TextSelection(
+                        baseOffset: 0, extentOffset: valore.length))),
         fuoco = fuoco ?? FocusNode();
 
   /// Il nome sopra il campo (vuoto se basta il titolo: allora lo dice [dire], a

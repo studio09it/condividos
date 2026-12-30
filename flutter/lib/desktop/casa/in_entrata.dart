@@ -117,11 +117,9 @@ class _InEntrataState extends State<InEntrata> {
                 builder: (context, spazio) => Obx(() {
                       final stato = model.tabController.state.value;
                       final schede = List.of(stato.tabs);
-                      // finché la finestra non è cresciuta davvero il resto non
-                      // ci sta, qualunque cosa cambi per prima
-                      if (cmStretta.value || spazio.maxHeight < 160) {
-                        return const _Striscia();
-                      }
+                      // conta la misura vera, non cmStretta: se no per un attimo
+                      // si vedrebbe la striscia nella finestra ancora alta
+                      if (spazio.maxHeight < 160) return const _Striscia();
                       final andato = model.ultimo;
                       final pagina = stato.selected < schede.length
                           ? schede[stato.selected].page

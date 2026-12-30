@@ -1081,18 +1081,20 @@ class _CasaState extends State<Casa> with WindowListener {
 
       Widget elenco;
       if (l.isEmpty) {
-        elenco = SliverToBoxAdapter(
-            child: aspetta
-                ? const Batte(ms: 450, figlio: Spenti())
-                : _vuoto(
-                    r,
-                    cerca,
-                    dentro,
-                    fuori,
-                    senza || guasto,
-                    etichette?.$2.isNotEmpty ?? false,
-                    diAltri || nonCaricati,
-                    spazio.maxHeight));
+        elenco = SliverLayoutBuilder(
+            builder: (context, s) => SliverToBoxAdapter(
+                child: aspetta
+                    ? const Batte(ms: 450, figlio: Spenti())
+                    : _vuoto(
+                        r,
+                        cerca,
+                        dentro,
+                        fuori,
+                        senza || guasto,
+                        etichette?.$2.isNotEmpty ?? false,
+                        diAltri || nonCaricati,
+                        // quello che resta sotto, senza scorrere
+                        s.viewportMainAxisExtent - s.precedingScrollExtent)));
       } else if (vistaElenco) {
         final colonne = Colonne(w);
         elenco = SliverMainAxisGroup(slivers: [
@@ -1425,7 +1427,7 @@ class _CasaState extends State<Casa> with WindowListener {
   }
 
   Widget _vuoto(PeerTabIndex r, bool cerca, bool dentro, bool fuori, bool senza,
-      bool filtro, bool altri, double alta) {
+      bool filtro, bool altri, double posto) {
     final conAccount = r == PeerTabIndex.ab || r == PeerTabIndex.group;
     final u = gFFI.userModel;
     final (
@@ -1520,7 +1522,8 @@ class _CasaState extends State<Casa> with WindowListener {
         sotto: translate(sotto),
         pulsante: pulsante == null ? null : translate(pulsante),
         vai: vai,
-        schermi: !cerca && alta > 548);
+        // gli schermi solo se il resto si vede tutto
+        schermi: !cerca && posto > (pulsante == null ? 242 : 302));
   }
 
   Future<void> _riprova() async {

@@ -93,7 +93,8 @@ final stati = <String, VoidCallback>{
       finto.opzioni[kOptionPeerCardUiType] = '${PeerUiType.list.index}',
   'rubrica': rubrica,
   'senza account': () => azzera(dentro: false),
-  'senza Internet': () => stateGlobal.svcStatus.value = SvcStatus.notReady,
+  'senza Internet': () => finto.fissi['mainGetConnectStatus'] =
+      Future<String>.value(jsonEncode({'status_num': -1, 'id': ''})),
   'accesso spento': () => finto.opzioni[kOptionStopService] = 'Y',
   'senza permessi': () => finto.fissi['mainIsCanScreenRecording'] = false,
   'nessun computer': () => finto.fissi.addAll(fissi(quanti: 0))
@@ -229,6 +230,23 @@ void main() {
       }
     }
     expect(provati, greaterThan(5));
+  });
+
+  prova('senza computer il pulsante si vede tutto senza scorrere', (t) async {
+    // sul Mac sopra c'è anche la striscia dei permessi
+    for (final nome in [
+      'nessun computer',
+      'senza permessi',
+      'senza Internet'
+    ]) {
+      stati[nome]!();
+    }
+    for (final alta in [600.0, 640.0, 680.0, 720.0, 760.0]) {
+      await apriFinestra(t, Size(1000, alta));
+      final riprova = find.widgetWithText(Pulsante, Finto.traduci('Retry'));
+      expect(t.getRect(riprova).bottom, lessThan(alta - 16), reason: '$alta');
+    }
+    expect(find.byType(Spenti), findsOneWidget);
   });
 
   prova('dal campo ci si collega con un ID o con un nome', (t) async {

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
@@ -61,12 +59,7 @@ Future<void> chiediNome(FFI ffi, FileController di, Entry voce) {
   // di solito si cambia il nome, non il tipo di file
   final punto = voce.isFile ? voce.name.lastIndexOf('.') : -1;
   if (punto > 0) {
-    campo.fuoco.addListener(() {
-      if (!campo.fuoco.hasFocus || campo.testo.text != voce.name) return;
-      // dopo che il campo ha scelto tutto da sé
-      scheduleMicrotask(() => campo.testo.selection =
-          TextSelection(baseOffset: 0, extentOffset: punto));
-    });
+    campo.testo.selection = TextSelection(baseOffset: 0, extentOffset: punto);
   }
   return modulo(
       da: ffi.dialogManager,

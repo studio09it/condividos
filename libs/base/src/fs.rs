@@ -404,7 +404,12 @@ impl Debug for DataStream {
 impl DataStream {
     async fn write_all(&mut self, buf: &[u8]) -> ResultType<()> {
         match self {
-            DataStream::FileStream(fs) => fs.write_all(buf).await?,
+            DataStream::FileStream(fs) => {
+                fs.write_all(buf).await?;
+                // tokio finisce di scrivere dopo: se il file si chiude prima, la
+                // data che gli diamo la cambia quella scrittura
+                fs.flush().await?
+            }
             DataStream::BufStream(bs) => bs.write_all(buf).await?,
         }
         Ok(())

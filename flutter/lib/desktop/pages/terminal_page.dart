@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
@@ -51,7 +52,7 @@ class TerminalPage extends StatefulWidget {
 }
 
 class _TerminalPageState extends State<TerminalPage>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, MultiWindowListener {
   late FFI _ffi;
   late TerminalModel _terminalModel;
   double? _cellHeight;
@@ -61,6 +62,7 @@ class _TerminalPageState extends State<TerminalPage>
   @override
   void initState() {
     super.initState();
+    DesktopMultiWindow.addListener(this);
 
     // Listen for tab selection changes to request focus
     _tabStateSubscription = widget.tabController.state.listen(_onTabStateChanged);
@@ -131,8 +133,19 @@ class _TerminalPageState extends State<TerminalPage>
     });
   }
 
+  // CondividOS: chi guarda altrove mentre si collega, al ritorno deve poter
+  // scrivere: se intanto il riquadro d'attesa si è chiuso, Flutter non sa più a
+  // chi ridare la tastiera
+  @override
+  void onWindowFocus() {
+    if (_ffi.dialogManager.aperto || gFFI.dialogManager.aperto) return;
+    _requestFocusIfSelected();
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
   @override
   void dispose() {
+    DesktopMultiWindow.removeListener(this);
     // Cancel tab state subscription to prevent memory leak
     _tabStateSubscription?.cancel();
     // Unregister terminal model from FFI

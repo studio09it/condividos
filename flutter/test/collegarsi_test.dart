@@ -393,6 +393,7 @@ void main() {
           {Finestra finestra = Finestra.sessione,
           Size misura = const Size(1000, 700),
           bool daDestra = false,
+          String di = id,
           VoidCallback? prima}) =>
       testWidgets(nome, (t) async {
         finto
@@ -409,7 +410,7 @@ void main() {
         minutiInFine.value = 0;
         aperti.clear();
         prima?.call();
-        await apriCollegata(t, finestra, misura, id: id, daDestra: daDestra);
+        await apriCollegata(t, finestra, misura, id: di, daDestra: daDestra);
         for (final (canale, cosa) in [
           ('plugins.flutter.io/url_launcher', (Object? a) => (a as Map)['url']),
           ('mixin.one/flutter_multi_window_channel', null)
@@ -478,7 +479,7 @@ void main() {
     await premi(t, 'Ricordala, se è quella fissa');
     expect(
         t.widget<EditableText>(find.byType(EditableText)).obscureText, isTrue);
-    await t.tap(find.byTooltip('Mostra'), kind: PointerDeviceKind.mouse);
+    await t.tap(conAiuto('Mostra'), kind: PointerDeviceKind.mouse);
     await gira(t);
     expect(
         t.widget<EditableText>(find.byType(EditableText)).obscureText, isFalse);
@@ -875,6 +876,32 @@ void main() {
     expect(schede(), [id]);
   }, finestra: Finestra.tunnel);
 
+  // a un indirizzo ci si collega solo in modo diretto: il server non c'entra
+  const indirizzo = '192.168.1.50';
+  for (final (come, tipo, testo) in [
+    ('non risponde', 'relay-hint2', 'deadline has elapsed'),
+    (
+      'rifiuta',
+      'error',
+      'Failed to connect to $indirizzo: Connection refused (os error 61): Please try later'
+    )
+  ]) {
+    prova('un indirizzo che $come', (t) async {
+      msg(tipo, titolo: 'Connection Error', testo: testo, a: indirizzo);
+      await gira(t);
+      for (final s in [
+        'Non riesco a collegarmi',
+        '$indirizzo non risponde: controlla che sia acceso, poi riprova.',
+        'Chiudi'
+      ]) {
+        expect(nelPannello(find.text(s)), findsWidgets, reason: s);
+      }
+      expect(find.text('Passa dal server'), findsNothing);
+      await premi(t, 'Riprova');
+      riprova();
+    }, di: indirizzo);
+  }
+
   // serve un account di quel computer; a volte anche la password di sempre, e a
   // volte dopo tocca a chi è lì
   for (final (tipo, conPassword, poi) in [
@@ -953,12 +980,10 @@ void main() {
     await gira(t);
     expect(striscia(), 'Permesso negato.');
     expect(find.text('Riprova'), findsOneWidget);
-    await t.tap(find.byTooltip("Chiudi l'avviso"),
-        kind: PointerDeviceKind.mouse);
+    await t.tap(conAiuto("Chiudi l'avviso"), kind: PointerDeviceKind.mouse);
     await gira(t);
     expect(striscia(), 'Minuti rimasti per oggi: 2.');
-    await t.tap(find.byTooltip("Chiudi l'avviso"),
-        kind: PointerDeviceKind.mouse);
+    await t.tap(conAiuto("Chiudi l'avviso"), kind: PointerDeviceKind.mouse);
     await gira(t);
     expect(striscia(), isNull);
   });
@@ -986,7 +1011,7 @@ void main() {
         expect(r.left >= 12 && r.right <= w - 12, isTrue, reason: '$w $r');
         // in una finestra stretta prende tutto, meno i bordi della finestra
         if (w < 600) expect(r.width, greaterThan(w - 40), reason: '$w');
-        expect(find.byTooltip(translate('Close this notice')).hitTestable(),
+        expect(conAiuto(translate('Close this notice')).hitTestable(),
             findsOneWidget,
             reason: '$w');
       }
@@ -1046,8 +1071,7 @@ void main() {
     expect(striscia(), 'Minuti rimasti per oggi: 2.');
     await passano(14 * 60 + 20);
     expect(striscia(), contains('meno di un minuto'));
-    await t.tap(find.byTooltip("Chiudi l'avviso"),
-        kind: PointerDeviceKind.mouse);
+    await t.tap(conAiuto("Chiudi l'avviso"), kind: PointerDeviceKind.mouse);
     await passano(14 * 60 + 40);
     expect(striscia(), isNull);
     timer.cancel();
@@ -1083,7 +1107,7 @@ void main() {
   prova('premere due volte × fa una domanda sola, e solo un sì chiude',
       (t) async {
     await dentro(t);
-    final x = find.byTooltip('Scollega, Ufficio-Reception');
+    final x = conAiuto('Scollega, Ufficio-Reception');
     for (var i = 0; i < 2; i++) {
       await t.tap(x, kind: PointerDeviceKind.mouse);
       await gira(t);
@@ -1115,7 +1139,7 @@ void main() {
         (t) async {
       Future<void> chiudi() async {
         if (!x) return premi(t, 'Chiudi');
-        await t.tap(find.byTooltip('Scollega, Ufficio-Reception'),
+        await t.tap(conAiuto('Scollega, Ufficio-Reception'),
             kind: PointerDeviceKind.mouse);
         await gira(t);
       }
@@ -1287,6 +1311,23 @@ void main() {
 
   test('quello che dice il nucleo, tradotto a pezzi', () {
     expect(translateText('Failed to turn off'), isNot(contains('Failed')));
+    for (final (nucleo, chi) in [
+      (
+        'Failed to connect to 192.168.1.50:21118: Connection refused (os error 61): Please try later',
+        '192.168.1.50:21118'
+      ),
+      (
+        'Failed to access remote [::1]:80. Please make sure it is reachable/open.',
+        '[::1]:80'
+      ),
+      (
+        'Failed to access remote RDP. Please make sure it is reachable/open.',
+        'RDP'
+      )
+    ]) {
+      expect(translateText(nucleo),
+          '$chi non risponde: controlla che sia acceso, poi riprova.');
+    }
     expect(translateText('relay_hint_tip Something'),
         '${translate('relay_hint_tip')} Something');
   });

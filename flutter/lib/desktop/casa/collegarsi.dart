@@ -72,6 +72,9 @@ class Collegarsi {
       ffi.connType == ConnType.defaultConn ||
       ffi.connType == ConnType.viewCamera;
   bool get _mai => ffi.ffiModel.pi.isSet.isFalse;
+
+  /// A un indirizzo (non a un ID) ci si collega solo in modo diretto.
+  bool get _indirizzo => RegExp(r'^[^@]*[.:]').hasMatch(ffi.id);
   String get _aspetta => '${ffi.sessionId}-waiting-for-image';
 
   Tasto get _annulla => (translate('Cancel'), chiudi);
@@ -488,7 +491,8 @@ class Collegarsi {
           titolo: _titoloCaduto,
           testo: testo,
           conto: conto,
-          sinistra: ffi.ffiModel.direct == true ? _dalServer : null,
+          sinistra:
+              ffi.ffiModel.direct == true && !_indirizzo ? _dalServer : null,
           grigio: _chiudi,
           verde: (translate('Try now'), _senza(riprova)));
     }
@@ -585,16 +589,23 @@ class Collegarsi {
   /// Diretto non va: forse passando dal server sì. Con [ricevuto] prima aveva
   /// funzionato, e di solito basta riprovare.
   void forseDalServer(String type, String text, {bool nota = false}) {
-    final ricevuto = type == 'relay-hint';
+    final ricevuto = type == 'relay-hint' || _indirizzo;
     final q = Quadro(
         titolo: _titoloCaduto,
         testo: [
-          if (!_solito(text)) translateText(text),
-          if (!_reset(text))
+          if (!_solito(text))
+            translateText(text)
+          else if (_indirizzo && _mai)
+            nonRisponde(ffi.id),
+          if (!_reset(text) && !_indirizzo)
             translate(
                 'With some networks it works better through the server. If it happens often, choose Always go through the server in the three dots of that computer.')
         ].join('\n'),
-        sinistra: ricevuto ? _dalServer : _riprova,
+        sinistra: _indirizzo
+            ? null
+            : ricevuto
+                ? _dalServer
+                : _riprova,
         grigio: _chiudi,
         verde: ricevuto
             ? (_riprova.$1, _senza(riprova))

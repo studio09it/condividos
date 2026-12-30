@@ -402,6 +402,7 @@ void runInstallPage() async {
   WindowOptions windowOptions =
       getHiddenTitleBarWindowOptions(size: Size(800, 600), center: true);
   windowManager.waitUntilReadyToShow(windowOptions, () async {
+    windowManager.setTitle('${translate('Installation')} - ${getWindowName()}');
     windowManager.show();
     windowManager.focus();
     windowManager.setOpacity(1);
