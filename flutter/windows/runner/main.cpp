@@ -150,6 +150,24 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (!command_line_arguments.empty() && command_line_arguments.front().compare(0, installParam.size(), installParam.c_str()) == 0) {
     is_install_page = true;
   }
+  // CondividOS: una sola finestra di installazione, o ad aggiornamento finito l'altra
+  // continuerebbe a proporlo. Il titolo lo traduce Flutter: si riconosce da questo segno.
+  const wchar_t* install_mark = L"CondividOS_install";
+  if (is_install_page) {
+    ::SetLastError(ERROR_SUCCESS);
+    ::CreateMutexW(nullptr, FALSE, L"Local\\CondividOS_install");  // dura quanto il processo
+    if (::GetLastError() == ERROR_ALREADY_EXISTS) {
+      HWND other = nullptr;
+      while ((other = ::FindWindowExW(nullptr, other, getWindowClassName(), nullptr)) != nullptr) {
+        if (::GetPropW(other, install_mark) != nullptr) {
+          ::ShowWindow(other, SW_NORMAL);
+          ::SetForegroundWindow(other);
+          break;
+        }
+      }
+      return EXIT_SUCCESS;
+    }
+  }
 
   command_line_arguments.insert(command_line_arguments.end(), rust_args.begin(), rust_args.end());
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
@@ -181,6 +199,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
   if (!window.CreateAndShow(window_title, origin, size, !is_cm_page)) {
       return EXIT_FAILURE;
+  }
+  if (is_install_page) {
+    ::SetPropW(window.GetHandle(), install_mark, window.GetHandle());
   }
   window.SetQuitOnClose(true);
 

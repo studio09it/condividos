@@ -554,6 +554,29 @@ void main() {
     expect(find.text('Di nuovo collegato'), findsOneWidget);
   });
 
+  prova('se manca la rete riprova finché torna', (t) async {
+    await dentro(t);
+    for (final s in [1, 2, 4]) {
+      rete('Failed to connect to rendezvous server: Please try later');
+      await t.pump();
+      await t.pump();
+      expect(find.text('Riprovo tra $s\u00a0s.'), findsOneWidget);
+      expect(find.textContaining('Riprova più tardi'), findsNothing);
+      await t.pump(Duration(seconds: s));
+      await gira(t);
+    }
+    expect(chiamate('sessionReconnect'), hasLength(3));
+  });
+
+  prova('se manca la rete la prima volta lo dice, e aspetta', (t) async {
+    rete('Failed to connect to rendezvous server: Please try later');
+    await gira(t);
+    expect(find.textContaining('Non riesco a raggiungere il server'),
+        findsOneWidget);
+    await t.pump(const Duration(seconds: 10));
+    expect(chiamate('sessionReconnect'), isEmpty);
+  });
+
   prova('di nuovo dentro, la prossima attesa riparte da un secondo', (t) async {
     await collegato(t, id);
     for (final s in [1, 2]) {
@@ -1337,6 +1360,12 @@ void main() {
         translateText(
             'Failed to connect to rendezvous server: Please try later'),
         'Non riesco a raggiungere il server: Riprova più tardi');
+    for (final senzaRete in [
+      'Host sconosciuto. (os error 11001)',
+      'WebSocket error: IO error: failed to lookup address information: Name or service not known'
+    ]) {
+      expect(translateText(senzaRete), 'Non riesco a raggiungere il server');
+    }
   });
 
   test('un indirizzo non si chiama ID', () {

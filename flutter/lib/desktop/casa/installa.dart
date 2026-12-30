@@ -218,7 +218,7 @@ class _InstallaState extends State<Installa> with WindowListener {
             lati: const EdgeInsets.symmetric(horizontal: 26),
             vai: _ferma ? null : _vai),
         // con quella installata il servizio non risponde a questa copia
-        if (!_aggiorna && !bind.installShowRunWithoutInstall())
+        if (!bind.mainIsInstalled() && !bind.installShowRunWithoutInstall())
           Pulsante(translate('Run without install'),
               alto: 50,
               vai: _ferma ? null : () => bind.installRunWithoutInstall())

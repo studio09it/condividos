@@ -1022,6 +1022,14 @@ class FfiModel with ChangeNotifier {
     String title,
     String text,
   ) {
+    // CondividOS: il collegamento c'era, quindi è la rete che manca: si riprova
+    // finché torna, come con «Timeout»
+    if (type == 'error' &&
+        title == 'Connection Error' &&
+        text.startsWith('Failed to connect to ') &&
+        _pi.isSet.isTrue) {
+      return true;
+    }
     if (type == 'error' &&
         title == 'Connection Error' &&
         text == 'Remote desktop is offline' &&

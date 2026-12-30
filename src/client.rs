@@ -455,7 +455,10 @@ impl Client {
         if hbb_common::is_domain_port_str(peer) {
             return Ok((
                 (
-                    connect_tcp_local(peer, None, CONNECT_TIMEOUT).await?,
+                    // CondividOS: se il nome non si trova il sistema lo dice in inglese
+                    connect_tcp_local(peer, None, CONNECT_TIMEOUT)
+                        .await
+                        .with_context(|| format!("Failed to connect to {peer}"))?,
                     true,
                     None,
                     None,

@@ -449,6 +449,11 @@ void main() {
     expect(testo('Run without install'), findsNothing);
     await premi(t, 'Update');
     expect(installato(), (' startmenu desktopicon', cartella));
+    // uguale o più nuova: la copia aperta qui non andrebbe comunque
+    finto.fissi['mainIsInstalledLowerVersion'] = false;
+    await installa(t, installata: true);
+    expect(testo('Install'), findsOneWidget);
+    expect(testo('Run without install'), findsNothing);
   });
 
   prova('la stampante resta scelta solo se c\'è ancora', (t) async {

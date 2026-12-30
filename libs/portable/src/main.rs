@@ -18,7 +18,7 @@ const APP_METADATA: &[u8] = &[];
 const APP_METADATA_CONFIG: &str = "meta.toml";
 const META_LINE_PREFIX_TIMESTAMP: &str = "timestamp = ";
 const META_LINE_PREFIX_FILE: &str = "file = ";
-const APP_PREFIX: &str = "rustdesk";
+const APP_PREFIX: &str = "condividos";
 #[cfg(windows)]
 const VERIFIED_UPDATE_FILE_PREFIX: &str = "rustdesk-verified-";
 const APPNAME_RUNTIME_ENV_KEY: &str = "RUSTDESK_APPNAME";
@@ -27,13 +27,15 @@ const SET_FOREGROUND_WINDOW_ENV_KEY: &str = "SET_FOREGROUND_WINDOW";
 
 // The extraction directory follows whatever executable the payload asks for, so a
 // custom client gets its own directory instead of sharing RustDesk's. Falls back to
-// APP_PREFIX when no package is injected, which keeps stock builds unchanged.
+// APP_PREFIX when no package is injected.
+// CondividOS: il nostro exe qui dentro si chiama ancora rustdesk, ma quella cartella è
+// di RustDesk: con il suo aperto si riaprirebbe lui.
 fn app_dir_name(exe: &str) -> String {
     Path::new(&exe.replace('\\', "/"))
         .file_stem()
         .and_then(|stem| stem.to_str())
         .map(|stem| stem.trim().to_lowercase())
-        .filter(|stem| !stem.is_empty())
+        .filter(|stem| !stem.is_empty() && stem != "rustdesk")
         .unwrap_or_else(|| APP_PREFIX.to_owned())
 }
 
@@ -172,6 +174,21 @@ fn setup(
             return None;
         }
     };
+
+    // CondividOS: i file di una copia aperta non si possono cambiare, e tornerebbe davanti lei: se
+    // è un'altra versione prima va chiusa. Quella installata non c'entra, si chiama CondividOS.exe.
+    #[cfg(windows)]
+    if _args.is_empty() {
+        while reader.other_version_running(&dir.join(&reader.exe))
+            || win::open_exe().is_some_and(|exe| {
+                exe.ends_with("rustdesk.exe") && reader.other_version_running(&exe)
+            })
+        {
+            if !win::ask_to_close() {
+                return None;
+            }
+        }
+    }
 
     let mut ts = 0;
     if clear || !is_timestamp_matches(&dir, &mut ts) {
@@ -317,7 +334,13 @@ fn main() -> Result<(), String> {
 
 #[cfg(windows)]
 mod win {
-    use std::{fs, os::windows::process::CommandExt, path::Path, process::Command};
+    use std::{
+        ffi::OsString,
+        fs,
+        os::windows::{ffi::OsStringExt, process::CommandExt},
+        path::{Path, PathBuf},
+        process::Command,
+    };
 
     // Used for privacy mode(magnifier impl).
     pub const RUNTIME_BROKER_EXE: &'static str = "C:\\Windows\\System32\\RuntimeBroker.exe";
@@ -348,6 +371,50 @@ mod win {
             )
         }
         .map_err(std::io::Error::other)
+    }
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(Some(0)).collect()
+    }
+
+    /// Il programma della finestra principale aperta, cercata come in flutter/windows/runner/main.cpp.
+    pub(super) fn open_exe() -> Option<PathBuf> {
+        use winapi::um::{
+            handleapi::CloseHandle,
+            processthreadsapi::OpenProcess,
+            winbase::QueryFullProcessImageNameW,
+            winnt::PROCESS_QUERY_LIMITED_INFORMATION,
+            winuser::{FindWindowW, GetWindowThreadProcessId},
+        };
+        let (class, title) = (wide("FLUTTER_RUNNER_WIN32_WINDOW"), wide("CondividOS"));
+        let (mut pid, mut path, mut len) = (0, [0u16; 1024], 1024);
+        unsafe {
+            // senza finestra pid resta 0, e il processo 0 non si apre
+            GetWindowThreadProcessId(FindWindowW(class.as_ptr(), title.as_ptr()), &mut pid);
+            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if process.is_null() {
+                return None;
+            }
+            let ok = QueryFullProcessImageNameW(process, 0, path.as_mut_ptr(), &mut len);
+            CloseHandle(process);
+            (ok != 0).then(|| OsString::from_wide(&path[..len as usize]).into())
+        }
+    }
+
+    /// Falso se si rinuncia. Le traduzioni dell'app qui non ci sono.
+    pub(super) fn ask_to_close() -> bool {
+        use winapi::um::winuser::*;
+        let italian = unsafe { winapi::um::winnls::GetUserDefaultUILanguage() } & 0x3ff == 0x10;
+        let text = wide(if italian {
+            "CondividOS è ancora aperto. Chiudilo, poi premi Riprova."
+        } else {
+            "CondividOS is still open. Close it, then press Retry."
+        });
+        let flags = MB_RETRYCANCEL | MB_ICONINFORMATION | MB_SETFOREGROUND;
+        let title = wide("CondividOS");
+        unsafe {
+            MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), flags) == IDRETRY
+        }
     }
 
     pub(super) fn copy_runtime_broker(dir: &Path) {
@@ -400,5 +467,12 @@ mod meta_tests {
         assert_eq!(resolve_within(base, "C:\\Windows\\System32\\x.dll"), None);
         assert_eq!(resolve_within(base, "."), None);
         assert_eq!(resolve_within(base, ""), None);
+    }
+
+    #[test]
+    fn stock_builds_do_not_share_rustdesks_directory() {
+        assert_eq!(app_dir_name(".\\rustdesk.exe"), "condividos");
+        assert_eq!(app_dir_name(""), "condividos");
+        assert_eq!(app_dir_name("./Acme.exe"), "acme");
     }
 }
