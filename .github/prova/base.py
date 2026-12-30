@@ -1,0 +1,126 @@
+"""Quello che serve a tutte le tappe. `qui` è il computer di chi si collega, `la` quello a cui ci si collega:
+su Linux sono due utenti con due schermi (`:99` e `:98`), su Windows e Mac è la stessa macchina e `la is qui`."""
+import json, os, pathlib, re, shutil, socket, subprocess, sys, threading, time, traceback
+import mani
+from mani import WIN, MAC, FOTO
+LINUX = not WIN and not MAC
+DUE = LINUX  # due schermi diversi: solo qui il mouse e la tastiera mandati di là non tornano addosso alla prova
+PW = "Prova-1234"
+IP = "127.0.0.1"
+CASA = pathlib.Path.home()
+CONF = pathlib.Path(os.environ["APPDATA"], "CondividOS", "config") if WIN else CASA / ("Library/Preferences/it.condividos.CondividOS" if MAC else ".config/condividos")
+EXE = r"C:\Program Files\CondividOS\CondividOS.exe" if WIN else "/Applications/CondividOS.app/Contents/MacOS/CondividOS" if MAC else "/usr/bin/rustdesk"
+log = open(FOTO / "app.log", "ab")
+esiti = []
+
+
+def di(*a): print(*a, flush=True)
+def esito(cosa, va, nota=""):
+    """Un controllo: si segna e si va avanti, non ferma mai la prova. Rende [va] vero o falso."""
+    esiti.append((cosa, bool(va), nota)); di(("  SÌ " if va else "  NO ") + cosa, nota); return bool(va)
+def lancia(*a, **amb): return subprocess.Popen([EXE, *a], stdout=log, stderr=log, env={**os.environ, **amb})
+
+
+def aspetta(f, secondi=30, passo=.5):
+    """Il primo valore vero di [f], o None se non arriva in tempo."""
+    fine = time.time() + secondi
+    while time.time() < fine:
+        try:
+            r = f()
+            if r: return r
+        except Exception: pass
+        time.sleep(passo)
+
+
+def porta(p, h=IP):
+    s = socket.socket(); s.settimeout(1)
+    try: return s.connect_ex((h, p)) == 0
+    finally: s.close()
+
+
+class Computer:
+    """Le funzioni di mani.py (finestre, albero, clic, muovi, rotella, scrivi, tasto, misura, davanti, chiudi, foto) più quelle qui sotto."""
+    def __init__(self, servo=None): self.servo = servo
+    def __getattr__(self, nome):
+        f = getattr(mani, nome)
+        if not self.servo: return f
+        def chiedi(*a, **k):
+            self.servo.stdin.write(json.dumps([nome, a, k]) + "\n"); self.servo.stdin.flush()
+            r = json.loads(self.servo.stdout.readline())
+            if "errore" in r: raise RuntimeError(r["errore"])
+            return r["ok"]
+        return chiedi
+
+    def finestra(self, parte="", secondi=0, classe=None):
+        """La finestra dell'app col titolo che contiene [parte] (la più recente non è garantita), aspettandola se serve."""
+        f = lambda: next((x for x in self.finestre() if parte in x["titolo"] and x["w"] > 100 and x["x"] > -30000), None)
+        return f() or (aspetta(f, secondi) if secondi else None)
+
+    def nuova(self, prima, secondi=40):
+        """La finestra comparsa dopo l'elenco [prima] = computer.finestre()."""
+        noti = {f["id"] for f in prima}
+        return aspetta(lambda: next((f for f in self.finestre() if f["id"] not in noti and f["w"] > 100 and f["x"] > -30000), None), secondi)
+
+    def pezzi(self, fin):
+        return [dict(zip(("liv", "ruolo", "nome", "valore", "stato", "x", "y", "w", "h"), r)) for r in self.albero(fin)]
+
+    def testo(self, fin): return "\n".join(filter(None, (t for p in self.pezzi(fin) for t in (p["nome"], p["valore"]))))
+
+    def trova(self, fin, nome, n=0, parte=False, ruolo=None):
+        """L'n-esimo pezzo che si chiama [nome] (una riga intera del suo nome o valore; con parte=True basta che lo contenga). Fra due uno dentro l'altro vince il più piccolo."""
+        def va(p):
+            t = p["nome"] + "\n" + str(p["valore"])
+            return (nome in t if parte else nome in t.split("\n")) and p["w"] > 0 and p["h"] > 0 and (ruolo is None or p["ruolo"] == ruolo)
+        q = [p for p in self.pezzi(fin) if va(p)]
+        dentro = lambda a, b: a is not b and b["x"] <= a["x"] and b["y"] <= a["y"] and a["x"] + a["w"] <= b["x"] + b["w"] and a["y"] + a["h"] <= b["y"] + b["h"] and (a["w"], a["h"]) != (b["w"], b["h"])
+        q = [p for p in q if not any(dentro(o, p) for o in q)]
+        return q[n] if n < len(q) else None
+
+    def aspetta_nome(self, fin, nome, secondi=15, **k): return aspetta(lambda: self.trova(fin, nome, **k), secondi)
+
+    def premi(self, fin, nome, secondi=5, destro=False, dx=0, dy=0, **k):
+        """Clic al centro di quel pezzo (più dx, dy). Falso, e una riga nel registro, se non c'è."""
+        p = self.aspetta_nome(fin, nome, secondi, **k)
+        if not p: di("   non trovo", repr(nome), "in", repr(fin["titolo"])); return False
+        self.clic(p["x"] + p["w"] // 2 + dx, p["y"] + p["h"] // 2 + dy, destro); return True
+
+    def ritrai(self, nome, fin=None):
+        """Foto più l'elenco dei nomi in foto/<nome>.txt: da usare a ogni passo che si vuole poter guardare dopo."""
+        self.foto(nome, fin)
+        if fin:
+            r = self.albero(fin)
+            (FOTO / f"{nome}.txt").write_text("\n".join("  " * q[0] + f"{q[1]} | {q[2]!r} | {q[3]!r} | {q[4]} | {tuple(q[5:])}" for q in r), encoding="utf-8")
+
+
+qui = la = Computer()
+
+
+def locali(**k):
+    """Le opzioni dell'interfaccia (CondividOS_local.toml) di chi si collega, ad app chiusa. Senza altro: italiano."""
+    CONF.mkdir(parents=True, exist_ok=True)
+    (CONF / "CondividOS_local.toml").write_text("[options]\n" + "".join(f"{a} = '{b}'\n" for a, b in {"lang": "it", **k}.items()), encoding="utf-8")
+
+
+def chiudi_app():
+    """Ferma l'app di chi si collega (non il servizio, non l'altro computer)."""
+    if WIN: subprocess.run(["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process | ? { $_.Name -eq 'CondividOS.exe' -and $_.CommandLine -notmatch '--service|--server|--tray|--cm' } | % { Stop-Process -Id $_.ProcessId -Force }"], capture_output=True)
+    elif MAC: subprocess.run(["pkill", "-x", "CondividOS"])
+    else: subprocess.run(["pkill", "-u", str(os.getuid()), "-x", "rustdesk"])
+    time.sleep(2)
+
+
+def apri_app(**opzioni):
+    """L'app da capo con queste opzioni: rende la finestra principale, ferma e disegnata."""
+    chiudi_app(); locali(**opzioni); prima = qui.finestre(); lancia(); f = qui.nuova(prima, 60)
+    if f: time.sleep(6)
+    return f and next((x for x in qui.finestre() if x["id"] == f["id"]), f)
+
+
+def collega(tipo="--connect", *altro, password=PW, secondi=40):
+    """Apre un collegamento dalla riga di comando, con l'app già aperta: --connect, --file-transfer, --terminal, --port-forward, --view-camera. Rende la sua finestra.
+    ATTENZIONE su Windows e Mac: a comparire per prima può essere quella di chi riceve; si riconosce dal titolo, che per questa contiene l'IP."""
+    noti = {f["id"] for f in qui.finestre()}
+    lancia(tipo, IP, *(["--password", password] if password else []), *altro)
+    f = aspetta(lambda: next((f for f in qui.finestre() if f["id"] not in noti and IP in f["titolo"]), None), secondi)
+    if f: time.sleep(5)
+    return f

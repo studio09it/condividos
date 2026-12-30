@@ -2,7 +2,7 @@
 Windows: MSAA (oleacc). Linux: AT-SPI, xdotool e import. Mac: AX, eventi di Quartz e screencapture."""
 import os, pathlib, re, subprocess, sys, time
 WIN, MAC = sys.platform == "win32", sys.platform == "darwin"
-FOTO = pathlib.Path("foto"); FOTO.mkdir(exist_ok=True)
+FOTO = pathlib.Path(os.environ.get("FOTO", "foto")).absolute(); FOTO.mkdir(exist_ok=True)
 
 if WIN:
     import ctypes, ctypes.wintypes as w
@@ -21,7 +21,7 @@ if WIN:
                 n = u.GetWindowTextLengthW(h); t = ctypes.create_unicode_buffer(n + 1); u.GetWindowTextW(h, t, n + 1)
                 c = ctypes.create_unicode_buffer(256); u.GetClassNameW(h, c, 256)
                 r = w.RECT(); u.GetWindowRect(h, ctypes.byref(r)); p = w.DWORD(); u.GetWindowThreadProcessId(h, ctypes.byref(p))
-                if "FLUTTER" in c.value and r.right > r.left:
+                if ("FLUTTER" in c.value or c.value == "RustdeskMultiWindow") and r.right > r.left:
                     out.append({"id": h, "titolo": t.value, "classe": c.value, "pid": p.value, "x": r.left, "y": r.top, "w": r.right - r.left, "h": r.bottom - r.top})
             return True
         u.EnumWindows(f, 0)
@@ -178,7 +178,7 @@ else:
     import gi
     gi.require_version("Atspi", "2.0")
     from gi.repository import Atspi
-    Atspi.init()
+    Atspi.init(); Atspi.set_timeout(6000, 20000)
     def _sh(*a): return subprocess.run(a, capture_output=True, text=True).stdout
     def finestre():
         out = []

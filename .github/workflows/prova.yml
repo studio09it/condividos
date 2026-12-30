@@ -10,19 +10,19 @@ jobs:
   scelta:
     runs-on: ubuntu-latest
     outputs:
-      sistemi: ${{ steps.s.outputs.sistemi }}
+      giri: ${{ steps.s.outputs.giri }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - id: s
-        run: source .github/prova/cosa.env && echo "sistemi=$SISTEMI" >> "$GITHUB_OUTPUT"
+        run: source .github/prova/cosa.env && echo "giri=$GIRI" >> "$GITHUB_OUTPUT"
   prova:
     needs: scelta
     strategy:
       fail-fast: false
       matrix:
-        sistema: ${{ fromJSON(needs.scelta.outputs.sistemi) }}
-    name: ${{ matrix.sistema }}
-    runs-on: ${{ matrix.sistema }}
+        giro: ${{ fromJSON(needs.scelta.outputs.giri) }}
+    name: ${{ matrix.giro.tappe }} ${{ matrix.giro.sistema }}
+    runs-on: ${{ matrix.giro.sistema }}
     timeout-minutes: 30
     defaults:
       run:
@@ -30,6 +30,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONIOENCODING: utf-8
+      FOTO: ${{ startsWith(matrix.giro.sistema, 'ubuntu') && '/tmp/foto' || 'foto' }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - name: Il server vero non si tocca
@@ -58,7 +59,7 @@ jobs:
             if [ "$ORIGINE" = nightly ]; then gh release download nightly -R "$GITHUB_REPOSITORY" -p "rustdesk-1.5.8-x86_64.deb"; else gh run download "$ORIGINE" -R "$GITHUB_REPOSITORY" -n rustdesk-1.5.8-x86_64.deb; fi
             mv rustdesk-*-x86_64.deb condividos_amd64.deb; ls -la *.deb
             sudo apt-get update -qq
-            sudo apt-get install -y -qq ./condividos_amd64.deb xvfb openbox xdotool wmctrl imagemagick python3-pil python3-gi gir1.2-atspi-2.0 at-spi2-core libgl1-mesa-dri dbus-x11 x11-utils xdg-utils xterm fonts-noto-core > apt.log 2>&1 || { tail -40 apt.log; exit 1; }
+            sudo apt-get install -y -qq ./condividos_amd64.deb xvfb openbox xdotool wmctrl imagemagick python3-pil python3-gi gir1.2-atspi-2.0 at-spi2-core x11-xserver-utils xclip libgl1-mesa-dri dbus-x11 x11-utils xdg-utils xterm fonts-noto-core > apt.log 2>&1 || { tail -40 apt.log; exit 1; }
           fi
       - name: Schermo più grande (Windows)
         if: runner.os == 'Windows'
@@ -71,20 +72,22 @@ jobs:
         run: |
           source .github/prova/cosa.env
           if [ "$RUNNER_OS" = Windows ]; then
-            python .github/prova/prova.py $TAPPE
+            python .github/prova/prova.py ${{ matrix.giro.tappe }}
           elif [ "$RUNNER_OS" = macOS ]; then
-            sw_vers -productVersion; csrutil status; "$RUNNER_TEMP/v/bin/python" .github/prova/prova.py $TAPPE
+            sw_vers -productVersion; csrutil status; "$RUNNER_TEMP/v/bin/python" .github/prova/prova.py ${{ matrix.giro.tappe }}
           else
             export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 GTK_MODULES=gail:atk-bridge
             Xvfb :99 -screen 0 1600x1000x24 > /dev/null 2>&1 & sleep 2
-            dbus-run-session -- bash -c 'openbox > /dev/null 2>&1 & sleep 1; /usr/libexec/at-spi-bus-launcher --launch-immediately > /dev/null 2>&1 & sleep 1; gsettings set org.gnome.desktop.interface toolkit-accessibility true || true; /usr/bin/python3 .github/prova/prova.py '"$TAPPE"
+            dbus-run-session -- bash -c 'openbox > /dev/null 2>&1 & sleep 1; /usr/libexec/at-spi-bus-launcher --launch-immediately > /dev/null 2>&1 & sleep 1; gsettings set org.gnome.desktop.interface toolkit-accessibility true || true; /usr/bin/python3 .github/prova/prova.py '"${{ matrix.giro.tappe }}"
           fi
       - name: Registro dell'app
         if: always()
-        run: tail -c 5000 foto/app.log || true
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo cp -r /tmp/foto foto && sudo chown -R "$USER" foto; fi
+          tail -c 4000 foto/app.log || true
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: foto-${{ matrix.sistema }}
+          name: ${{ matrix.giro.nome }}-${{ matrix.giro.sistema }}
           path: foto
           retention-days: 2
