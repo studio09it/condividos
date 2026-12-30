@@ -153,9 +153,10 @@ class _Testata extends StatelessWidget {
           const Positioned.fill(child: Presa(ingrandisce: false)),
           Container(
               alignment: Alignment.center,
-              // i semafori stanno a sinistra anche nelle lingue da destra
+              // i semafori stanno a sinistra anche nelle lingue da destra, e a
+              // metà di una barra alta 52
               padding: isMacOS
-                  ? const EdgeInsets.only(left: 88, right: 10)
+                  ? const EdgeInsets.only(left: 88, right: 10, top: 6)
                   : EdgeInsetsDirectional.only(
                       start: 18, end: comandi ? 0 : 10),
               child: Row(children: [
@@ -206,7 +207,7 @@ class _Schede extends StatelessWidget {
   final List<TabInfo> tutte;
   final int aperta;
 
-  static final _stile = inter(13.5, peso: w600);
+  static TextStyle get _stile => inter(13.5, peso: w600);
 
   /// Una scheda senza nome (icona e margini) e la distanza fra due.
   static const _senza = 41.0, _fra = 2.0;

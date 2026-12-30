@@ -1464,7 +1464,17 @@ String translateText(String text) {
   final muto =
       RegExp(r'^Failed to (?:connect to (\S+): |access remote (\S+)\. )')
           .firstMatch(text);
-  if (muto != null) return nonRisponde(muto[1] ?? muto[2]!);
+  if (muto != null) {
+    // in un tunnel: l'altro computer è acceso, manca il suo programma
+    final porta = RegExp(r'^(?:localhost|127\.0\.0\.1|\[::1\]):(\d+)$')
+        .firstMatch(muto[2] ?? '')?[1];
+    if (porta != null) {
+      return traduci(
+          'No program answers on port {} of the other computer: start it, then try again.',
+          porta);
+    }
+    return nonRisponde(muto[1] ?? muto[2]!);
+  }
   if (text.indexOf('Failed') == 0 && text.indexOf(': ') > 0) {
     List<String> words = text.split(': ');
     for (var i = 0; i < words.length; ++i) {

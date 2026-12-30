@@ -6,6 +6,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_hbb/common.dart' show isWindows;
+import 'package:flutter_hbb/consts.dart' show kCommConfKeyLang;
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -119,6 +121,13 @@ class Colori {
 
 const w500 = FontWeight.w500, w600 = FontWeight.w600, w700 = FontWeight.w700;
 
+/// Inter non ha i segni cinesi, e Windows prende quelli della sua lingua: in un
+/// Windows che non è cinese verrebbero da due caratteri diversi.
+List<String>? get _riserva =>
+    isWindows && bind.mainGetLocalOption(key: kCommConfKeyLang) == 'zh-cn'
+        ? const ['Microsoft YaHei UI']
+        : null;
+
 TextStyle inter(double corpo,
         {FontWeight peso = w500,
         Color? colore,
@@ -126,6 +135,7 @@ TextStyle inter(double corpo,
         double? spazio}) =>
     TextStyle(
         fontFamily: 'Inter',
+        fontFamilyFallback: _riserva,
         fontSize: corpo,
         fontWeight: peso,
         height: alto,
@@ -142,7 +152,7 @@ TextStyle bricolage(double corpo,
         double stretto = -.02}) =>
     TextStyle(
         fontFamily: 'Bricolage',
-        fontFamilyFallback: const ['Inter'],
+        fontFamilyFallback: ['Inter', ...?_riserva],
         fontSize: corpo,
         fontWeight: peso,
         height: alto,
@@ -1247,6 +1257,8 @@ const _icone = {
       "<path d='m4 11.5 8-7 8 7M6.5 9.5V18a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5V9.5'/>",
   'cartella':
       "<path d='M4 8.2A2.7 2.7 0 0 1 6.7 5.5h2.5c.7 0 1.3.3 1.8.8l1 1.2h5.3A2.7 2.7 0 0 1 20 10.2v6.1a2.7 2.7 0 0 1-2.7 2.7H6.7A2.7 2.7 0 0 1 4 16.3z'/>",
+  'disco':
+      "<path d='M3.5 13h17M7.9 5.5h8.2a2 2 0 0 1 1.9 1.3l2.5 6.2v3a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 16v-3L6 6.8a2 2 0 0 1 1.9-1.3zM7.3 15.8h.01M10.6 15.8h.01'/>",
   'freccia': "<path d='M5 12h13.5m-5.5-5.5 5.5 5.5-5.5 5.5'/>",
   'suono':
       "<path d='M4.5 10v4h3l4 3.5v-11L7.5 10zM15 9.5a3.5 3.5 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10'/>",

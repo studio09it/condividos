@@ -155,8 +155,10 @@ class _PrimoAvvioState extends State<PrimoAvvio> {
   Widget _disponi(BuildContext context, Size s) {
     final c = Colori.di(context);
     final stretta = s.width < 560;
-    // come nel disegno, che conta anche la barra
-    final bassa = s.height <= 600 - Barra.alta;
+    // aperta dal .dmg: tolto quello, l'app non ci sarebbe più
+    final daSpostare = !bind.mainIsInstalled();
+    // con quattro riquadri ci sta tutto, nella finestra come si apre
+    final bassa = s.height <= 680 - Barra.alta;
     final lati = stretta ? 16.0 : 24.0;
     final largo = max(0.0, min(620.0, s.width - lati * 2));
     final passi = _passi;
@@ -190,6 +192,14 @@ class _PrimoAvvioState extends State<PrimoAvvio> {
               largo),
           style: inter(15, colore: c.t2)),
       const SizedBox(height: 12),
+      if (daSpostare)
+        Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Striscia(
+                icona: 'info',
+                testo: translate('RustDesk is not installed yet.'),
+                sotto: translate('Drag it to Applications.'),
+                fondo: c.p1)),
       for (final (i, p) in passi.indexed)
         Padding(
             padding: const EdgeInsets.only(top: 10),

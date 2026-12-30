@@ -684,6 +684,11 @@ void main() {
       for (final v in ['Usa', 'Guarda', 'Tastiera']) {
         expect(barra(t).contains(v), tasti, reason: v);
       }
+      expect(
+          find.descendant(
+              of: find.byType(BarraSessione),
+              matching: find.text('Solo guardare')),
+          nome.contains('tastiera') ? findsOneWidget : findsNothing);
       expect(barra(t).contains('Registra'), !senza.contains('Audio'));
       for (final MapEntry(key: via, value: voci) in menu.entries) {
         if (via.first == 'Tastiera' && !tasti) continue;

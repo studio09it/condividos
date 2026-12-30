@@ -225,6 +225,9 @@ class ComandiSessione extends ChangeNotifier {
 
   bool get conModo => normale && modello.keyboard;
 
+  /// Chi è lì non fa usare mouse e tastiera.
+  bool get soloGuarda => normale && !modello.keyboard;
+
   Future<bool?> _opzione(String nome) async {
     await bind.sessionToggleOption(sessionId: ffi.sessionId, value: nome);
     return _leggiOpzione(nome);

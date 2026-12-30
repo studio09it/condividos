@@ -976,6 +976,14 @@ class FfiModel with ChangeNotifier {
       showWaitUacDialog(sessionId, dialogManager, type);
     } else if (type == 'elevation-error') {
       showElevationError(sessionId, type, title, text, dialogManager);
+    } else if (type == 'relay-hint' &&
+        isDesktop &&
+        _pi.isSet.isTrue &&
+        parent.target?.connType != ConnType.portForward &&
+        RegExp(r'os error (104|10054)').hasMatch(text)) {
+      // CondividOS: era collegato e l'altro ha chiuso di colpo, come fa Windows
+      // se l'app si chiude: è una caduta come le altre, si riprova da soli
+      showMsgBox(sessionId, 'error', title, text, link, true, dialogManager);
     } else if (type == 'relay-hint' || type == 'relay-hint2') {
       showRelayHintDialog(sessionId, type, title, text, dialogManager, peerId);
     } else if (text == kMsgboxTextWaitingForImage) {

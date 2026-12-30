@@ -129,11 +129,7 @@ class _TunnelState extends State<Tunnel> {
               const SizedBox(height: 14)
             ] else
               const SizedBox(height: 26),
-            _modulo(largo),
-            if (_errore != null) ...[
-              const SizedBox(height: 10),
-              Sbaglio(_errore!.$2)
-            ]
+            ..._modulo(largo)
           ]);
 
   Widget _riga(BuildContext context, _Aperto t) {
@@ -178,7 +174,7 @@ class _TunnelState extends State<Tunnel> {
             ])));
   }
 
-  Widget _modulo(double largo) {
+  List<Widget> _modulo(double largo) {
     Widget campo(int i, String nome, String esempio) => CampoTesto(
         Campo(nome,
             esempio: esempio,
@@ -208,6 +204,10 @@ class _TunnelState extends State<Tunnel> {
     const spazio = SizedBox(width: 10, height: 10);
     Widget riga(List<Widget> pezzi) =>
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: pezzi);
+    // riguarda sempre una porta: sta sotto la riga dove sono
+    final sbaglio = [
+      if (_errore != null) ...[const SizedBox(height: 10), Sbaglio(_errore!.$2)]
+    ];
     // tutto in una riga solo se i nomi dei campi non vanno a capo
     final nome = inter(14, peso: w600);
     final porta = (largo -
@@ -217,21 +217,25 @@ class _TunnelState extends State<Tunnel> {
         3.7;
     if (porta >=
         max(108, max(larghezza(nomi[0], nome), larghezza(nomi[2], nome)))) {
-      return riga([
-        Expanded(flex: 10, child: locale),
-        spazio,
-        Expanded(flex: 17, child: indirizzo),
-        spazio,
-        Expanded(flex: 10, child: remota),
-        spazio,
-        aggiungi
-      ]);
+      return [
+        riga([
+          Expanded(flex: 10, child: locale),
+          spazio,
+          Expanded(flex: 17, child: indirizzo),
+          spazio,
+          Expanded(flex: 10, child: remota),
+          spazio,
+          aggiungi
+        ]),
+        ...sbaglio
+      ];
     }
-    return Column(children: [
+    return [
       riga([Expanded(child: locale), spazio, Expanded(child: remota)]),
+      ...sbaglio,
       spazio,
       riga([Expanded(child: indirizzo), spazio, aggiungi])
-    ]);
+    ];
   }
 }
 

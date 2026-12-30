@@ -1395,16 +1395,14 @@ impl<T: InvokeUiSession> Remote<T> {
         if elapsed <= 0 {
             return;
         }
-        let transferred = job.transferred();
-        let last_transferred = {
-            if let Some(v) = last_update_jobs_status.1.get(&job.id()) {
-                v.to_owned()
-            } else {
-                0
-            }
-        };
-        last_update_jobs_status.1.insert(job.id(), transferred);
-        let speed = (transferred - last_transferred) as f64 / (elapsed as f64 / 1000.);
+        // CondividOS: si contano i byte del file, come la percentuale, non quelli compressi. Di un
+        // invio ripreso, la prima volta non si sa quanti ne sono passati adesso
+        let finished = job.finished_size();
+        let last_finished = last_update_jobs_status
+            .1
+            .insert(job.id(), finished)
+            .unwrap_or(if job.is_resume { finished } else { 0 });
+        let speed = finished.saturating_sub(last_finished) as f64 / (elapsed as f64 / 1000.);
         let file_num = job.file_num() - 1;
         handler.job_progress(job.id(), file_num, speed, job.finished_size() as f64);
     }

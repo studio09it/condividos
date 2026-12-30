@@ -1722,5 +1722,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("The folder cannot be read", "Mapi nevar nolasīt"),
         ("Update failed", "Atjaunināšana neizdevās"),
         ("{} does not answer: check that it is on, then try again.", "{} neatbild: pārbaudiet, vai tas ir ieslēgts, un mēģiniet vēlreiz."),
+        // CondividOS: rifiniture della 1.6.1
+        ("A transfer is in progress: it stops, and you can resume it later.", "Notiek pārsūtīšana: tā apstāsies, un vēlāk varēsiet to atsākt."),
+        ("No program answers on port {} of the other computer: start it, then try again.", "Otra datora portā {} neatbild neviena programma: palaidiet to un mēģiniet vēlreiz."),
+        ("Drag it to Applications.", "Velciet to uz mapi „Lietotnes” (Applications)."),
     ].iter().cloned().collect();
 }

@@ -1076,7 +1076,7 @@ class _CasaState extends State<Casa> with WindowListener {
             _apri(r, daCapo: true);
           });
     }
-    sottoMessaggi = _scelti == null ? 22 : 84;
+    sottoMessaggi = _scelti == null ? 12 : 84;
 
     return LayoutBuilder(builder: (context, spazio) {
       final w = spazio.maxWidth;
@@ -1539,7 +1539,8 @@ class _CasaState extends State<Casa> with WindowListener {
         pulsante: pulsante == null ? null : translate(pulsante),
         vai: vai,
         // gli schermi solo se il resto si vede tutto
-        schermi: !cerca && posto > (pulsante == null ? 242 : 302));
+        schermi: !cerca && posto > (pulsante == null ? 242 : 302),
+        aria: posto < (pulsante == null ? 90 : 150) ? 4 : 28);
   }
 
   Future<void> _riprova() async {
@@ -1697,18 +1698,22 @@ class Vuoto extends StatelessWidget {
       required this.sotto,
       this.pulsante,
       this.vai,
-      this.schermi = true})
+      this.schermi = true,
+      this.aria = 28})
       : super(key: key);
   final String testo, sotto;
   final String? pulsante;
   final VoidCallback? vai;
   final bool schermi;
 
+  /// Quanto resta vuoto sopra il testo, senza gli schermi.
+  final double aria;
+
   @override
   Widget build(BuildContext context) {
     final c = Colori.di(context);
     return Column(children: [
-      if (schermi) const Spenti() else const SizedBox(height: 28),
+      if (schermi) const Spenti() else SizedBox(height: aria),
       Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 44),
           child: ConstrainedBox(

@@ -714,7 +714,8 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
               pc: (key) => _parseTabKey(key)?.$1 ?? key,
               nome: (key) {
                 final (id, n) = _parseTabKey(key) ?? (key, 1);
-                return '${nomeScheda(id, collegamento('terminal_$id'))} #$n';
+                // davanti: se il nome è lungo in fondo si taglia
+                return '#$n ${nomeScheda(id, collegamento('terminal_$id'))}';
               },
               ffi: (key) => collegamento('terminal_${_parseTabKey(key)?.$1}'),
               voci: _voci,

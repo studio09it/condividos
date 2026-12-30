@@ -1722,5 +1722,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("The folder cannot be read", "Dosja nuk mund të lexohet"),
         ("Update failed", "Përditësimi dështoi"),
         ("{} does not answer: check that it is on, then try again.", "{} nuk përgjigjet: kontrolloni që të jetë i ndezur, pastaj provoni përsëri."),
+        // CondividOS: rifiniture della 1.6.1
+        ("A transfer is in progress: it stops, and you can resume it later.", "Një transferim është në vazhdim: ai ndalet dhe mund ta vazhdoni më vonë."),
+        ("No program answers on port {} of the other computer: start it, then try again.", "Asnjë program nuk përgjigjet në portin {} të kompjuterit tjetër: hapeni, pastaj provoni përsëri."),
+        ("Drag it to Applications.", "Tërhiqeni te “Aplikacione” (Applications)."),
     ].iter().cloned().collect();
 }

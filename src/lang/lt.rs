@@ -1722,5 +1722,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("The folder cannot be read", "Nepavyksta nuskaityti aplanko"),
         ("Update failed", "Atnaujinti nepavyko"),
         ("{} does not answer: check that it is on, then try again.", "{} neatsako: patikrinkite, ar jis įjungtas, ir bandykite dar kartą."),
+        // CondividOS: rifiniture della 1.6.1
+        ("A transfer is in progress: it stops, and you can resume it later.", "Vyksta perdavimas: jis nutrūks, bet vėliau galėsite jį tęsti."),
+        ("No program answers on port {} of the other computer: start it, then try again.", "Kito kompiuterio prievade {} neatsako jokia programa: paleiskite ją ir bandykite dar kartą."),
+        ("Drag it to Applications.", "Nuvilkite ją į aplanką „Programos“ (Applications)."),
     ].iter().cloned().collect();
 }
