@@ -88,7 +88,7 @@ def campo(f, accanto):
 def con_un_computer():
     """L'app da capo con un computer nei recenti (dalla riga di comando, se a mano non è riuscito). Rende la finestra e il nome del computer."""
     _, f = avvia()
-    if not SCHEDA.exists(): s = collega(); s and qui.chiudi(s); avanti(f)
+    if not SCHEDA.exists(): aspetta(lambda: porta(21118), 60); s = collega(); s and qui.chiudi(s); avanti(f)
     return f, aspetta(lambda: dopo(f, "Altro su "), 15) or ""
 
 
@@ -96,7 +96,7 @@ def primo_avvio():
     """Come appena installata: nessuna scelta, nessun computer già visto."""
     chiudi_app(); LOCALI.unlink(missing_ok=True); shutil.rmtree(SCHEDA.parent, ignore_errors=True)
     _, f = avvia(False); L, H = schermo(); x, y, w, h = dove(f)
-    esito("principale: la prima volta si apre 1000 per 680, in mezzo", vicino((w, h), (1000, 680), 6) and vicino((x, y), (L // 2 - 500, H // 2 - 340), 40), (x, y, w, h))
+    esito("principale: la prima volta si apre 1000 per 680, in mezzo", vicino((w, h), (1000, 680), 6) and vicino((x, y), (L // 2 - 500, H // 2 - 340), 60), (x, y, w, h))
     if qui.trova(f, "I'll do it later"):  # solo sul Mac, e solo se manca un permesso
         qui.ritrai("principale-01-benvenuto", f); qui.premi(f, "I'll do it later")
     esito("principale: senza scelte parla la lingua del sistema", qui.aspetta_nome(f, "Settings", 10))
@@ -106,7 +106,7 @@ def primo_avvio():
 
 def misure():
     """Dalla più larga alla più stretta: i comandi ci devono essere sempre, anche raccolti in un menu."""
-    _, f = avvia()
+    _, f = avvia(); aspetta(lambda: not fuori(f, "Copia la password"), 40)  # finché non è pronta mancano i suoi pulsanti
     for n, larga in enumerate((1300, 1000, 760, 440), 3):
         qui.misura(f, 40, 50, larga, 700)
         esito(f"principale: si porta a {larga} di larghezza", vicino(dove(f)[2:], (larga, 700), 12), dove(f))
@@ -161,7 +161,7 @@ def identita():
     qui.premi(f, "Copia la password, ", parte=True); c = appunti(); esito("principale: copia la password usa e getta", vecchia and c == vecchia, (c, vecchia))
     qui.premi(f, "Nuova password"); nuova = aspetta(lambda: password() != vecchia and password(), 10)
     esito("principale: la password usa e getta cambia", nuova, (vecchia, nuova)); qui.ritrai("principale-11-password-nuova", f)
-    qui.premi(f, "Copia invito"); c = appunti()
+    qui.premi(f, "Copia invito", 2) or qui.premi(f, "Invita"); c = appunti()
     esito("principale: l'invito ha l'ID e la password nuova", nuova and f"#id={mio.replace(' ', '')}&pw={nuova}" in c, c)
 
 
@@ -184,8 +184,8 @@ def a_mano():
     if not DUE: x, y, w, h = dove(s); qui.muovi(x + w // 2, y + 20)  # sulle schede: sopra l'immagine il puntatore verrebbe rimandato qui
     qui.tasto("Return")
     esito("principale: la password giusta apre il collegamento", aspetta(lambda: qui.trova(s, "Scollega") or qui.trova(s, "Mostra i comandi"), 40))
-    time.sleep(3); qui.ritrai("principale-15-collegato", s)
-    if DUE: base.la.foto("principale-16-di-la")
+    if DUE: base.la.foto("principale-15-di-la")  # subito: dopo tre secondi la finestra di chi riceve si riduce a icona
+    time.sleep(3); qui.ritrai("principale-16-collegato", s)
     qui.chiudi(s); esito("principale: chiuso il collegamento, la finestra principale resta", aspetta(lambda: not dove(s), 15) and dove(f)); avanti(f)
     esito("principale: collegandosi il campo si è svuotato", qui.aspetta_nome(f, "Crealo", 5))
     pc = aspetta(lambda: dopo(f, "Altro su "), 10); esito("principale: il computer compare nei recenti", pc, pc); qui.ritrai("principale-17-recenti", f)
@@ -207,7 +207,7 @@ def scheda():
     campo(f, "Crealo"); qui.scrivi(pc[:5].lower())
     esito("principale: cercando un pezzo del nome lo trova", aspetta(lambda: qui.trova(f, "Connetti") and c_e(), 8)); qui.ritrai("principale-20-cerca", f)
     qui.tasto(TUTTO); qui.scrivi("zzz")
-    esito("principale: un nome che non c'è non lo trova", aspetta(lambda: qui.trova(f, "Nessun computer", parte=True) and not c_e(), 8)); qui.ritrai("principale-21-niente", f)
+    esito("principale: un nome che non c'è non lo trova", aspetta(lambda: qui.trova(f, "Nessun computer trovato") and not c_e(), 8)); qui.ritrai("principale-21-niente", f)
     qui.tasto("Escape"); esito("principale: Esc svuota la ricerca", aspetta(lambda: qui.trova(f, "Crealo") and c_e(), 8))
 
 

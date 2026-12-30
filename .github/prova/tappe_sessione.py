@@ -12,7 +12,11 @@ SEGNI = "Perché NO? Così è: 100% (à ù ò ì é ç) £$&/=^*+-_;<>|"  # sull
 
 def ora(f): return next((x for x in qui.finestre() if x["id"] == f["id"]), None)
 def nomi(f): return set(qui.testo(f).split("\n"))
-def scelto(q): return bool(q and (q["stato"] & 2 if WIN else ("scelto" if MAC else "selected") in q["stato"].split(",")))
+
+
+def collegata(n):
+    """Dai nomi [n]: la barra si legge, aperta o chiusa, e sull'immagine non c'è il pannello di chi aspetta o è caduto."""
+    return bool(n & {"Scollega", "Mostra i comandi"}) and not n & {"Annulla", "Riprova", "Riprova ora"}
 
 
 def salvato(chiave, valore):
@@ -43,9 +47,18 @@ def vede(s):
     return ImageStat.Stat(i.crop((w // 10, h // 4, w * 9 // 10, h * 9 // 10))).stddev[0] > 4
 
 
+def scelto(s, voce):
+    """La voce scelta ha i colori al contrario di «Scelgo io», che qui non si sceglie mai. Si guarda la foto perché sul Mac Flutter non dice al sistema che cosa è scelto."""
+    i, f = immagine(s).convert("L"), ora(s); k = i.width / f["w"]
+    def fondo(q):
+        x, y = q["x"] - f["x"], q["y"] - f["y"]
+        return ImageStat.Stat(i.crop(tuple(int(v * k) for v in (x, y, x + q["w"], y + q["h"])))).median[0]
+    return abs(fondo(qui.trova(s, voce)) - fondo(qui.trova(s, "Scelgo io"))) > 80
+
+
 def punto(r, x, y):
-    """Il punto x, y dell'altro schermo (1440x900) come si vede qui, dentro al rettangolo [r] di di_la."""
-    return r[0] + x * r[2] / 1440, r[1] + y * r[3] / 900
+    """Il punto x, y dell'altro schermo (1440x900) come si vede qui, nel rettangolo [r] di di_la. Si conta dal basso: in alto c'è la barra."""
+    k = r[2] / 1440; return r[0] + x * k, r[1] + r[3] - (900 - y) * k
 
 
 def puntatore():
@@ -59,7 +72,8 @@ def vicino(x, y): return max(abs(a - b) for a, b in zip(puntatore(), (x, y))) <=
 def scrive(r, riga, nome):
     """Scrive [riga] nel terminale dell'altro computer facendola finire in /tmp/[nome]: rende quello che ci è arrivato davvero."""
     f = pathlib.Path("/tmp", nome)
-    qui.clic(*punto(r, 500, 500)); qui.scrivi(f"echo '{riga}' > {f}"); qui.tasto("Return")
+    qui.clic(*punto(r, 500, 500)); qui.tasto("ctrl+c")  # via quello che può essere rimasto a metà da prima
+    qui.scrivi(f"echo '{riga}' > {f}"); qui.tasto("Return")
     return aspetta(lambda: f.read_text(encoding="utf-8").strip(), 6)
 
 
@@ -96,38 +110,37 @@ def via(s):
     """Niente menu aperti e barra in vista. Con un menu aperto quello che sta sotto non si legge: se c'è «Scollega» non ce ne sono."""
     for _ in range(5):
         n = nomi(s)
-        if "Scollega" in n: return True
-        if "Mostra i comandi" in n: qui.premi(s, "Mostra i comandi")
-        else: qui.tasto("Escape")
+        if not collegata(n): qui.tasto("Escape")
+        elif "Scollega" in n: return True
+        else: qui.premi(s, "Mostra i comandi")
 
 
 def menu(s, foto, *voci):
     """Dalla barra preme una voce dopo l'altra (menu, sottomenu, scelte), fotografa e rende quello che si legge. Il menu resta aperto."""
     via(s)
     for v in voci: qui.premi(s, v)
+    time.sleep(.5)
     if foto: qui.ritrai("sessione-" + foto, s)
     return nomi(s)
 
 
-def apri(p):
-    """Come collega(), che però cerca l'IP nel titolo: dal secondo collegamento lì c'è il nome del computer. Qui vale il processo, lo stesso della finestra principale."""
-    noti = {f["id"] for f in qui.finestre()}
+def apri():
+    """Un collegamento nuovo, pronto: al suo posto, barra fissata, «Usa» solo dove i computer sono due."""
     qui.muovi(2, 300)  # sopra l'immagine la barra si chiude da sola in 5 secondi, e su Windows e Mac il puntatore tornerebbe addosso alla prova
-    lancia("--connect", IP, "--password", PW)
-    s = aspetta(lambda: next((f for f in qui.finestre() if f["id"] not in noti and f["pid"] == p["pid"] and f["w"] > 100), None), 40)
-    if not s or not aspetta(lambda: {"Scollega", "Mostra i comandi"} & nomi(s), 30): return s
+    s = collega()
+    if not s or not aspetta(lambda: collegata(nomi(s)), 30): return s
     qui.davanti(s); qui.misura(s, *POSTO); via(s)
     qui.premi(s, "Usa" if DUE else "Guarda"); qui.premi(s, "Tieni aperta la barra", 1); qui.muovi(2, 300); time.sleep(1)
     return ora(s)
 
 
-def pronta(p, s):
+def pronta(s):
     """La finestra del collegamento davanti e senza menu; se il passo prima l'ha chiusa o lasciata male, una nuova."""
     if s and ora(s):
         qui.davanti(s)
         if via(s): return ora(s)
         if ora(s): qui.chiudi(s)
-    return apri(p)
+    return apri()
 
 
 def aperta(p, s):
@@ -136,7 +149,7 @@ def aperta(p, s):
     n = nomi(s); schede = [r for r in n if r.startswith("Scollega, ")]
     esito("sessione: la barra ha tutti i comandi", set(COMANDI) <= n, sorted(set(COMANDI) - n))
     esito("sessione: la scheda porta il nome dell'altro computer", any(r.lower().startswith(f"scollega, {NOME}") for r in schede), schede)
-    esito("sessione: si vede lo schermo dell'altro computer", va and "Annulla" not in n)  # «Annulla» è del pannello che aspetta l'immagine
+    esito("sessione: si vede lo schermo dell'altro computer", va and collegata(n))
     if not DUE: return esito("sessione: «Guarda» si salva per quel computer", salvato("view_only", "true"))
     _, _, w, h, _ = di_la(s); esito("sessione: lo schermo di là si vede tutto intero", abs(w / h - 1440 / 900) < .05, (w, h))
 
@@ -147,16 +160,19 @@ def menu_in_barra(p, s):
                                ("06-tastiera-tasti", ("Tastiera", "Se i tasti non arrivano bene"), "Indietro: Se i tasti non arrivano bene")):
         esito(f"sessione: si apre il menu {', '.join(strada)}", voce in menu(s, foto, *strada))
     menu(s, None, "Schermo", "Avanzate", "Mostra i dati del collegamento"); via(s)
-    dati = aspetta(lambda: next((n for n in (q["nome"].split("\n") for q in qui.pezzi(s)) if n[0] == "Codec" and n[-1] not in ("Codec", "-")), None), 10)
-    qui.ritrai("sessione-07-dati", s); esito("sessione: i dati del collegamento hanno valori veri", dati, dati)
+    def codec():
+        for q in qui.pezzi(s):
+            r = [t for t in f"{q['nome']}\n{q['valore']}".split("\n") if t]  # sul Mac i testi stanno nel valore
+            if r[:1] == ["Codec"] and r[-1] not in ("Codec", "-"): return r[-1]
+    va = aspetta(codec, 10); qui.ritrai("sessione-07-dati", s); esito("sessione: i dati del collegamento hanno valori veri", va, va)
     qui.premi(s, "Togli i dati del collegamento"); esito("sessione: i dati del collegamento si tolgono", aspetta(lambda: "Togli i dati del collegamento" not in nomi(s), 5))
 
 
 def scelte(p, s):
     prima = DUE and di_la(s)[2]
-    menu(s, None, "Schermo", "Reale", "Nitida"); via(s); menu(s, "08-scelte", "Schermo")
+    menu(s, None, "Schermo", "Nitida", "Reale"); via(s); menu(s, "08-scelte", "Schermo")  # «Reale» per ultima: aggiunge una riga e sposta quelle sotto
     for voce, chiave, valore in (("Reale", "view_style", "original"), ("Nitida", "image_quality", "best")):
-        q = qui.trova(s, voce); esito(f"sessione: «{voce}» resta scelta riaprendo il menu", scelto(q), q and q["stato"])
+        esito(f"sessione: «{voce}» resta scelta riaprendo il menu", scelto(s, voce))
         esito(f"sessione: «{voce}» si salva per quel computer", salvato(chiave, valore))
     via(s); qui.ritrai("sessione-09-reale", s)
     if DUE: dopo = di_la(s)[2]; esito("sessione: con «Reale» lo schermo di là si ingrandisce", dopo > prima + 100, (prima, dopo))
@@ -186,12 +202,13 @@ def copia_incolla(p, s):
 
 
 def chat(p, s):
-    qui.premi(s, "Chat"); qui.premi(s, "Scrivi un messaggio"); qui.scrivi("ciao da qui"); qui.tasto("Return")
+    # il campo si preme accanto a «Invia»: sul Mac i campi di testo non dicono il loro nome
+    qui.premi(s, "Chat"); qui.premi(s, "Invia", dx=-60); qui.scrivi("ciao da qui"); qui.tasto("Return")
     c = aspetta(lambda: chi_riceve(p), 15); va = c and base.la.aspetta_nome(c, "ciao da qui", 15, parte=True)
     base.la.ritrai("sessione-11-chat-di-la", c); esito("sessione: il messaggio della chat arriva a chi riceve", va, c and (c["w"], c["h"]))
-    base.la.premi(c, "Scrivi un messaggio"); base.la.scrivi("ciao da là"); base.la.premi(c, "Invia"); qui.davanti(s)
+    base.la.premi(c, "Invia", dx=-60); base.la.scrivi("ciao da là"); base.la.premi(c, "Invia"); qui.davanti(s)
     va = qui.aspetta_nome(s, "ciao da là", 15, parte=True); qui.ritrai("sessione-12-chat", s); esito("sessione: la risposta arriva qui", va)
-    qui.premi(s, "Chiudi la chat"); esito("sessione: la chat si chiude", aspetta(lambda: "Scrivi un messaggio" not in nomi(s), 5))
+    qui.premi(s, "Chiudi la chat"); esito("sessione: la chat si chiude", aspetta(lambda: "Invia" not in nomi(s), 5))
 
 
 def misure(p, s):
@@ -223,15 +240,18 @@ def caduta(p, s):
     va = aspetta(lambda: {"Riprova", "Chiudi"} <= nomi(s), 40); qui.ritrai("sessione-23-da-riprovare", s)
     esito("sessione: poi si può riprovare o chiudere", va, " | ".join(sorted(nomi(s)))[:300])
     servizio(True); esito("sessione: l'altro computer è tornato", aspetta(lambda: porta(21118), 60)); time.sleep(3)
-    qui.premi(s, "Riprova"); esito("sessione: «Riprova» ricollega", aspetta(lambda: {"Scollega", "Mostra i comandi"} & nomi(s), 30, .2))
-    esito("sessione: ricollegandosi lo dice", aspetta(lambda: "Di nuovo collegato" in nomi(s), 6, .2))
+    letti = set(); qui.premi(s, "Riprova")
+    def adesso(): n = nomi(s); letti.update(n); return n
+    esito("sessione: «Riprova» ricollega", aspetta(lambda: collegata(adesso()), 30, .2))
+    esito("sessione: ricollegandosi lo dice", aspetta(lambda: adesso() and "Di nuovo collegato" in letti, 3, .2))  # si legge per poco più di 2 secondi
     va = aspetta(lambda: vede(s), 15); qui.ritrai("sessione-24-ricollegato", s); esito("sessione: si rivede lo schermo dell'altro computer", va)
+    if DUE: t = scrive(di_la(s), "sono tornato", "dopo-la-caduta"); esito("sessione: dopo la caduta si scrive ancora di là", t == "sono tornato", repr(t))
 
 
 def chiusura(p, s):
     qui.premi(s, "Scollega"); esito("sessione: «Scollega» chiude la finestra", aspetta(lambda: not ora(s), 10))
     if DUE: esito("sessione: «Scollega» chiude davvero il collegamento", aspetta(lambda: not subprocess.run(["ss", "-Htn", "state", "established", "sport = :21118"], capture_output=True, text=True, timeout=5).stdout.strip(), 10))
-    s = apri(p); lancia("--connect", IP, "--password", PW); time.sleep(5); qui.ritrai("sessione-25-riaperta", s)
+    s = apri(); lancia("--connect", IP, "--password", PW); time.sleep(5); qui.ritrai("sessione-25-riaperta", s)
     sue = [f for f in qui.finestre() if f["pid"] == p["pid"] and f["id"] != p["id"]]; schede = [q["nome"] for q in qui.pezzi(s) if q["nome"].startswith("Scollega, ")]
     esito("sessione: richiamare lo stesso computer non apre un'altra scheda", len(sue) == len(schede) == 1, (len(sue), schede))
     qui.premi(s, "Scollega, ", parte=True); esito("sessione: la × della scheda chiude la finestra", aspetta(lambda: not ora(s), 10))
@@ -244,7 +264,7 @@ def prova():
     for passo in (aperta, menu_in_barra, scelte, tastiera, copia_incolla, chat, misure, caduta, chiusura):
         try:
             if not (p and ora(p)): p = apri_app()
-            s = pronta(p, s); passo(p, s)
+            s = pronta(s); passo(p, s)
         except Exception:
             traceback.print_exc(file=sys.stdout); esito(f"sessione: {passo.__name__} arriva in fondo", False, "interrotto")
             qui.foto(f"sessione-errore-{passo.__name__}")
