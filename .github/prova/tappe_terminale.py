@@ -12,7 +12,7 @@ CAMPI = "Porta locale", "Indirizzo remoto", "Porta remota"
 def ora(f): return next((x for x in qui.finestre() if x["id"] == f["id"]), None)
 def sparita(f): return bool(aspetta(lambda: not ora(f), 15))
 def principale(): return next((f for f in qui.finestre() if f["titolo"] == "CondividOS"), None)
-def comando(c): qui.scrivi(c); qui.tasto("Return")
+def comando(c): qui.scrivi(c, 100 if LINUX else 30); qui.tasto("Return")  # più in fretta di così, sulle macchine lente, xterm raddoppia qualche lettera: vedi tappe_lettere.py
 
 
 def apri(tipo):

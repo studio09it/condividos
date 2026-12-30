@@ -78,8 +78,8 @@ if WIN:
     class _KI(ctypes.Structure): _fields_ = [("vk", w.WORD), ("scan", w.WORD), ("fl", w.DWORD), ("t", w.DWORD), ("ex", ctypes.c_void_p), ("riempi", ctypes.c_ulong * 2)]
     class _IN(ctypes.Structure): _fields_ = [("tipo", w.DWORD), ("ki", _KI)]
     def _tasto(vk, scan, fl): i = _IN(1, _KI(vk, scan, fl, 0, None)); u.SendInput(1, ctypes.byref(i), ctypes.sizeof(_IN))
-    def scrivi(t):
-        for c in t: _tasto(0, ord(c), 4); _tasto(0, ord(c), 6); time.sleep(.03)
+    def scrivi(t, ms=30):
+        for c in t: _tasto(0, ord(c), 4); _tasto(0, ord(c), 6); time.sleep(ms / 1000)
         time.sleep(.3)
     VK = dict(Return=13, Escape=27, Tab=9, BackSpace=8, Delete=46, Down=40, Up=38, Left=37, Right=39, ctrl=17, shift=16, alt=18, F2=113)
     def tasto(nome):
@@ -156,10 +156,10 @@ elif MAC:
         muovi(x, y)
         for _ in range(abs(giri)): Q.CGEventPost(Q.kCGHIDEventTap, Q.CGEventCreateScrollWheelEvent(None, Q.kCGScrollEventUnitLine, 1, 5 if giri > 0 else -5)); time.sleep(.08)
         time.sleep(.5)
-    def scrivi(t):
+    def scrivi(t, ms=30):
         for c in t:
             for giu in (True, False):
-                e = Q.CGEventCreateKeyboardEvent(None, 0, giu); Q.CGEventSetFlags(e, 0); Q.CGEventKeyboardSetUnicodeString(e, len(c), c); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.015)
+                e = Q.CGEventCreateKeyboardEvent(None, 0, giu); Q.CGEventSetFlags(e, 0); Q.CGEventKeyboardSetUnicodeString(e, len(c), c); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(ms / 2000)
         time.sleep(.3)
     TASTI = dict(Return=36, Escape=53, Tab=48, BackSpace=51, Delete=117, Down=125, Up=126, Left=123, Right=124, F2=120, **dict(zip("asdfhgzxcvbqweryt1234650978ouipljknm,.", (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 29, 25, 26, 28, 31, 32, 34, 35, 37, 38, 40, 45, 46, 43, 47))))
     def tasto(nome):
@@ -235,7 +235,9 @@ else:
     def muovi(x, y): _sh("xdotool", "mousemove", str(int(x)), str(int(y)))
     def clic(x, y, destro=False): _sh("xdotool", "mousemove", str(int(x)), str(int(y)), "sleep", "0.25", "click", "3" if destro else "1"); time.sleep(.4)
     def rotella(x, y, giri): muovi(x, y); time.sleep(.2); _sh("xdotool", "click", "--repeat", str(abs(giri)), "--delay", "80", "4" if giri > 0 else "5"); time.sleep(.5)
-    def scrivi(t): _sh("xdotool", "type", "--delay", "40", "--", t); time.sleep(.3)
+    def scrivi(t, ms=40):
+        for i in range(0, len(t), 100): _sh("xdotool", "type", "--delay", str(ms), "--", t[i:i + 100])  # a pezzi: _sh si ferma dopo 20 secondi
+        time.sleep(.3)
     def tasto(nome): _sh("xdotool", "key", nome); time.sleep(.4)
     def misura(fin, x, y, larga, alta): _sh("xdotool", "windowmove", str(fin["id"]), str(x), str(y), "windowsize", str(fin["id"]), str(larga), str(alta)); time.sleep(1.5)
     def davanti(fin): _sh("xdotool", "windowactivate", "--sync", str(fin["id"])); time.sleep(.6)
