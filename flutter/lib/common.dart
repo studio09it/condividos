@@ -1455,6 +1455,11 @@ String nonRisponde(String indirizzo) => traduci(
 
 /// Quello che dice il nucleo, tradotto.
 String translateText(String text) {
+  // senza Internet non si trova il server: Windows lo dice nella sua lingua
+  // (os error 11001), e con WebSocket c'è altro testo davanti
+  if (RegExp(r'failed to lookup address|os error 1100[1-4]').hasMatch(text)) {
+    return translate('Failed to connect to rendezvous server');
+  }
   // un indirizzo che non risponde: l'errore del sistema è in inglese
   final muto =
       RegExp(r'^Failed to (?:connect to (\S+): |access remote (\S+)\. )')

@@ -49,6 +49,20 @@ impl BinaryReader {
             package_paths,
         })
     }
+
+    /// CondividOS: [path] è il programma di un'altra versione, ed è in uso.
+    #[cfg(windows)]
+    pub fn other_version_running(&self, path: &Path) -> bool {
+        let name = normalize_path(&self.exe);
+        let Some(ours) = self.files.iter().find(|f| normalize_path(&f.path) == name) else {
+            return false;
+        };
+        let Ok(there) = fs::read(path) else {
+            return false;
+        };
+        format!("{:x}", md5::compute(there)).as_bytes() != ours.md5_code
+            && fs::OpenOptions::new().write(true).open(path).is_err()
+    }
 }
 
 // Folds the per-customer package into the generic payload.

@@ -574,6 +574,7 @@ class Collegarsi {
   static bool _solito(String text) =>
       const {'Timeout', 'Reset by the peer', 'Remote desktop is offline'}
           .contains(text) ||
+      text.startsWith('Failed to connect to ') ||
       text.contains('deadline') ||
       text.contains('os error');
 
