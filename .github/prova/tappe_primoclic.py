@@ -1,5 +1,4 @@
-"""Il primo clic sulla finestra di chi riceve quando davanti c'è un'altra app: com'è adesso, e con la correzione messa da lldb nel programma che gira.
-Sopra la vista di Flutter, che il primo clic lo accetterebbe, desktop_drop ne mette una che non lo accetta."""
+"""Mac: il primo clic sulla finestra di chi riceve quando davanti c'è un'altra app (vedi acceptFirstClick in MainFlutterWindow.swift)."""
 from base import *
 import tappe_ricevo as tr
 
@@ -18,16 +17,5 @@ def primo_clic(quando):
     if qui.trova(r, "Chiudi la chat"): tr.premi(qui, r, "Chiudi la chat")
 
 
-def correggi(pid):
-    drop, suo = '(id)NSClassFromString(@"desktop_drop.DropTarget")', '(SEL)sel_registerName("acceptsFirstMouse:")'
-    c = f'(char)class_addMethod({drop}, {suo}, (void*)class_getMethodImplementation((id)NSClassFromString(@"FlutterView"), {suo}), "c@:@")'
-    t = subprocess.run(["sudo", "lldb", "-p", str(pid), "--batch", "-o", f"expr -l objc -- {drop}", "-o", f"expr -l objc -- {c}", "-o", "detach"], capture_output=True, text=True, timeout=400)
-    di("   lldb:", t.stdout[-1800:], t.stderr[-900:]); esito("primo clic: la correzione è entrata nel programma", "= '\\x01'" in t.stdout, t.stdout[-200:])
-
-
 def prova():
-    tr.principale = apri_app()["pid"]; tr.s = tr.entra(); primo_clic("adesso")
-    r = tr.riceve(); correggi(r["pid"]); time.sleep(2)
-    tr.premi(qui, tr.riceve(), "Riduci a una striscia"); time.sleep(2)
-    if not tr.riceve(3, True): di("   non si è ridotta:", [p["nome"] for p in qui.pezzi(tr.riceve()) if p["nome"]][:30])
-    primo_clic("corretto")
+    tr.principale = apri_app()["pid"]; tr.s = tr.entra(); primo_clic("con il Finder davanti")
