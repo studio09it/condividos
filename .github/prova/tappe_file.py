@@ -91,6 +91,7 @@ def pezzi(fin, lato=None):
     mezzo = r[0]["x"] + r[0]["w"] / 2
     return [p for p in r if p["w"] < r[0]["w"] * .6 and (p["x"] + p["w"] / 2 < mezzo) == (lato == "qui")]
 def scritte(fin): return {v for p in pezzi(fin) for v in voci(p)}
+def velocita(fin): return [float(n.replace(".", "").replace(",", ".")) * 1024 ** "BKMG".index(u[0].upper()) for v in scritte(fin) for n, u in re.findall(r"^\d+%, ([\d.,]+)\s*(\w+)/s", v)]
 def frase(fin, *testi, secondi=8):
     """Aspetta che si leggano tutti (di ognuno basta un pezzo) e rende tutto quello che si legge."""
     def ora(): s = scritte(fin); return all(any(t in v for v in s) for t in testi) and s
@@ -317,12 +318,14 @@ def finestra_stretta(fin):
 
 
 def chiusa_a_meta(fin):
-    comincia_enorme(fin); chiudi(fin); qui.foto("file-20-chiusa-a-meta")
+    comincia_enorme(fin); aspetta(lambda: passati() > 400 << 20, 30, .3); chiudi(fin); qui.foto("file-20-chiusa-a-meta")
     esito("file: chiusa con un invio in corso, la finestra se ne va", chiusa())  # con una scheda sola il codice non chiede niente
     time.sleep(1); a = passati(); time.sleep(2); b = passati(); esito("file: chiusa la finestra l'invio si ferma, e quello che è passato resta", a == b > 0, (a, b))
     fin = collega("--file-transfer"); esito("file: riaprendo si legge che era rimasto a metà", frase(fin, "Interrotto l'altra volta", "Riprendi", secondi=20)); qui.ritrai("file-21-interrotto", fin)
-    premi(fin, "Riprendi"); visti = []; aspetta(lambda: visti.append(passati()) or visti[-1] > b, 20, .3)
+    premi(fin, "Riprendi"); visti, lette, inizio = [], [], time.time()
+    while time.time() - inizio < (5 if max(visti, default=0) > b else 20): lette += velocita(fin); visti.append(passati())
     esito("file: Riprendi va avanti da dov'era", max(visti) > b <= min(visti), (b, visti[-5:]))
+    esito("file: ripreso, quello già passato non finisce nella velocità", lette and max(lette) < 200 << 20, (b >> 20, [round(x / (1 << 20)) for x in lette]))  # più di 128 MB al secondo non ne passano
     premi(fin, "Annulla"); esito("file: ripreso e annullato, di là non ne resta niente", aspetta(lambda: not [n for n in disco("la") if n.startswith("enorme")], 10))
 
 
