@@ -190,17 +190,16 @@ else:
             out.append({"id": int(i), "titolo": _sh("xdotool", "getwindowname", i).strip(), "classe": cl.split("\n")[0], "pid": int(p[1]) if p else 0, "x": int(g["X"]), "y": int(g["Y"]), "w": int(g["WIDTH"]), "h": int(g["HEIGHT"])})
         return out
     def albero(fin, giri=2):
-        """Il motore di Flutter si blocca 25 secondi se gli si chiede dove sta la sua presa (l'oggetto fra GTK e l'interfaccia): lì il posto non si chiede.
-        Sotto, i posti partono dall'angolo della finestra."""
-        def giu(n, liv, out, muta=False):
+        """I posti sotto la presa di Flutter partono dall'angolo della finestra. Serve niente_stallo.c, o ogni posto costa 25 secondi."""
+        def giu(n, liv, out):
             if n is None or liv > 60 or len(out) > 3000: return
             try:
-                ruolo, c = n.get_role_name(), None if muta else n.get_component_iface()
+                ruolo, c = n.get_role_name(), n.get_component_iface()
                 e = c.get_extents(Atspi.CoordType.WINDOW) if c else None
                 st = [s.value_nick for s in n.get_state_set().get_states()]
                 t = n.get_text_iface(); val = t.get_text(0, min(200, t.get_character_count())) if t else ""
                 out.append((liv, ruolo, n.get_name() or "", val, ",".join(st), *((e.x, e.y, e.width, e.height) if e else (0, 0, 0, 0))))
-                for i in range(n.get_child_count()): giu(n.get_child_at_index(i), liv + 1, out, ruolo == "filler" and e and e.width <= 0)
+                for i in range(n.get_child_count()): giu(n.get_child_at_index(i), liv + 1, out)
             except Exception as x: out.append((liv, "errore", repr(x), "", "", 0, 0, 0, 0))
         d = next((x for x in finestre() if x["id"] == fin["id"]), fin)
         for _ in range(giri):
