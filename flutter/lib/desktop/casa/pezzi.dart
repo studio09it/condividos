@@ -308,6 +308,10 @@ class Cursore extends StatelessWidget {
         ? p
         : (p <= 1 ? da + p * (t - da) : t + (p - 1) / 2 * (a - t))
             .roundToDouble();
+    // e sotto una tacca vale 1: più fitte, le frecce resterebbero ferme
+    // sull'arrotondamento
+    final tacche =
+        t == null ? max(1, ((a - da) / passo).round()) : (3 * (t - da)).round();
     // il verde del marchio su fondo chiaro non si stacca abbastanza
     final verde =
         Theme.of(context).brightness == Brightness.dark ? Colori.v : c.vt;
@@ -338,10 +342,12 @@ class Cursore extends StatelessWidget {
                         value: posto(v),
                         min: t == null ? da : 0,
                         max: t == null ? a : 3,
-                        divisions: t == null
-                            ? max(1, ((a - da) / passo).round())
-                            : 300,
-                        semanticFormatterCallback: (p) => scritto(letta(p)),
+                        divisions: tacche,
+                        // il valore di adesso può stare fra due tacche
+                        semanticFormatterCallback: (p) => scritto(t != null &&
+                                (p - posto(v)).abs() <= 1.5 / tacche + 1e-9
+                            ? v
+                            : letta(p)),
                         onChanged: vai == null ? null : (p) => vai!(letta(p)),
                         onChangeEnd: vai == null
                             ? null

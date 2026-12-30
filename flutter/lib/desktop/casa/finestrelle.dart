@@ -704,9 +704,9 @@ const nomiRaccolte = {
   PeerTabIndex.group: 'My computers'
 };
 
-void raccolteDaMostrare() {
+Future<void> raccolteDaMostrare() {
   final m = gFFI.peerTabModel;
-  modulo(
+  return modulo(
       titolo: translate('Collections to show'),
       spiega: translate(
           'The ones you turn off are not lost: they come back when you turn them on again.'),

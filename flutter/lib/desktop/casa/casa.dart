@@ -905,8 +905,13 @@ class _CasaState extends State<Casa> with WindowListener {
                       })),
               Voce(translate('Update the list'), icona: 'giro', vai: _rileggi),
               if (!isOptionFixed(kOptionPeerTabVisible))
-                Voce(translate('Collections to show'),
-                    icona: 'occhio', vai: raccolteDaMostrare)
+                Voce(translate('Collections to show'), icona: 'occhio',
+                    vai: () async {
+                  final prima = _raccolta;
+                  await raccolteDaMostrare();
+                  // nascosta quella aperta ne prende il posto un'altra
+                  if (mounted && _raccolta != prima) _apri(_raccolta);
+                })
             ],
         aFine: true);
   }

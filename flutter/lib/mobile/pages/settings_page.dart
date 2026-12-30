@@ -864,9 +864,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                 onPressed: (context) {
                   showDeployDialog();
                 }),
-        ]),
-        if (isAndroid)
-          SettingsSection(tiles: [
+          if (isAndroid)
             SettingsTile.switchTile(
               title: Text(translate('Hardware Codec')),
               initialValue: _enableHardwareCodec,
@@ -881,7 +879,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                       });
                     },
             ),
-          ]),
+        ]),
         if (isAndroid)
           SettingsSection(
             title: Text(translate("Recording")),
