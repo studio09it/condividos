@@ -167,7 +167,6 @@ def finestra():
     f = apri_app(**PRONTA); metti(f, 200, 120, 900, 700); controlla("principale", f); qui.ritrai("mac-01-principale", f); due_clic("principale", f)
     qui.premi(f, "Impostazioni"); esito("mac: si aprono le impostazioni", qui.aspetta_nome(f, "Quando mi collego", 10)); controlla("impostazioni", f); qui.ritrai("mac-02-impostazioni", f)
     qui.premi(f, "Impostazioni"); esito("mac: dalle impostazioni si torna indietro", qui.aspetta_nome(f, "Il tuo ID", 10))
-    t = intero("principale", f, "mac-03-principale-intera"); esito("mac: a schermo intero il marchio prende il posto dei tre pulsanti", t and t["w"] < 200 and t["x"] < 90, t and posto(t))
     stringi("principale", f); controlla("principale stretta", f); qui.ritrai("mac-04-principale-stretta", f)
     preme(f, 1); va = aspetta(lambda: not ora(f), 5); esito("mac: il pulsante giallo la riduce nel Dock", va); time.sleep(1)
     comando("open", "-a", "CondividOS"); esito("mac: ridotta nel Dock, open -a la riporta", va and aspetta(lambda: ora(f), 10))
@@ -188,14 +187,27 @@ def sessione():
     metti(s, 100, 200, 1200, 700); qui.davanti(s)
     aspetta(lambda: parla(s) and not qui.trova(s, "Collegamento a ", parte=True), 40)  # finché non arriva l'immagine il suo pannello copre la barra, e i clic li prende lui
     if qui.trova(s, "Mostra i comandi"): qui.premi(s, "Mostra i comandi")
-    qui.premi(s, "Guarda"); qui.premi(s, "Tieni aperta la barra"); controlla("collegamento", s, 44); qui.ritrai("mac-06-collegamento", s); prima = posto(ora(s))
-    qui.premi(s, "Schermo intero"); va = aspetta(lambda: piena(s)); time.sleep(2); qui.ritrai("mac-07-collegamento-intero", s)
+    qui.premi(s, "Guarda"); qui.premi(s, "Tieni aperta la barra"); controlla("collegamento", s, 44); qui.ritrai("mac-06-collegamento", s)
+    preme(s, 0); esito("mac: il pulsante rosso chiude il collegamento", aspetta(lambda: not ora(s), 10))
+
+
+def principale_intera():
+    f = aperta(); metti(f, 200, 120, 900, 700); t = intero("principale", f, "mac-03-principale-intera")
+    esito("mac: a schermo intero il marchio prende il posto dei tre pulsanti", t and t["w"] < 200 and t["x"] < 90, t and posto(t))
+
+
+def file_interi(): s = dei_file(); metti(s, 100, 200, 1000, 640); intero("file", s, "mac-11-file-interi", 44); preme(s, 0)
+
+
+def sessione_intera():
+    s = apri("--connect"); metti(s, 100, 200, 1200, 700); qui.davanti(s); aspetta(lambda: parla(s) and not qui.trova(s, "Collegamento a ", parte=True), 40)
+    if qui.trova(s, "Mostra i comandi"): qui.premi(s, "Mostra i comandi")
+    qui.premi(s, "Guarda"); qui.premi(s, "Tieni aperta la barra"); prima = posto(ora(s)); qui.premi(s, "Schermo intero"); va = aspetta(lambda: piena(s)); time.sleep(2); qui.ritrai("mac-07-collegamento-intero", s)
     esito("mac: il collegamento va a schermo intero, senza le schede", va and not any(q["nome"].startswith("Scollega, ") for q in qui.pezzi(s)), posto(ora(s)))
     va = va and qui.premi(s, "Esci da schermo intero") and aspetta(lambda: vicino(ora(s), prima), 10); time.sleep(1.5); qui.ritrai("mac-08-collegamento-dopo", s)
     esito("mac: dallo schermo intero il collegamento torna una finestra", va or ora(s) and not piena(s), "nel posto di prima" if va else ("in un altro posto", prima, posto(ora(s))))
     if not ora(s): return chiudi_app()  # rimasta a metà fra la finestra e lo schermo intero: il passo dopo riparte da capo
-    controlla("collegamento dopo lo schermo intero", s, 44)
-    preme(s, 0); esito("mac: il pulsante rosso chiude il collegamento", aspetta(lambda: not ora(s), 10))
+    controlla("collegamento dopo lo schermo intero", s, 44); preme(s, 0)
 
 
 def terminale():
@@ -219,7 +231,7 @@ def scambio():
     if not esito("mac: si apre lo scambio dei file", s): return
     metti(s, 100, 200, 1000, 640); controlla("file", s, 44); qui.ritrai("mac-10-file", s); x, y, w, h = a = posto(ora(s))
     trascina(x + vuoto(s), y + RIGA, 90, 50); esito("mac: trascinando la barra delle schede la finestra si sposta", vicino(ora(s), (x + 90, y + 50, w, h), 30), (a, posto(ora(s))))
-    due_clic("file", s); intero("file", s, "mac-11-file-interi", 44); stringi("file", s); qui.ritrai("mac-12-file-stretti", s)
+    due_clic("file", s); stringi("file", s); qui.ritrai("mac-12-file-stretti", s)
 
 
 def colori():
@@ -278,7 +290,8 @@ def permessi():
 
 def prova():
     if not MAC: return di("   solo sul Mac")
-    for passo in (finestra, menu, sessione, terminale, voce, scambio, colori, riapertura, orologio, disco, permessi):
+    # lo schermo intero dopo gli altri: su queste macchine può restare a metà, anche a TextEdit, e allora il Mac non risponde più a niente
+    for passo in (finestra, menu, sessione, terminale, voce, scambio, colori, riapertura, orologio, principale_intera, file_interi, sessione_intera, disco, permessi):
         try: passo()
         except Exception:
             traceback.print_exc(file=sys.stdout); esito(f"mac: {passo.__name__} arriva in fondo", False, "interrotto")
