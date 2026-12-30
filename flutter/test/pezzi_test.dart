@@ -17,6 +17,7 @@ import 'package:flutter_hbb/desktop/casa/schede.dart';
 import 'package:flutter_hbb/desktop/casa/stile.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart'
     show SettingsTabKey;
+import 'package:flutter_hbb/desktop/widgets/refresh_wrapper.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/utils/multi_window_manager.dart' show WindowType;
 import 'package:flutter_test/flutter_test.dart' hide isMacOS, isWindows;
@@ -471,10 +472,12 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
-  test('il cinese su Windows ha un carattere solo', () {
-    addTearDown(() => finto.opzioni.remove('lang'));
-    for (final (lingua, suo) in [('it', false), ('zh-cn', isWindows)]) {
+  testWidgets('il cinese su Windows ha un carattere solo', (t) async {
+    for (final (lingua, suo) in [('zh-cn', isWindows), ('it', false)]) {
       finto.opzioni['lang'] = lingua;
+      // come quando si cambia lingua: le finestre si disegnano da capo
+      await t.pumpWidget(RefreshWrapper(
+          key: ValueKey(lingua), builder: (_) => const SizedBox()));
       for (final stile in [inter(14), bricolage(14)]) {
         expect(
             stile.fontFamilyFallback?.contains('Microsoft YaHei UI') ?? false,
@@ -482,6 +485,7 @@ void main() {
             reason: '$lingua ${stile.fontFamily}');
       }
     }
+    finto.opzioni.remove('lang');
   });
 
   testWidgets("quello che c'è già in un campo è scelto, e si riscrive",

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/desktop/casa/stile.dart' show leggiRiserva;
 import 'package:flutter_hbb/main.dart';
 import 'package:get/get.dart';
 
@@ -24,6 +25,7 @@ class RefreshWrapper extends StatefulWidget {
 class RefreshWrapperState extends State<RefreshWrapper> {
   @override
   Widget build(BuildContext context) {
+    leggiRiserva();
     return widget.builder(context);
   }
 
