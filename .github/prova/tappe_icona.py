@@ -3,14 +3,14 @@ Il 30/12/2026, su un Mac Apple Silicon di GitHub con macOS 27, il clic sull'icon
 from base import *
 import mani
 from tappe_confronto import APP, NUOVA, metti
-from tappe_mac import PRONTA, apre_menu, comando, ferma, figli, finito, icona, mezzo, preme, principale, servizio
+from tappe_mac import PRONTA, apre_menu, comando, ferma, finito, icona, mezzo, preme, principale, servizio, voci_del_menu
 
 
 def giro(quale):
     chiudi_app(); locali(**PRONTA); servizio(True); i = ferma(); q = i and mani._posto(i); r = []
     if not esito(f"icona: {quale}, compare vicino all'orologio", q and 0 <= q[1] + 1 < 40, q): qui.foto(f"icona-{len(esiti)}"); return servizio(False)
     for volta in range(3):
-        n = apre_menu(i); qui.foto(f"icona-{len(esiti)}-{volta}"); voci = [v for m in figli(i) for v in figli(m)]; di("   voci:", [(mani._ax(v, "AXTitle"), mani._posto(v)) for v in voci])
+        n = apre_menu(i); qui.foto(f"icona-{len(esiti)}-{volta}"); voci = voci_del_menu(i); di("   voci:", [(mani._ax(v, "AXTitle"), mani._posto(v)) for v in voci])
         if n and voci: qui.clic(*mezzo(mani._posto(voci[0])))
         f = n and aspetta(principale, 25); r.append((n, bool(f))); qui.foto(f"icona-{len(esiti)}-{volta}-dopo")
         if f: time.sleep(3); preme(f, 0); aspetta(lambda: finito(f), 15); time.sleep(2)

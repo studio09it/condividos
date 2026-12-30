@@ -179,6 +179,12 @@ def apre_menu(i, volte=5):
         di("   clic", n, "a vuoto, l'icona è a", mani._posto(i)); qui.muovi(400, 400); time.sleep(1)
 
 
+def voci_del_menu(i):
+    """Le voci del menu aperto, quando macOS dice dove stanno: subito dopo averlo aperto le dà ancora fuori dallo schermo, e il clic andrebbe a vuoto."""
+    voci = lambda: [v for m in figli(i) for v in figli(m)]
+    return aspetta(lambda: (v := voci()) and all(mani._posto(x)[2] > 0 for x in v) and v, 6, .3) or voci()
+
+
 def dal_disco(): return next(pathlib.Path("/Volumes").glob("*/CondividOS.app"), None)
 def padroni(): return {f.get("kCGWindowOwnerName") for f in mani.Q.CGWindowListCopyWindowInfo(mani.Q.kCGWindowListOptionOnScreenOnly, 0) or []}
 
@@ -277,7 +283,7 @@ def riapertura():
 def orologio():
     chiudi_app(); locali(**PRONTA); servizio(True); i = ferma(); q = i and mani._posto(i)
     if not esito("mac: l'icona sta in alto a destra, vicino all'orologio", q and q[2] > 0 and q[1] < 40 and q[0] > schermo()[0] / 2, q): return qui.foto("mac-16-orologio")
-    n = apre_menu(i); esito("mac: un clic sull'icona apre il suo menu", n == 1, n); time.sleep(.5); voci = {mani._ax(v, "AXTitle"): mani._posto(v) for m in figli(i) for v in figli(m)}; qui.foto("mac-16-orologio")
+    n = apre_menu(i); esito("mac: un clic sull'icona apre il suo menu", n == 1, n); voci = {mani._ax(v, "AXTitle"): mani._posto(v) for v in voci_del_menu(i)}; qui.foto("mac-16-orologio")
     esito("mac: il menu dell'icona ha le sue due voci", set(voci) == {"Apri CondividOS", "Arresta servizio"}, list(voci))
     if "Apri CondividOS" not in voci: return qui.tasto("Escape")
     qui.clic(*mezzo(voci["Apri CondividOS"])); f = aspetta(principale, 25)
