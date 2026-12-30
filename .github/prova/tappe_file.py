@@ -12,7 +12,8 @@ NASCOSTO = ".segreto.txt"
 # nome: (testo oppure quanti byte, da quanti giorni). enorme.bin: ne passano al massimo 128 MB al secondo, meno finirebbe prima di fermarlo
 ANCHE = {"con-collegamento/normale.txt": ("si butta", 0), NASCOSTO: ("nascosto", 0)}
 FILE = {"qui": {"alfa.txt": ("prima versione", 0), "vuoto.txt": ("", 1), "nota con spazi.txt": ("spazi", 2), "perché è così.txt": ("lettere con accenti", 3),
-                "festa \U0001F389.txt": ("una faccina", 4), "grande.bin": (40 << 20, 5), "enorme.bin": (3 << 30, 6), "carte/uno.txt": ("uno", 0), "carte/dentro/due.txt": ("due", 0)},
+                "festa \U0001F389.txt": ("una faccina", 4), "grande.bin": (40 << 20, 5), "enorme.bin": (3 << 30, 6), "carte/uno.txt": ("uno", 0), "carte/dentro/due.txt": ("due", 0),
+                **{f"carte/dentro/piccolo {n}.txt": (str(n), 7) for n in range(12)}},  # tanti: se la data si perde, si perde solo ogni tanto
         "la": {"raccolta/primo.txt": ("primo", 0), "raccolta/sotto cartella/secondo à.txt": (5000, 0), "raccolta/sotto cartella/niente.txt": ("", 0), "raccolta/vuota/": ("", 0),
                "cambiami.txt": ("cambiami", 0), "via.txt": ("via", 0)}}
 SOLI = [n for n in FILE["qui"] if "/" not in n]  # dal più recente
@@ -49,6 +50,7 @@ for dove, cartelle, file in os.walk(radice):
         else: c[r] = str(s.st_size) + ("" if s.st_size > 1 << 26 else " " + hashlib.sha256(open(p, "rb").read()).hexdigest())
 print(json.dumps(c))
 '''
+DATE = "import json, os, sys; print(json.dumps([os.path.exists(n) and int(os.stat(n).st_mtime) for n in sys.argv[1:]]))"
 METTI = "import os, sys; open(sys.argv[1], 'w').write(sys.argv[2]); os.utime(sys.argv[1], (1700000000,) * 2)"
 
 
@@ -71,6 +73,11 @@ def diversi(da, a, *nomi):
         x, y = ({(n, v) for n, v in disco(l).items() if n.split("/")[0] in nomi or n.endswith((".download", ".digest"))} for l in (da, a))
         no[:] = sorted(x ^ y); return not no
     aspetta(uguali, 8); return no
+def senza_data(da, a, *nomi):
+    """Quali di questi file, arrivati, non hanno più la data che avevano."""
+    file = [n for n in FILE[da] if n.split("/")[0] in nomi and n[-1] != "/"]
+    prima, dopo = (json.loads(su(l, DATE, *(DOVE[l] / n for n in file))) for l in (da, a))
+    return [n for n, p, d in zip(file, prima, dopo) if p != d]
 def passati(): return int(disco("la").get("enorme.bin.download", "0").split()[0])
 
 
@@ -154,9 +161,8 @@ def non_si_vedono(fin, *nomi):
 
 
 def avanti(fin):
-    """davanti() su Linux può aspettare per sempre, e su Windows preme Alt: a una finestra già davanti toglie la tastiera."""
-    if LINUX: subprocess.run(["xdotool", "windowactivate", str(fin["id"])], capture_output=True, timeout=20); time.sleep(.6)
-    elif MAC or mani.u.GetForegroundWindow() != fin["id"]: qui.davanti(fin)
+    """Su Windows davanti() preme Alt: a una finestra che è già davanti toglierebbe la tastiera."""
+    if not WIN or mani.u.GetForegroundWindow() != fin["id"]: qui.davanti(fin)
 def chiudi(fin): qui.chiudi(fin) if MAC else premi(fin, "Chiudi")  # sul Mac il pulsante è del sistema
 def chiusa(): return aspetta(lambda: not qui.finestra("Scambia file"), 8)
 def pronta():
@@ -226,11 +232,13 @@ def manda_e_ricevi(fin):
     scegli(fin, "qui", "nota con spazi.txt"); manda(fin, "qui"); esito("file: manda un file", finita(fin, 1) and not diversi("qui", "la", "nota con spazi.txt"))
     scegli(fin, "qui", *INVIATI); qui.ritrai("file-07-sei-scelti", fin); manda(fin, "qui", 6); esito("file: la coda conta sei invii e arriva in fondo", finita(fin, 6))
     d = diversi("qui", "la", *INVIATI); esito("file: arrivano uguali 40 MB, file vuoto, accenti, emoji e sottocartelle", not d, d)
+    no = senza_data("qui", "la", *INVIATI); esito("file: quelli mandati hanno la data che avevano", not no, no)
     premi(fin, "Tutti i trasferimenti"); qui.ritrai("file-08-coda", fin)
     premi(fin, "Togli alfa.txt dall'elenco"); esito("file: dalla coda se ne toglie uno", aspetta(lambda: "5 di 5" in scritte(fin), 5))
     premi(fin, "Tutti i trasferimenti"); premi(fin, "Togli dall'elenco"); esito("file: la coda si svuota", aspetta(lambda: "Finito" not in scritte(fin), 5))
     scegli(fin, "la", "raccolta"); manda(fin, "la"); fine = finita(fin, 1); d = diversi("la", "qui", "raccolta")
     esito("file: riceve una cartella intera, anche quella vuota che ha dentro", fine and not d, d); qui.ritrai("file-09-ricevuta", fin)
+    no = senza_data("la", "qui", "raccolta"); esito("file: quelli ricevuti hanno la data che avevano", not no, no)
 
 
 def gia_presente(fin):
@@ -244,7 +252,7 @@ def gia_presente(fin):
 
 
 def fermato_a_meta(fin):
-    comincia_enorme(fin); avanza = aspetta(lambda: [v for v in scritte(fin) if re.match(r"\d+%, ", v)], 5)
+    comincia_enorme(fin); avanza = aspetta(lambda: [v for v in scritte(fin) if re.match(r"[1-9]\d*%, [1-9]", v)], 8)  # la velocità è quella dei dati compressi: qui sono tutti zeri, e si legge bassa
     esito("file: la coda dice a che punto è e quanto va veloce", avanza, avanza); qui.ritrai("file-12-in-corso", fin)
     premi(fin, "Annulla"); esito("file: annullato a metà, lo dice", frase(fin, "Annullato", secondi=3))
     esito("file: annullato a metà, di là non ne resta niente", aspetta(lambda: not [n for n in disco("la") if n.startswith("enorme")], 10))
@@ -277,15 +285,9 @@ def collegamenti(fin):
             esito(f"file: eliminato {nome}, il file DA NON PERDERE c'è ancora ({DETTO[l]})", resta == prima != {}, resta)
 
 
-def sua_finestra():
-    """Quella di chi riceve. Sul Mac sta sopra a tutte, e finestre() non la dà."""
-    for f in mani.Q.CGWindowListCopyWindowInfo(mani.Q.kCGWindowListOptionOnScreenOnly, 0) if MAC else ():
-        x, y, w, h = (int(f["kCGWindowBounds"][k]) for k in ("X", "Y", "Width", "Height"))
-        if f.get("kCGWindowOwnerName") == "CondividOS" and f.get("kCGWindowLayer") and h >= 60: return dict(id=int(f["kCGWindowNumber"]), titolo="", pid=int(f["kCGWindowOwnerPID"]), x=x, y=y, w=w, h=h)
-    return next((f for f in base.la.finestre() if " - " in f["titolo"] and not collegamento(f)), None)
-def chi_riceve(_):
+def chi_riceve(fin):
     if LINUX: base.la._sh("wmctrl", "-a", "CondividOS")  # qualche secondo dopo il collegamento si riduce a icona da sola; altrove a una striscia
-    cm = aspetta(sua_finestra, 8)
+    cm = aspetta(lambda: next((f for f in base.la.finestre() if f["pid"] != fin["pid"]), None), 8)  # è di un altro processo
     if cm and cm["h"] < 160: base.la.premi(cm, "Apri i dettagli"); time.sleep(1)
     base.la.ritrai("file-16-chi-riceve", cm); t = base.la.testo(cm) if cm else "la finestra non c'è"
     esito("file: chi riceve legge cosa gli hanno eliminato", "scorciatoia" in t and "Eliminato da " in t, t[:300])

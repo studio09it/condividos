@@ -4,7 +4,8 @@ import base, itertools
 from PIL import Image, ImageStat
 
 SEGRETI, DEL_COMPUTER, LOCALI, DI_PARTENZA = (CONF / f"CondividOS{x}.toml" for x in ("", "2", "_local", "_default"))
-PIN, BLOCCATE = "2468", "Queste impostazioni sono bloccate."
+PIN = "2468"
+BLOCCATE = "Queste impostazioni sono bloccate. " + ("Per cambiarle serve la password di amministratore." if WIN else "Per cambiarle serve il tuo PIN.")
 SCATTI = 7 if WIN else 4 if MAC else 14  # della rotella, per scendere di circa 750 punti
 # ogni pagina con il suo ultimo comando
 PAGINE = {"Generali": "Lingua: Italiano", "Chi si collega a me": "Chi può collegarsi",
@@ -16,14 +17,14 @@ OPZIONI = (("anche in basso", "Permetti la barra anche in basso", LOCALI, "allow
            ("qualita alla linea", "Adatta la qualità alla linea", DEL_COMPUTER, "enable-abr", "NY"))
 # da src/lang/*.rs: Settings, General, Who connects to me, When I connect, Advanced, About, Appearance, Light, Dark, Follow System, Login, «Language: …»
 TESTI = {
-    "it": ["Impostazioni", "Generali", "Chi si collega a me", "Quando mi collego", "Avanzate", "Informazioni", "Aspetto", "Chiaro", "Scuro", "Come il sistema", "Accedi", "Lingua: Italiano"],
-    "en": ["Settings", "General", "Who connects to me", "When I connect", "Advanced", "About", "Appearance", "Light", "Dark", "Follow system", "Login", "Language: English"],
-    "de": ["Einstellungen", "Allgemein", "Wer sich mit mir verbindet", "Wenn ich mich verbinde", "Erweitert", "Über", "Darstellung", "Hell", "Dunkel", "Systemstandard", "Anmelden", "Sprache: Deutsch"],
-    "fr": ["Paramètres", "Général", "Qui se connecte à moi", "Quand je me connecte", "Avancé", "À propos", "Apparence", "Clair", "Sombre", "Comme le système", "Connexion", "Langue: Français"],
-    "es": ["Ajustes", "General", "Quién se conecta a mí", "Cuando me conecto", "Avanzado", "Acerca de", "Apariencia", "Claro", "Oscuro", "Como el sistema", "Iniciar sesión", "Idioma: Español"],
-    "ja": ["設定", "一般", "接続を受けるとき", "接続するとき", "詳細設定", "このアプリについて", "外観", "ライト", "ダーク", "システム設定に従う", "ログイン", "言語: 日本語"],
-    "ar": ["الإعدادات", "عام", "من يتصل بي", "عندما أتصل", "متقدم", "عن", "المظهر", "فاتح", "غامق", "نفس نظام التشغيل", "تسجيل الدخول", "اللغة: العربية"],
-    "zh-cn": ["设置", "常规", "别人连接我", "我连接别人", "高级", "关于", "外观", "浅色", "深色", "跟随系统", "登录", "语言: 简体中文"]}
+    "it": ["Impostazioni", "Generali", "Chi si collega a me", "Quando mi collego", "Avanzate", "Informazioni", "Aspetto", "Chiaro", "Scuro", "Come il sistema", "Accedi", "Lingua: Italiano (it)"],
+    "en": ["Settings", "General", "Who connects to me", "When I connect", "Advanced", "About", "Appearance", "Light", "Dark", "Follow system", "Login", "Language: English (en)"],
+    "de": ["Einstellungen", "Allgemein", "Wer sich mit mir verbindet", "Wenn ich mich verbinde", "Erweitert", "Über", "Darstellung", "Hell", "Dunkel", "Systemstandard", "Anmelden", "Sprache: Deutsch (de)"],
+    "fr": ["Paramètres", "Général", "Qui se connecte à moi", "Quand je me connecte", "Avancé", "À propos", "Apparence", "Clair", "Sombre", "Comme le système", "Connexion", "Langue: Français (fr)"],
+    "es": ["Ajustes", "General", "Quién se conecta a mí", "Cuando me conecto", "Avanzado", "Acerca de", "Apariencia", "Claro", "Oscuro", "Como el sistema", "Iniciar sesión", "Idioma: Español (es)"],
+    "ja": ["設定", "一般", "接続を受けるとき", "接続するとき", "詳細設定", "このアプリについて", "外観", "ライト", "ダーク", "システム設定に従う", "ログイン", "言語: 日本語 (ja)"],
+    "ar": ["الإعدادات", "عام", "من يتصل بي", "عندما أتصل", "متقدم", "عن", "المظهر", "فاتح", "غامق", "نفس نظام التشغيل", "تسجيل الدخول", "اللغة: العربية (ar)"],
+    "zh-cn": ["设置", "常规", "别人连接我", "我连接别人", "高级", "关于", "外观", "浅色", "深色", "跟随系统", "登录", "语言: 简体中文 (zh-cn)"]}
 numero = itertools.count(1)
 
 
@@ -134,8 +135,8 @@ def tema(f):
 
 def protette(f):
     if WIN and not esito("impostazioni: Windows non chiede conferme", not windows_chiede()): return
-    tocca(f, "Chi si collega a me"); serve = "Per cambiarle serve la password di amministratore." if WIN else "Per cambiarle serve il tuo PIN."
-    if not esito("impostazioni: le voci protette partono bloccate", aspetta(lambda: {BLOCCATE, serve, "Accesso", "Sblocca"} <= detti(f), 8)): return  # senza il PIN uscirebbe la richiesta del sistema
+    tocca(f, "Chi si collega a me")
+    if not esito("impostazioni: le voci protette partono bloccate", aspetta(lambda: {BLOCCATE, "Accesso", "Sblocca"} <= detti(f), 8)): return  # senza il PIN uscirebbe la richiesta del sistema
     tocca(f, "Sblocca")
     if not WIN:
         qui.aspetta_nome(f, "Scrivi il PIN", 8); invia("1357")
@@ -163,7 +164,7 @@ def scorciatoie(f):
 
 def lingua(f):
     tocca(f, "Generali")
-    for tendina, voce, l in (("Lingua: Italiano", "Français", "fr"), ("Langue: Français", "Italiano", "it")):
+    for tendina, voce, l in (("Lingua: Italiano (it)", "Français (fr)", "fr"), ("Langue: Français (fr)", "Italiano (it)", "it")):
         tocca(f, tendina); tocca(f, voce); va = aspetta(lambda: opzione(LOCALI, "lang") == l and set(TESTI[l]) <= detti(f), 12)
         esito(f"impostazioni: dall'app la lingua diventa {voce}", va, (opzione(LOCALI, "lang"), sorted(set(TESTI[l]) - detti(f))))
 
@@ -178,10 +179,11 @@ def stretta(f):
 
 
 def in_lingua(l):
+    if LINUX and l == "ar": os.environ.update(LC_ALL="ar_EG.UTF-8", LANGUAGE="ar")  # da destra si va solo se è il sistema a essere in arabo
     f = apri(l)
     if not f: return esito(f"impostazioni: lingua {l}, i testi sono i suoi", False, "non si aprono")
     parla(f, l); scatta(f"lingua-{l}", f)
-    if l == "ar": p, g = qui.trova(f, TESTI[l][2]), ora(f); esito("impostazioni: in arabo l'indice sta a destra", p and p["x"] > g["x"] + g["w"] / 2, p and (p["x"], g["x"], g["w"]))
+    if LINUX and l == "ar": del os.environ["LC_ALL"], os.environ["LANGUAGE"]; p, g = qui.trova(f, TESTI[l][2]), ora(f); esito("impostazioni: in arabo l'indice sta a destra", p and p["x"] > g["x"] + g["w"] / 2, p and (p["x"], g["x"], g["w"]))
 
 
 def caduto(cosa, e): traceback.print_exc(file=sys.stdout); esito(f"impostazioni: {cosa} arriva in fondo", False, repr(e))

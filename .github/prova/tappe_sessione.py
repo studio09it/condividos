@@ -8,6 +8,8 @@ NOME = socket.gethostname().split(".")[0].lower()
 POSTO = 20, 160, 1280, 720  # a sinistra: in alto a destra la finestra di chi riceve sta sopra a tutte
 COMANDI = "Usa", "Guarda", "Azioni", "Schermo", "Tastiera", "Chat", "Registra", "Schermo intero", "Nascondi la barra", "Scollega"
 SEGNI = "Perché NO? Così è: 100% (à ù ò ì é ç) £$&/=^*+-_;<>|"  # sulla tastiera italiana si fanno tutti senza AltGr
+# questi «xdotool type» li fa con un AltGr finto (il tasto 92), che nessuna tastiera ha e che di là non arriva: «>» diventava «X». Si premono i tasti veri di quella italiana
+VERI = {"<": "94", ">": "shift+94", "@": "108+47", "#": "108+48", "[": "108+34", "]": "108+35", "€": "108+26"}
 
 
 def ora(f): return next((x for x in qui.finestre() if x["id"] == f["id"]), None)
@@ -73,7 +75,8 @@ def scrive(r, riga, nome):
     """Scrive [riga] nel terminale dell'altro computer facendola finire in /tmp/[nome]: rende quello che ci è arrivato davvero."""
     f = pathlib.Path("/tmp", nome)
     qui.clic(*punto(r, 500, 500)); qui.tasto("ctrl+c")  # via quello che può essere rimasto a metà da prima
-    qui.scrivi(f"echo '{riga}' > {f}"); qui.tasto("Return")
+    for t in filter(None, re.split(f"([{re.escape(''.join(VERI))}])", f"echo '{riga}' > {f}")): qui.tasto(VERI[t]) if t in VERI else qui.scrivi(t)
+    qui.tasto("Return")
     return aspetta(lambda: f.read_text(encoding="utf-8").strip(), 6)
 
 
@@ -85,13 +88,8 @@ def appunti(schermo, testo=None):
 
 
 def chi_riceve(p):
-    """La finestra di chi riceve: è di un altro processo. Sul Mac sta sopra a tutte, e quelle finestre() non le dà."""
-    ff = base.la.finestre()
-    for f in mani.Q.CGWindowListCopyWindowInfo(mani.Q.kCGWindowListOptionOnScreenOnly, 0) if MAC else []:
-        b = f["kCGWindowBounds"]
-        if f.get("kCGWindowOwnerName") == "CondividOS" and b["Height"] >= 60:
-            ff.append({"id": int(f["kCGWindowNumber"]), "titolo": "", "classe": "", "pid": int(f["kCGWindowOwnerPID"]), "x": int(b["X"]), "y": int(b["Y"]), "w": int(b["Width"]), "h": int(b["Height"])})
-    return next((f for f in ff if f["pid"] != p["pid"] and f["w"] > 100 and f["x"] > -30000), None)
+    """La finestra di chi riceve: è di un altro processo."""
+    return next((f for f in base.la.finestre() if f["pid"] != p["pid"] and f["w"] > 100 and f["x"] > -30000), None)
 
 
 def servizio(su):
@@ -130,7 +128,9 @@ def apri():
     s = collega()
     if not s or not aspetta(lambda: collegata(nomi(s)), 30): return s
     qui.davanti(s); qui.misura(s, *POSTO); via(s)
-    qui.premi(s, "Usa" if DUE else "Guarda"); qui.premi(s, "Tieni aperta la barra", 1); qui.muovi(2, 300); time.sleep(1)
+    qui.premi(s, "Usa" if DUE else "Guarda")
+    if "Tieni aperta la barra" in nomi(s): qui.premi(s, "Tieni aperta la barra")  # la volta dopo è già fissata
+    qui.muovi(2, 300); time.sleep(1)
     return ora(s)
 
 
@@ -183,7 +183,8 @@ def tastiera(p, s):
     if not DUE: return
     r = di_la(s)
     qui.muovi(*punto(r, 700, 300)); esito("sessione: il puntatore di là segue quello di qui", aspetta(lambda: vicino(700, 300), 5), puntatore())
-    for riga, nome, cosa in (("ciao", "dalla-tastiera", "quello che si scrive arriva nel terminale di là"), (SEGNI, "con-accenti", "arrivano giusti maiuscole, simboli e accenti")):
+    for riga, nome, cosa in (("ciao", "dalla-tastiera", "quello che si scrive arriva nel terminale di là"), (SEGNI, "con-accenti", "arrivano giusti maiuscole, simboli e accenti"),
+                             ("@ # [] €", "con-altgr", "arrivano i segni fatti con AltGr")):
         t = scrive(r, riga, nome); esito(f"sessione: {cosa}", t == riga, repr(t))
     base.la.foto("sessione-10-scritto-di-la")
     qui.premi(s, "Guarda"); time.sleep(1)
@@ -236,7 +237,7 @@ def caduta(p, s):
     if MAC: return  # lì chi riceve è la stessa app che si collega
     servizio(False); esito("sessione: l'altro computer si è fermato", aspetta(lambda: not porta(21118), 20))
     va = qui.aspetta_nome(s, "Collegamento interrotto", 20); qui.ritrai("sessione-22-caduto", s); esito("sessione: si dice che il collegamento è caduto", va)
-    # col solo indirizzo IP riprova da solo una volta, dopo un secondo; poi tocca a chi guarda
+    # col solo indirizzo IP su Linux riprova da solo una volta, dopo un secondo, su Windows mai; poi tocca a chi guarda
     va = aspetta(lambda: {"Riprova", "Chiudi"} <= nomi(s), 40); qui.ritrai("sessione-23-da-riprovare", s)
     esito("sessione: poi si può riprovare o chiudere", va, " | ".join(sorted(nomi(s)))[:300])
     servizio(True); esito("sessione: l'altro computer è tornato", aspetta(lambda: porta(21118), 60)); time.sleep(3)

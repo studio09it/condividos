@@ -46,19 +46,20 @@ def prepara_linux():
     q = pathlib.Path(__file__).parent
     script = f"""set -e
 gcc -shared -fPIC -o /tmp/niente_stallo.so {q}/niente_stallo.c -ldl; chmod 755 /tmp/niente_stallo.so
+[ -z "$SPIA" ] || {{ gcc -shared -fPIC -o /tmp/spia.so {q}/spia.c -ldl; chmod 755 /tmp/spia.so; }}
 systemctl disable --now condividos rustdesk 2>/dev/null || true; pkill -x rustdesk || true
 cat > /usr/bin/loginctl <<'F'
 {LOGINCTL}F
 chmod 755 /usr/bin/loginctl
 useradd -m -s /bin/bash ospite; mkdir -p /tmp/ospite /tmp/xdg-ospite; cp {q}/*.py /tmp/ospite; chown -R ospite /tmp/ospite /tmp/xdg-ospite; chmod 700 /tmp/xdg-ospite; chmod 777 {FOTO}"""
-    r = subprocess.run(["sudo", "bash", "-c", script], capture_output=True, text=True); di(r.stderr[-400:])
+    r = subprocess.run(["sudo", "SPIA=" + os.environ.get("SPIA", ""), "bash", "-c", script], capture_output=True, text=True); di(r.stderr[-400:])
     t = pathlib.Path("/tmp/conf-ospite"); configura(t)
     subprocess.run(["sudo", "bash", "-c", "mkdir -p /home/ospite/.config && rm -rf /home/ospite/.config/condividos && cp -r /tmp/conf-ospite /home/ospite/.config/condividos && chown -R ospite /home/ospite/.config"], check=True)
     subprocess.Popen(["Xvfb", ":98", "-screen", "0", "1440x900x24", "-ac"], stdout=log, stderr=log); time.sleep(2)
     amb = dict(HOME="/home/ospite", USER="ospite", LOGNAME="ospite", SHELL="/bin/bash", PATH=os.environ["PATH"], DISPLAY=":98", LANG="C.UTF-8", LIBGL_ALWAYS_SOFTWARE="1", GTK_MODULES="gail:atk-bridge", XDG_RUNTIME_DIR="/tmp/xdg-ospite", XDG_SESSION_TYPE="x11", FOTO=str(FOTO))
-    dentro = ("openbox > /dev/null 2>&1 & sleep 1; /usr/libexec/at-spi-bus-launcher --launch-immediately > /dev/null 2>&1 & sleep 1; xsetroot -solid '#1F5A7A'; "
+    dentro = (f"{os.environ.get('GESTORE', 'openbox')} > /dev/null 2>&1 & sleep 1; /usr/libexec/at-spi-bus-launcher --launch-immediately > /dev/null 2>&1 & sleep 1; xsetroot -solid '#1F5A7A'; "
               "xterm -geometry 100x30+60+80 -fa Monospace -fs 12 -title Appunti > /dev/null 2>&1 & "
-              f"LD_PRELOAD=/tmp/niente_stallo.so /usr/bin/rustdesk --server > {FOTO}/server.log 2>&1 & exec /usr/bin/python3 /tmp/ospite/servo.py")
+              f"LD_PRELOAD='/tmp/niente_stallo.so{' /tmp/spia.so' if os.environ.get('SPIA') else ''}' /usr/bin/rustdesk --server > {FOTO}/server.log 2>&1 & exec /usr/bin/python3 /tmp/ospite/servo.py")
     s = subprocess.Popen(["sudo", "-u", "ospite", "env", "-i", *(f"{a}={b}" for a, b in amb.items()), "dbus-run-session", "--", "bash", "-c", dentro], cwd="/tmp/ospite", stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True)
     base.la = Computer(s)
     esito("l'altro computer risponde", isinstance(base.la.finestre(), list))
