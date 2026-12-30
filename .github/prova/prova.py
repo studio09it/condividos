@@ -66,18 +66,17 @@ useradd -m -s /bin/bash ospite; mkdir -p /tmp/ospite /tmp/xdg-ospite; cp {q}/*.p
 
 
 def cadute():
-    """Mac: i rapporti di macOS dicono in che punto è caduto il programma. Vanno nelle foto, e il filo caduto nel registro."""
-    time.sleep(8)  # li scrive con calma
-    sudo = lambda *a: subprocess.run(["sudo", *a], capture_output=True, text=True).stdout
-    trovati = [r for d in (CASA / "Library/Logs/DiagnosticReports", "/Library/Logs/DiagnosticReports") for r in sudo("find", str(d), "-name", "*.ips").split("\n") if "condividos" in r.lower()]
-    for r in trovati:
-        testo = sudo("cat", r); (FOTO / os.path.basename(r)).write_text(testo)
-        try:
-            c = json.loads(testo.split("\n", 1)[1]); im = c["usedImages"]; filo = c["threads"][c["faultingThread"]]
-            di("  CADUTA", os.path.basename(r), c.get("exception"), c.get("termination"), c.get("asi"), filo.get("name") or filo.get("queue"))
-            for f in filo["frames"][:45]: di("     ", im[f["imageIndex"]].get("name"), f.get("symbol") or hex(f["imageOffset"]), f.get("symbolLocation", ""))
-        except Exception as e: di("  rapporto illeggibile", r, repr(e))
-    esito("il programma non è mai caduto", not trovati, [os.path.basename(r) for r in trovati])
+    """Le cadute non si vedono: RustDesk le fa finire con un'uscita normale e scrive la traccia nel suo registro. Sul Mac ci sono anche i rapporti di sistema."""
+    time.sleep(3); trovate = []
+    for d in (pathlib.Path(os.environ["APPDATA"]) / "CondividOS/log" if WIN else CASA / "Library/Logs" if MAC else CASA / ".local/share/logs",):
+        for r in [r for r in d.rglob("*.log") if WIN or "condividos" in str(r).lower()]:
+            righe = r.read_text(errors="replace").split("\n")
+            for i, riga in enumerate(righe):
+                if "Got signal" in riga: trovate.append(r.name); di("  CADUTA", r, "\n      ".join(["", *righe[i:i + 70]]))
+    if MAC:
+        cerca = subprocess.run(["sudo", "find", CASA / "Library/Logs/DiagnosticReports", "/Library/Logs/DiagnosticReports", "-iname", "*condividos*"], capture_output=True, text=True).stdout.split()
+        for r in cerca: trovate.append(r); subprocess.run(["sudo", "cp", r, FOTO])
+    esito("il programma non è mai caduto", not trovate, trovate)
 
 
 if __name__ == "__main__":
@@ -91,7 +90,7 @@ if __name__ == "__main__":
             try: qui.foto(f"errore-{tappa}")
             except Exception as e: di(repr(e))
         di(f"   {tappa}: {time.time() - inizio:.0f} secondi")
-    if MAC: cadute()
+    cadute()
     log.flush(); t = (FOTO / "app.log").read_text(errors="replace")
     di("registro:", len(t), "caratteri; righe con un errore dell'interfaccia:", sum(any(x in r for x in ("EXCEPTION", "Another exception", "Unhandled Exception", "overflowed")) for r in t.split("\n")))
     for r in [r for r in t.split("\n") if any(x in r for x in ("EXCEPTION", "Another exception", "Unhandled Exception", "overflowed"))][:12]: di("   |", r[:300])
