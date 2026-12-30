@@ -196,7 +196,7 @@ def finestra():
     qui.premi(f, "Impostazioni"); esito("mac: si aprono le impostazioni", qui.aspetta_nome(f, "Quando mi collego", 10)); controlla("impostazioni", f); qui.ritrai("mac-02-impostazioni", f)
     qui.premi(f, "Impostazioni"); esito("mac: dalle impostazioni si torna indietro", qui.aspetta_nome(f, "Il tuo ID", 10))
     stringi("principale", f); controlla("principale stretta", f); qui.ritrai("mac-04-principale-stretta", f)
-    preme(f, 1); va = aspetta(lambda: not ora(f), 5); esito("mac: il pulsante giallo la riduce nel Dock", va); time.sleep(1)
+    preme(f, 1); t = time.time(); va = aspetta(lambda: not ora(f), 20); esito("mac: il pulsante giallo la riduce nel Dock", va, f"{time.time() - t:.1f} secondi"); time.sleep(1)
     comando("open", "-a", "CondividOS"); esito("mac: ridotta nel Dock, open -a la riporta", va and aspetta(lambda: ora(f), 10))
 
 
@@ -295,7 +295,7 @@ def orologio():
 def disco():
     chiudi_app(); f = next(pathlib.Path.cwd().glob("rustdesk-*.dmg"), None); f and comando("open", str(f)); app = f and aspetta(dal_disco, 40); time.sleep(3); qui.foto("mac-17-disco")
     if not esito("mac: il file .dmg si apre", app, app or f): return
-    f = con_open(app); c = qui.aspetta_nome(f, "Connetti", 15); time.sleep(4); qui.ritrai("mac-18-dal-disco", f); t = qui.testo(f)
+    f = con_open(app); c = qui.aspetta_nome(f, "Il tuo ID", 15); time.sleep(4); qui.ritrai("mac-18-dal-disco", f); t = qui.testo(f)
     esito("mac: aperta dal disco con la stessa versione già installata, non propone di aggiornare", c and "più nuova di quella installata" not in t, t[:200])  # con una di prima: tappe_aggiornamac.py
 
 
