@@ -157,7 +157,7 @@ class _FinestraFileState extends State<FinestraFile> {
                                                 ? _riceve(_uno(qui, la))
                                                 : _due(qui, la)))),
                                 Coda(_ffi, widget.id,
-                                    larga: larga, bassa: alta <= 556)
+                                    larga: larga, bassa: alta <= 580)
                               ]))));
             })));
   }

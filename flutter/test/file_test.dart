@@ -1514,6 +1514,13 @@ void main() {
                 .first)
             .height,
         greaterThan(42));
+    // uno scatto di rotella su Windows sono 100 punti: niente resta saltato
+    expect(
+        t
+            .getSize(find.descendant(
+                of: find.byType(Coda), matching: find.byType(ListView)))
+            .height,
+        greaterThanOrEqualTo(100));
   });
 
   prova('nomi e percorsi lunghissimi', misura: const Size(440, 520), (t) async {

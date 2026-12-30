@@ -191,8 +191,9 @@ class _CodaState extends State<Coda> {
   @override
   Widget build(BuildContext context) => Obx(() {
         final lavori = List.of(_lavori.jobTable);
-        // i messaggi stanno sopra la riga della coda
-        sottoMessaggi = lavori.isEmpty ? 22 : 92;
+        // i messaggi stanno sopra la riga della coda, anche di quella di
+        // un'altra scheda
+        sottoMessaggi = 92;
         if (lavori.isEmpty) return const SizedBox(height: 14);
         final c = Colori.di(context), l = linguaDi(context);
         final nome = chiuso(context, nomeScheda(widget.id, widget.ffi));
@@ -320,9 +321,9 @@ class _CodaState extends State<Coda> {
         if (j.type == JobType.transfer) j.isRemoteToLocal
     };
     return SizedBox(
-        // righe intere: di una tagliata la × sembrerebbe un'altra cosa. Una sola
-        // nelle finestre basse, o all'elenco dei file non resta posto
-        height: _altaRiga * min(widget.bassa ? 1 : 3, lavori.length),
+        // righe intere: di una tagliata la × sembrerebbe un'altra cosa. Almeno
+        // due: uno scatto di rotella su Windows ne salta altrettante
+        height: _altaRiga * min(widget.bassa ? 2 : 4, lavori.length),
         child: ListView.builder(
             itemExtent: _altaRiga,
             itemCount: lavori.length,
