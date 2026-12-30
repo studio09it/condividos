@@ -23,7 +23,7 @@ jobs:
         giro: ${{ fromJSON(needs.scelta.outputs.giri) }}
     name: ${{ matrix.giro.nome }} ${{ matrix.giro.sistema }}
     runs-on: ${{ matrix.giro.sistema }}
-    timeout-minutes: 30
+    timeout-minutes: ${{ matrix.giro.minuti || 30 }}
     defaults:
       run:
         shell: bash

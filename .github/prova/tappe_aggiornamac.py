@@ -41,4 +41,8 @@ def prova():
         esito(f"aggiornamac: {come}, la firma è a posto e non resta niente di vecchio", subprocess.run(["codesign", "--verify", "--deep", "--strict", str(APP)]).returncode == 0 and not list(pathlib.Path("/Applications").glob("CondividOS.app.*")))
         esito(f"aggiornamac: {come}, l'ID è lo stesso", id and comando(EXE, "--get-id") == id, id)
         c = [w["titolo"] for w in qui.finestre() if w["w"] > 300]; esito(f"aggiornamac: {come}, resta una finestra sola", c.count("CondividOS") == 1, c)
-    s = collega("--connect"); esito("aggiornamac: dopo l'aggiornamento ci si collega con la password di prima", s and aspetta(lambda: "Scollega" in qui.testo(s) or "Mostra i comandi" in qui.testo(s), 30)); qui.ritrai("aggiornamac-4-collegamento", s)
+    s = collega("--connect")
+    if s:  # una finestra nuova dice i suoi nomi solo quando questo cambia
+        a = mani.AS.AXUIElementCreateApplication(s["pid"])
+        for va in (False, True): mani.AS.AXUIElementSetAttributeValue(a, "AXEnhancedUserInterface", va); time.sleep(1.5)
+    esito("aggiornamac: dopo l'aggiornamento ci si collega con la password di prima", s and aspetta(lambda: "Scollega" in qui.testo(s) or "Mostra i comandi" in qui.testo(s), 30)); qui.ritrai("aggiornamac-4-collegamento", s)

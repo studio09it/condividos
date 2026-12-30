@@ -99,7 +99,13 @@ class Computer:
         """Clic al centro di quel pezzo (più dx, dy). Falso, e una riga nel registro, se non c'è."""
         p = self.aspetta_nome(fin, nome, secondi, **k)
         if not p: di("   non trovo", repr(nome), "in", repr(fin and fin["titolo"])); return False
-        self.clic(p["x"] + p["w"] // 2 + dx, p["y"] + p["h"] // 2 + dy, destro); return True
+        x, y = p["x"] + p["w"] // 2 + dx, p["y"] + p["h"] // 2 + dy; self.scansa(fin, x, y); self.clic(x, y, destro); return True
+
+    def scansa(self, fin, x, y):
+        """Sul Mac chi riceve sta sopra a tutte: su uno schermo piccolo coprirebbe quello che si sta premendo."""
+        for f in self.finestre() if MAC else []:
+            if f["sopra"] and f["id"] != fin["id"] and f["x"] <= x < f["x"] + f["w"] and f["y"] <= y < f["y"] + f["h"]:
+                di("   chi riceve copre quel punto: lo sposto"); self.misura(f, 10, mani.Q.CGDisplayPixelsHigh(mani.Q.CGMainDisplayID()) - 70, f["w"], f["h"])
 
     def ritrai(self, nome, fin=None):
         """Foto più l'elenco dei nomi in foto/<nome>.txt: da usare a ogni passo che si vuole poter guardare dopo."""

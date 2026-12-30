@@ -275,7 +275,7 @@ def cartelle_e_nomi(fin):
     esito("file: rinominando un file si cambia solo il nome, non l'estensione (di là)", aspetta(lambda: {"cambiami.txt", "cambiato.txt"} & set(disco("la")) == {"cambiato.txt"}, 8))
     tre = {"nuova", "cambiato.txt", "via.txt"}; scegli(fin, "la", *tre)
     premi(fin, "Elimina", "la"); premi(fin, "Annulla", alto=40); esito("file: Annulla non elimina niente", tre <= set(disco("la")))
-    elimina(fin, "la", "Eliminare i 3 elementi scelti da ", "Dentro non c'è niente.", foto="file-14-elimina-tre")
+    elimina(fin, "la", "Eliminare i 3 elementi scelti da ", "Non passano dal cestino", foto="file-14-elimina-tre")
     esito("file: elimina tre cose insieme (di là)", aspetta(lambda: not tre & set(disco("la")), 8))
 
 

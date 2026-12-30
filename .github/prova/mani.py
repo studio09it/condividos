@@ -106,7 +106,7 @@ elif MAC:
             b = f["kCGWindowBounds"]
             # livello 3: chi riceve sta sopra a tutte
             if f.get("kCGWindowOwnerName") != "CondividOS" or f.get("kCGWindowLayer", 0) not in (0, 3) or b["Height"] < 60: continue
-            out.append({"id": int(f["kCGWindowNumber"]), "titolo": f.get("kCGWindowName") or "", "classe": "", "pid": int(f["kCGWindowOwnerPID"]), "x": int(b["X"]), "y": int(b["Y"]), "w": int(b["Width"]), "h": int(b["Height"])})
+            out.append({"id": int(f["kCGWindowNumber"]), "titolo": f.get("kCGWindowName") or "", "classe": "", "sopra": f.get("kCGWindowLayer") == 3, "pid": int(f["kCGWindowOwnerPID"]), "x": int(b["X"]), "y": int(b["Y"]), "w": int(b["Width"]), "h": int(b["Height"])})
         return out
 
     def _ax(e, nome, base=None):
@@ -169,6 +169,14 @@ elif MAC:
         for giu in (True, False):
             e = Q.CGEventCreateKeyboardEvent(None, TASTI[k], giu); Q.CGEventSetFlags(e, fl); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.05)
         time.sleep(.4)
+    def schermo_grande():
+        """I Mac Apple Silicon di GitHub partono con uno schermo di 1024x768: le finestre larghe ne escono e chi riceve, che sta sopra a tutte, copre i pulsanti."""
+        s = Q.CGMainDisplayID(); modi = sorted({(Q.CGDisplayModeGetWidth(m), Q.CGDisplayModeGetHeight(m)): m for m in Q.CGDisplayCopyAllDisplayModes(s, None) or []}.items(), key=lambda x: x[0])
+        ora = lambda: (Q.CGDisplayPixelsWide(s), Q.CGDisplayPixelsHigh(s)); prima = ora()
+        if modi and prima[0] < 1600:
+            r, c = Q.CGBeginDisplayConfiguration(None)
+            Q.CGConfigureDisplayWithDisplayMode(c, s, next((m for g, m in modi if g[0] >= 1600), modi[-1][1]), None); Q.CGCompleteDisplayConfiguration(c, Q.kCGConfigureForSession); time.sleep(3)
+        return prima, "->", ora(), "si poteva", [g for g, _ in modi]
     def misura(fin, x, y, larga, alta):
         e = _finestra(fin)
         for _ in range(2):  # coi nomi accesi, cambiando insieme posto e grandezza il posto si perde

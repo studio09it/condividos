@@ -32,6 +32,7 @@ def prepara_windows():
 
 def prepara_mac():
     """Come se l'utente avesse già dato i permessi: si può solo perché la macchina è usa e getta e senza protezione di sistema."""
+    di("schermo:", qui.schermo_grande())
     b = subprocess.run(["defaults", "read", "/Applications/CondividOS.app/Contents/Info", "CFBundleIdentifier"], capture_output=True, text=True).stdout.strip()
     for s in ("ScreenCapture", "Accessibility", "ListenEvent", "PostEvent", "Microphone"):
         for db in ("/Library/Application Support/com.apple.TCC/TCC.db", str(CASA / "Library/Application Support/com.apple.TCC/TCC.db")):
@@ -88,7 +89,10 @@ def cadute():
                 if "Got signal" in riga: trovate.append(r.name); di("  CADUTA", r, "\n      ".join(["", *righe[i:i + 70]]))
     if MAC:
         cerca = subprocess.run(["sudo", "find", CASA / "Library/Logs/DiagnosticReports", "/Library/Logs/DiagnosticReports", "-iname", "*condividos*"], capture_output=True, text=True).stdout.split()
-        for r in cerca: trovate.append(r); subprocess.run(["sudo", "install", "-m", "644", r, FOTO]); racconta(FOTO / os.path.basename(r))
+        for r in cerca:
+            subprocess.run(["sudo", "install", "-m", "644", r, FOTO]); f = FOTO / os.path.basename(r)
+            if r.endswith(".ips"): trovate.append(r); racconta(f)
+            else: di("  non è una caduta ma un rapporto sull'uso della macchina:", r, "\n     ", "\n      ".join(f.read_text(errors="replace").split("\n")[:14]))
     esito("il programma non è mai caduto", not trovate, trovate)
 
 

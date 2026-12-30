@@ -243,12 +243,15 @@ def caduta(p, s):
     if MAC: return  # lì chi riceve è la stessa app che si collega
     servizio(False); esito("sessione: l'altro computer si è fermato", aspetta(lambda: not porta(21118), 20))
     va = qui.aspetta_nome(s, "Collegamento interrotto", 20); qui.ritrai("sessione-22-caduto", s); esito("sessione: si dice che il collegamento è caduto", va)
-    # col solo indirizzo IP su Linux riprova da solo una volta, dopo un secondo, su Windows mai; poi tocca a chi guarda
-    va = aspetta(lambda: {"Riprova", "Chiudi"} <= nomi(s), 40); qui.ritrai("sessione-23-da-riprovare", s)
+    # su Linux riprova da sé finché torna, e «Riprova ora» serve a non aspettare; su Windows tocca a chi guarda
+    bottone = lambda: next(iter({"Riprova ora", "Riprova"} & nomi(s)), None)
+    time.sleep(6); va = aspetta(lambda: "Chiudi" in nomi(s) and bottone(), 40); qui.ritrai("sessione-23-da-riprovare", s)
     esito("sessione: poi si può riprovare o chiudere", va, " | ".join(sorted(nomi(s)))[:300])
-    servizio(True); esito("sessione: l'altro computer è tornato", aspetta(lambda: porta(21118), 60)); time.sleep(3)
-    letti = set(); qui.premi(s, "Riprova")
+    letti = set()
     def adesso(): n = nomi(s); letti.update(n); return n
+    servizio(True); esito("sessione: l'altro computer è tornato", aspetta(lambda: adesso() and porta(21118), 60, .2))
+    aspetta(lambda: collegata(adesso()), 3, .2); b = not collegata(adesso()) and bottone()  # può averlo già fatto da sé
+    if b: qui.premi(s, b)
     esito("sessione: «Riprova» ricollega", aspetta(lambda: collegata(adesso()), 30, .2))
     esito("sessione: ricollegandosi lo dice", aspetta(lambda: adesso() and "Di nuovo collegato" in letti, 3, .2))  # si legge per poco più di 2 secondi
     va = aspetta(lambda: vede(s), 15); qui.ritrai("sessione-24-ricollegato", s); esito("sessione: si rivede lo schermo dell'altro computer", va)

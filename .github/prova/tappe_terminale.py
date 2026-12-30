@@ -161,6 +161,7 @@ def aggiungi(f, locale=None, remota=None, indirizzo=None):
         qui.premi(f, "", n=i, parte=True, ruolo="AXTextField") if MAC else qui.premi(f, CAMPI[i])
         for k in ["BackSpace"] * 5 if MAC else ["ctrl+a", "BackSpace"]: qui.tasto(k)  # sul Mac, dopo Cmd+A, quello che si scrive non arriva
         qui.scrivi(str(t))
+    if indirizzo: qui.ritrai("terminale-14b-campi-scritti", f); di("   finestre:", [(x["titolo"][-28:], x["x"], x["y"], x["w"], x["h"]) for x in qui.finestre()])
     qui.premi(f, "Aggiungi"); time.sleep(1)
 
 
@@ -178,7 +179,8 @@ def tunnel():
     aggiungi(f, di_qui); esito("terminale: il tunnel giusto entra nell'elenco", qui.aspetta_nome(f, riga, 8), riga)
     esito("terminale: dalla porta di qui si apre il sito dell'altro computer", arriva(di_qui), di_qui)
     esito("terminale: un file da 3 MB passa dal tunnel senza cambiare", aspetta(lambda: scarica(di_qui, "grosso.bin") == GROSSO, 30)); qui.ritrai("terminale-12-tunnel-aperto", f)
-    appunti("vuoto"); qui.premi(f, copia); time.sleep(1); t = appunti(); esito("terminale: Copia mette negli appunti l'indirizzo da aprire", t == f"localhost:{di_qui}", t)
+    di("   finestre:", [(x["titolo"][-28:], x["x"], x["y"], x["w"], x["h"]) for x in qui.finestre()])
+    appunti("vuoto"); qui.premi(f, copia); qui.foto("terminale-12b-copiato"); time.sleep(1); t = appunti(); esito("terminale: Copia mette negli appunti l'indirizzo da aprire", t == f"localhost:{di_qui}", t)
     aggiungi(f, di_qui, di_la); esito("terminale: la stessa porta due volte è rifiutata", qui.aspetta_nome(f, f"La porta {di_qui} è già nell'elenco", 5))
     qui.misura(f, 30, 40, 460, 640); qui.ritrai("terminale-13-tunnel-stretto", f); g = ora(f); pp = [qui.trova(f, n) for n in ("Aggiungi", copia, "Togli questo tunnel")]
     esito("terminale: nel tunnel stretto i pulsanti restano dentro la finestra", all(p and g["x"] <= p["x"] and p["x"] + p["w"] <= g["x"] + g["w"] for p in pp), g["w"])
