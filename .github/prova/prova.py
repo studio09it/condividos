@@ -4,8 +4,9 @@ uso: python prova.py <tappa>…   le foto e gli alberi dei nomi vanno in foto/""
 import json, os, pathlib, shutil, socket, subprocess, sys, threading, time, traceback
 from mani import *
 PW = "Prova-1234"
-CONF = pathlib.Path(os.environ["APPDATA"], "CondividOS", "config") if WIN else pathlib.Path.home() / ".config/condividos"
-EXE = r"C:\Program Files\CondividOS\CondividOS.exe" if WIN else "/usr/bin/rustdesk"
+CASA = pathlib.Path.home()
+CONF = pathlib.Path(os.environ["APPDATA"], "CondividOS", "config") if WIN else CASA / ("Library/Preferences/it.condividos.CondividOS" if MAC else ".config/condividos")
+EXE = r"C:\Program Files\CondividOS\CondividOS.exe" if WIN else "/Applications/CondividOS.app/Contents/MacOS/CondividOS" if MAC else "/usr/bin/rustdesk"
 log = open(FOTO / "app.log", "ab")
 esiti = []
 
@@ -54,13 +55,24 @@ def installa():
         for a in (["--password", PW], ["--option", "direct-server", "Y"]):
             subprocess.run([EXE, *a], timeout=40, stdout=log, stderr=log)
     else:
-        subprocess.run(["sudo", "systemctl", "disable", "--now", "condividos"], capture_output=True)
+        if not MAC: subprocess.run(["sudo", "systemctl", "disable", "--now", "condividos"], capture_output=True)
         CONF.mkdir(parents=True, exist_ok=True)
         (CONF / "CondividOS.toml").write_text(f"password = '{PW}'\nsalt = 'abcdef'\n")
         (CONF / "CondividOS2.toml").write_text("[options]\ndirect-server = 'Y'\n")
         os.chmod(CONF / "CondividOS.toml", 0o600)
+        if MAC: permessi_mac(); return
         lancia("--server")
     esito("accesso diretto in ascolto", aspetta(lambda: porta(21118), 60))
+
+
+def permessi_mac():
+    """Come se l'utente avesse già dato i permessi: si può solo perché la macchina è usa e getta e senza protezione di sistema."""
+    b = subprocess.run(["defaults", "read", "/Applications/CondividOS.app/Contents/Info", "CFBundleIdentifier"], capture_output=True, text=True).stdout.strip()
+    for s in ("ScreenCapture", "Accessibility", "ListenEvent", "PostEvent", "Microphone"):
+        for db in ("/Library/Application Support/com.apple.TCC/TCC.db", str(CASA / "Library/Application Support/com.apple.TCC/TCC.db")):
+            r = subprocess.run(["sudo", "sqlite3", db, "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,csreq,policy_id,indirect_object_identifier_type,indirect_object_identifier,indirect_object_code_identity,flags,last_modified) "
+                                f"VALUES ('kTCCService{s}','{b}',0,2,4,1,NULL,NULL,NULL,'UNUSED',NULL,0,strftime('%s','now'));"], capture_output=True, text=True)
+            if r.returncode: di("   permesso", s, r.stderr.strip()[:160])
 
 
 def principale():

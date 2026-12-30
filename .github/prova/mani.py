@@ -1,7 +1,7 @@
 """Le mani e gli occhi della prova: finestre, clic, tasti, foto e quello che l'app dice a un lettore di schermo.
-Windows: MSAA (oleacc). Linux: AT-SPI, xdotool e import."""
+Windows: MSAA (oleacc). Linux: AT-SPI, xdotool e import. Mac: AX, eventi di Quartz e screencapture."""
 import os, pathlib, re, subprocess, sys, time
-WIN = sys.platform == "win32"
+WIN, MAC = sys.platform == "win32", sys.platform == "darwin"
 FOTO = pathlib.Path("foto"); FOTO.mkdir(exist_ok=True)
 
 if WIN:
@@ -94,6 +94,86 @@ if WIN:
         f = FOTO / f"{nome}.png"; r = None
         if fin: d = next((x for x in finestre() if x["id"] == fin["id"]), fin); r = (d["x"], d["y"], d["x"] + d["w"], d["y"] + d["h"])
         ImageGrab.grab(r, all_screens=True).save(f); print("  foto", nome, r or "", flush=True)
+elif MAC:
+    import Quartz as Q
+    import ApplicationServices as AS
+
+    def finestre():
+        out = []
+        for f in Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly | Q.kCGWindowListExcludeDesktopElements, 0) or []:
+            b = f["kCGWindowBounds"]
+            if f.get("kCGWindowOwnerName") != "CondividOS" or f.get("kCGWindowLayer", 0) != 0 or b["Height"] < 60: continue
+            out.append({"id": int(f["kCGWindowNumber"]), "titolo": f.get("kCGWindowName") or "", "classe": "", "pid": int(f["kCGWindowOwnerPID"]), "x": int(b["X"]), "y": int(b["Y"]), "w": int(b["Width"]), "h": int(b["Height"])})
+        return out
+
+    def _ax(e, nome, base=None):
+        r, v = AS.AXUIElementCopyAttributeValue(e, nome, None)
+        return v if r == 0 and v is not None else base
+
+    def _posto(e):
+        a, b = _ax(e, "AXPosition"), _ax(e, "AXSize")
+        if a is None or b is None: return (0, 0, 0, 0)
+        p, s = AS.AXValueGetValue(a, AS.kAXValueCGPointType, None)[1], AS.AXValueGetValue(b, AS.kAXValueCGSizeType, None)[1]
+        return (int(p.x), int(p.y), int(s.width), int(s.height))
+
+    def _finestra(fin):
+        """La finestra AX che sta nel posto di [fin]."""
+        app = AS.AXUIElementCreateApplication(fin["pid"])
+        AS.AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface", True)
+        d = next((x for x in finestre() if x["id"] == fin["id"]), fin)
+        ff = _ax(app, "AXWindows", []) or []
+        return min(ff, key=lambda e: sum(abs(a - b) for a, b in zip(_posto(e), (d["x"], d["y"], d["w"], d["h"]))), default=None)
+
+    def albero(fin, giri=2):
+        out = []
+        def giu(e, liv):
+            if liv > 60 or len(out) > 3000: return
+            nome = next((str(v) for v in (_ax(e, k) for k in ("AXDescription", "AXTitle")) if v), "")
+            st = ",".join(k for k, q in (("spento", _ax(e, "AXEnabled", True) in (False, 0)), ("fuoco", bool(_ax(e, "AXFocused", False))), ("scelto", bool(_ax(e, "AXSelected", False)))) if q)
+            out.append((liv, str(_ax(e, "AXRole", "")), nome, str(_ax(e, "AXValue", ""))[:200], st, *_posto(e)))
+            for c in _ax(e, "AXChildren", []) or []: giu(c, liv + 1)
+        for _ in range(giri):
+            out.clear(); e = _finestra(fin)
+            if e is not None: giu(e, 0)
+            if len(out) > 12: break
+            time.sleep(1.5)
+        return out
+
+    def _mouse(tipo, x, y, tasto=0, clic=1):
+        e = Q.CGEventCreateMouseEvent(None, tipo, (x, y), tasto)
+        Q.CGEventSetIntegerValueField(e, Q.kCGMouseEventClickState, clic); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.05)
+    def muovi(x, y): _mouse(Q.kCGEventMouseMoved, x, y)
+    def clic(x, y, destro=False):
+        muovi(x, y); time.sleep(.25); a, b, t = (Q.kCGEventRightMouseDown, Q.kCGEventRightMouseUp, 1) if destro else (Q.kCGEventLeftMouseDown, Q.kCGEventLeftMouseUp, 0)
+        _mouse(a, x, y, t); _mouse(b, x, y, t); time.sleep(.4)
+    def rotella(x, y, giri):
+        muovi(x, y)
+        for _ in range(abs(giri)): Q.CGEventPost(Q.kCGHIDEventTap, Q.CGEventCreateScrollWheelEvent(None, Q.kCGScrollEventUnitLine, 1, 5 if giri > 0 else -5)); time.sleep(.08)
+        time.sleep(.5)
+    def scrivi(t):
+        for c in t:
+            for giu in (True, False):
+                e = Q.CGEventCreateKeyboardEvent(None, 0, giu); Q.CGEventKeyboardSetUnicodeString(e, len(c), c); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.015)
+        time.sleep(.3)
+    TASTI = dict(Return=36, Escape=53, Tab=48, BackSpace=51, Delete=117, Down=125, Up=126, Left=123, Right=124, F2=120, a=0, c=8, v=9, w=13, q=12, n=45, f=3, m=46)
+    def tasto(nome):
+        *mod, k = nome.split("+")
+        fl = sum(dict(ctrl=Q.kCGEventFlagMaskControl, cmd=Q.kCGEventFlagMaskCommand, shift=Q.kCGEventFlagMaskShift, alt=Q.kCGEventFlagMaskAlternate)[m] for m in mod)
+        for giu in (True, False):
+            e = Q.CGEventCreateKeyboardEvent(None, TASTI[k], giu); Q.CGEventSetFlags(e, fl); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.05)
+        time.sleep(.4)
+    def misura(fin, x, y, larga, alta):
+        e = _finestra(fin)
+        for nome, v in (("AXPosition", AS.AXValueCreate(AS.kAXValueCGPointType, Q.CGPointMake(x, y))), ("AXSize", AS.AXValueCreate(AS.kAXValueCGSizeType, Q.CGSizeMake(larga, alta)))): AS.AXUIElementSetAttributeValue(e, nome, v)
+        time.sleep(1.2)
+    def davanti(fin):
+        AS.AXUIElementSetAttributeValue(AS.AXUIElementCreateApplication(fin["pid"]), "AXFrontmost", True); AS.AXUIElementPerformAction(_finestra(fin), "AXRaise"); time.sleep(.6)
+    def chiudi(fin):
+        b = _ax(_finestra(fin), "AXCloseButton")
+        if b is not None: AS.AXUIElementPerformAction(b, "AXPress")
+        time.sleep(1.5)
+    def foto(nome, fin=None):
+        subprocess.run(["screencapture", "-x", *(["-o", "-l", str(fin["id"])] if fin else []), str(FOTO / f"{nome}.png")]); print("  foto", nome, (fin["w"], fin["h"]) if fin else "", flush=True)
 else:
     import gi
     gi.require_version("Atspi", "2.0")

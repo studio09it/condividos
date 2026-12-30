@@ -7,11 +7,20 @@ permissions:
   contents: read
   actions: read
 jobs:
+  scelta:
+    runs-on: ubuntu-latest
+    outputs:
+      sistemi: ${{ steps.s.outputs.sistemi }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - id: s
+        run: source .github/prova/cosa.env && echo "sistemi=$SISTEMI" >> "$GITHUB_OUTPUT"
   prova:
+    needs: scelta
     strategy:
       fail-fast: false
       matrix:
-        sistema: [ubuntu-24.04, windows-2022]
+        sistema: ${{ fromJSON(needs.scelta.outputs.sistemi) }}
     name: ${{ matrix.sistema }}
     runs-on: ${{ matrix.sistema }}
     timeout-minutes: 30
@@ -28,7 +37,7 @@ jobs:
           source .github/prova/cosa.env
           N="condividos.com www.condividos.com server.condividos.com api.rustdesk.com rs-ny.rustdesk.com"
           if [ "$RUNNER_OS" = Windows ]; then printf "\r\n127.0.0.1 $N\r\n" >> /c/Windows/System32/drivers/etc/hosts; else echo "127.0.0.1 $N" | sudo tee -a /etc/hosts; fi
-          python -c "
+          $(command -v python || command -v python3) -c "
           import socket
           for h in ('condividos.com','server.condividos.com'):
               a={x[4][0] for x in socket.getaddrinfo(h,443)}; print(h,a); assert a<={'127.0.0.1','::ffff:127.0.0.1'}"
@@ -39,6 +48,12 @@ jobs:
             if [ "$ORIGINE" = nightly ]; then gh release download nightly -R "$GITHUB_REPOSITORY" -p "rustdesk-1.5.8-x86_64.exe"; else gh run download "$ORIGINE" -R "$GITHUB_REPOSITORY" -n prova-windows; fi
             mv rustdesk-*-x86_64.exe CondividOS-setup.exe; ls -la *.exe
             python -m pip install --quiet pillow comtypes
+          elif [ "$RUNNER_OS" = macOS ]; then
+            A=$([ "$(uname -m)" = arm64 ] && echo aarch64 || echo x86_64)
+            if [ "$ORIGINE" = nightly ]; then gh release download nightly -R "$GITHUB_REPOSITORY" -p "rustdesk-1.5.8-$A.dmg"; else gh run download "$ORIGINE" -R "$GITHUB_REPOSITORY" -n prova-mac-$A; fi
+            ls -la *.dmg; hdiutil attach -quiet -nobrowse -mountpoint "$RUNNER_TEMP/dmg" rustdesk-*-$A.dmg; cp -R "$RUNNER_TEMP/dmg/CondividOS.app" /Applications/; hdiutil detach -quiet "$RUNNER_TEMP/dmg"
+            codesign --verify --deep --strict /Applications/CondividOS.app && spctl -a -vv /Applications/CondividOS.app
+            python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install --quiet pyobjc-framework-Quartz pyobjc-framework-ApplicationServices pillow
           else
             if [ "$ORIGINE" = nightly ]; then gh release download nightly -R "$GITHUB_REPOSITORY" -p "rustdesk-1.5.8-x86_64.deb"; else gh run download "$ORIGINE" -R "$GITHUB_REPOSITORY" -n rustdesk-1.5.8-x86_64.deb; fi
             mv rustdesk-*-x86_64.deb condividos_amd64.deb; ls -la *.deb
@@ -57,6 +72,8 @@ jobs:
           source .github/prova/cosa.env
           if [ "$RUNNER_OS" = Windows ]; then
             python .github/prova/prova.py $TAPPE
+          elif [ "$RUNNER_OS" = macOS ]; then
+            sw_vers -productVersion; csrutil status; "$RUNNER_TEMP/v/bin/python" .github/prova/prova.py $TAPPE
           else
             export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 GTK_MODULES=gail:atk-bridge
             Xvfb :99 -screen 0 1600x1000x24 > /dev/null 2>&1 & sleep 2
