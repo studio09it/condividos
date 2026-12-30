@@ -989,6 +989,8 @@ class FfiModel with ChangeNotifier {
       if (!hasRetry) {
         hasRetry = shouldAutoRetryOnOffline(type, title, text);
       }
+      // CondividOS: un tunnel resta in ascolto, e riprova da sé appena serve
+      if (parent.target?.connType == ConnType.portForward) hasRetry = false;
       showMsgBox(sessionId, type, title, text, link, hasRetry, dialogManager);
     }
   }

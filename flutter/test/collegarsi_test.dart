@@ -900,6 +900,27 @@ void main() {
     expect(schede(), [id]);
   }, finestra: Finestra.tunnel);
 
+  prova('un tunnel che cade lo dice, e non riprova da solo', (t) async {
+    desktopType = DesktopType.portForward;
+    addTearDown(() => desktopType = null);
+    await collegato(t, id);
+    for (final (testo, motivo) in [
+      (
+        'Failed to connect to rendezvous server: Please try later',
+        'Non riesco a raggiungere il server'
+      ),
+      ('Timeout', 'Non risponde.')
+    ]) {
+      rete(testo, riprova: testo == 'Timeout');
+      await gira(t);
+      await t.pump(const Duration(seconds: 10));
+      expect(find.text('Collegamento interrotto'), findsOneWidget);
+      expect(find.textContaining(motivo), findsWidgets, reason: motivo);
+      expect(chiamate('sessionReconnect'), isEmpty);
+      await premi(t, 'Chiudi');
+    }
+  }, finestra: Finestra.tunnel);
+
   // a un indirizzo ci si collega solo in modo diretto: il server non c'entra
   const indirizzo = '192.168.1.50';
   for (final (come, tipo, testo) in [

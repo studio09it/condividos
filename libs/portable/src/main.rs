@@ -39,6 +39,13 @@ fn app_dir_name(exe: &str) -> String {
         .unwrap_or_else(|| APP_PREFIX.to_owned())
 }
 
+/// CondividOS: [exe] è il nostro, e non quello di RustDesk che si chiama uguale: lo dice il nome
+/// nelle informazioni del programma, scritto in UTF-16.
+fn is_ours(exe: &Path) -> bool {
+    let name: Vec<u8> = "CondividOS".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    std::fs::read(exe).is_ok_and(|bytes| bytes.windows(name.len()).any(|part| part == name))
+}
+
 fn is_timestamp_matches(dir: &Path, ts: &mut u64) -> bool {
     let Ok(app_metadata) = std::str::from_utf8(APP_METADATA) else {
         return true;
@@ -168,7 +175,14 @@ fn setup(
     } else {
         // home dir
         if let Some(dir) = dirs::data_local_dir() {
-            dir.join(app_dir_name(&reader.exe))
+            // CondividOS: fino alla 1.5.8 si usava la cartella di RustDesk, e le icone fatte allora
+            // aprono il programma lì dentro: finché è il nostro si aggiorna quello
+            let old = dir.join("rustdesk");
+            if is_ours(&old.join(&reader.exe)) {
+                old
+            } else {
+                dir.join(app_dir_name(&reader.exe))
+            }
         } else {
             eprintln!("not found data local dir");
             return None;
@@ -474,5 +488,17 @@ mod meta_tests {
         assert_eq!(app_dir_name(".\\rustdesk.exe"), "condividos");
         assert_eq!(app_dir_name(""), "condividos");
         assert_eq!(app_dir_name("./Acme.exe"), "acme");
+    }
+
+    #[test]
+    fn only_our_own_executable_is_ours() {
+        let exe = std::env::temp_dir().join(format!("condividos-{}.exe", std::process::id()));
+        for (name, ours) in [("CondividOS", true), ("RustDesk", false)] {
+            let info: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
+            std::fs::write(&exe, info).unwrap();
+            assert_eq!(is_ours(&exe), ours, "{name}");
+        }
+        std::fs::remove_file(&exe).ok();
+        assert!(!is_ours(&exe));
     }
 }
