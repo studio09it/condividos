@@ -67,8 +67,10 @@ useradd -m -s /bin/bash ospite; mkdir -p /tmp/ospite /tmp/xdg-ospite; cp {q}/*.p
 
 def cadute():
     """Le cadute non si vedono: RustDesk le fa finire con un'uscita normale e scrive la traccia nel suo registro. Sul Mac ci sono anche i rapporti di sistema."""
-    time.sleep(3); trovate = []
-    for d in (pathlib.Path(os.environ["APPDATA"]) / "CondividOS/log" if WIN else CASA / "Library/Logs" if MAC else CASA / ".local/share/logs",):
+    time.sleep(3); trovate = []; dove = [pathlib.Path(os.environ["APPDATA"]) / "CondividOS/log" if WIN else CASA / "Library/Logs" if MAC else CASA / ".local/share/logs"]
+    if WIN: dove.append(pathlib.Path(r"C:\Windows\ServiceProfiles\LocalService\AppData\Roaming\CondividOS\log"))  # il servizio
+    if LINUX: subprocess.run("sudo cp -r /home/ospite/.local/share/logs /tmp/log-ospite; sudo chown -R $USER /tmp/log-ospite", shell=True, capture_output=True); dove.append(pathlib.Path("/tmp/log-ospite"))
+    for d in dove:
         for r in [r for r in d.rglob("*.log") if WIN or "condividos" in str(r).lower()]:
             righe = r.read_text(errors="replace").split("\n")
             for i, riga in enumerate(righe):
@@ -92,8 +94,9 @@ if __name__ == "__main__":
         di(f"   {tappa}: {time.time() - inizio:.0f} secondi")
     cadute()
     log.flush(); t = (FOTO / "app.log").read_text(errors="replace")
-    di("registro:", len(t), "caratteri; righe con un errore dell'interfaccia:", sum(any(x in r for x in ("EXCEPTION", "Another exception", "Unhandled Exception", "overflowed")) for r in t.split("\n")))
-    for r in [r for r in t.split("\n") if any(x in r for x in ("EXCEPTION", "Another exception", "Unhandled Exception", "overflowed"))][:12]: di("   |", r[:300])
+    # senza org.freedesktop.ScreenSaver, che un desktop vero ha, Linux non sa tenere acceso lo schermo: lo dice e va avanti
+    male = [r for r in t.split("\n") if any(x in r for x in ("EXCEPTION", "Another exception", "Unhandled Exception", "overflowed")) and "ScreenSaver" not in r]
+    di("registro:", len(t), "caratteri; righe con un errore dell'interfaccia:", len(male)); [di("   |", r[:300]) for r in male[:12]]
     no = [e for e in esiti if not e[1]]
     di("ESITO:", len(esiti) - len(no), "sì,", len(no), "no"); [di("   NO:", e[0], e[2]) for e in no]
     sys.exit(bool(no))

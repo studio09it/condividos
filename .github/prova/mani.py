@@ -88,7 +88,9 @@ if WIN:
         for v in reversed(k): _tasto(v, u.MapVirtualKeyW(v, 0), 2 + int(v in range(33, 47))); time.sleep(.06)
         time.sleep(.3)
     def misura(fin, x, y, larga, alta): u.SetWindowPos(fin["id"], 0, x, y, larga, alta, 0x14); time.sleep(1.2)
-    def davanti(fin): u.keybd_event(0x12, 0, 0, 0); u.keybd_event(0x12, 0, 2, 0); u.SetForegroundWindow(fin["id"]); time.sleep(.6)
+    def davanti(fin):
+        if u.GetForegroundWindow() == fin["id"]: return  # Alt, che serve a poterla portare avanti, a una che c'è già toglie la tastiera
+        u.keybd_event(0x12, 0, 0, 0); u.keybd_event(0x12, 0, 2, 0); u.SetForegroundWindow(fin["id"]); time.sleep(.6)
     def chiudi(fin): u.PostMessageW(fin["id"], 0x10, 0, 0); time.sleep(1.5)
     def foto(nome, fin=None):
         f = FOTO / f"{nome}.png"; r = None
@@ -136,14 +138,15 @@ elif MAC:
         for _ in range(giri):
             out.clear(); e = _finestra(fin)
             if e is not None: giu(e, 0)
-            if len(out) > 12: break
-            # ogni finestra ha un motore suo, che comincia a dire i nomi solo quando l'attributo CAMBIA: _finestra lo riaccende
-            AS.AXUIElementSetAttributeValue(AS.AXUIElementCreateApplication(fin["pid"]), "AXEnhancedUserInterface", False)
-            time.sleep(1.5)
+            # le finestre piccole hanno pochi pezzi: basta che qualcuno, oltre alla finestra, abbia un nome suo
+            if len(out) > 12 or sum(bool(r[2]) and r[2] != fin["titolo"] for r in out) > 1: break
+            # ogni finestra ha un motore suo, che comincia a dire i nomi solo quando l'attributo CAMBIA
+            for va in (False, True): AS.AXUIElementSetAttributeValue(AS.AXUIElementCreateApplication(fin["pid"]), "AXEnhancedUserInterface", va); time.sleep(1.5)
         return out
 
     def _mouse(tipo, x, y, tasto=0, clic=1):
         e = Q.CGEventCreateMouseEvent(None, tipo, (x, y), tasto)
+        Q.CGEventSetFlags(e, 0)  # se no dopo ctrl o cmd un clic li avrebbe ancora premuti
         Q.CGEventSetIntegerValueField(e, Q.kCGMouseEventClickState, clic); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.05)
     def muovi(x, y): _mouse(Q.kCGEventMouseMoved, x, y)
     def clic(x, y, destro=False):
@@ -168,8 +171,9 @@ elif MAC:
         time.sleep(.4)
     def misura(fin, x, y, larga, alta):
         e = _finestra(fin)
-        for nome, v in (("AXPosition", AS.AXValueCreate(AS.kAXValueCGPointType, Q.CGPointMake(x, y))), ("AXSize", AS.AXValueCreate(AS.kAXValueCGSizeType, Q.CGSizeMake(larga, alta)))): AS.AXUIElementSetAttributeValue(e, nome, v)
-        time.sleep(1.2)
+        for _ in range(2):  # coi nomi accesi, cambiando insieme posto e grandezza il posto si perde
+            for nome, v in (("AXPosition", AS.AXValueCreate(AS.kAXValueCGPointType, Q.CGPointMake(x, y))), ("AXSize", AS.AXValueCreate(AS.kAXValueCGSizeType, Q.CGSizeMake(larga, alta)))): AS.AXUIElementSetAttributeValue(e, nome, v)
+            time.sleep(.7)
     def davanti(fin):
         AS.AXUIElementSetAttributeValue(AS.AXUIElementCreateApplication(fin["pid"]), "AXFrontmost", True); AS.AXUIElementPerformAction(_finestra(fin), "AXRaise"); time.sleep(.6)
     def chiudi(fin):
@@ -177,7 +181,7 @@ elif MAC:
         if b is not None: AS.AXUIElementPerformAction(b, "AXPress")
         time.sleep(1.5)
     def foto(nome, fin=None):
-        subprocess.run(["screencapture", "-x", *(["-o", "-l", str(fin["id"])] if fin else []), str(FOTO / f"{nome}.png")]); print("  foto", nome, (fin["w"], fin["h"]) if fin else "", flush=True)
+        subprocess.run(["screencapture", "-x", *(["-o", "-l", str(fin["id"])] if fin else []), str(FOTO / f"{nome}.png")], timeout=30); print("  foto", nome, (fin["w"], fin["h"]) if fin else "", flush=True)
 else:
     import gi
     gi.require_version("Atspi", "2.0")
@@ -203,7 +207,7 @@ else:
                 ruolo, c = n.get_role_name(), n.get_component_iface()
                 e = c.get_extents(Atspi.CoordType.WINDOW) if c else None
                 st = [s.value_nick for s in n.get_state_set().get_states()]
-                t = n.get_text_iface(); val = t.get_text(0, min(200, t.get_character_count())) if t else ""
+                t = n.get_text_iface(); val = Atspi.Text.get_text(t, 0, min(200, Atspi.Text.get_character_count(t))) if t else ""  # t.get_text è un'altra cosa
                 out.append((liv, ruolo, n.get_name() or "", val, ",".join(st), *((e.x, e.y, e.width, e.height) if e else (0, 0, 0, 0))))
                 for i in range(n.get_child_count()): giu(n.get_child_at_index(i), liv + 1, out)
             except Exception as x: out.append((liv, "errore", repr(x), "", "", 0, 0, 0, 0))

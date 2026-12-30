@@ -14,7 +14,7 @@ Visto davvero con l'ASPETTO NUOVO (Linux, 30/12/2026):
   L'IP nel titolo quindi NON c'è: per riconoscere la finestra di un collegamento c'è collegamento(f).
 - La principale si apre 1000x680, chi riceve 380x640 in alto a destra; "Mostra i comandi" è la barra della sessione quando si è ritirata da sola.
 - L'ID si legge nel nome del pulsante "Copia il tuo ID, 90 828 492"; la password in "Copia la password, 8 e t 5 i z" (una lettera alla volta)."""
-import json, os, pathlib, re, shutil, socket, subprocess, sys, threading, time, traceback
+import json, os, pathlib, re, select, shutil, socket, subprocess, sys, threading, time, traceback
 import mani
 from mani import WIN, MAC, FOTO
 LINUX = not WIN and not MAC
@@ -39,11 +39,12 @@ def lancia(*a, **amb): return subprocess.Popen([EXE, *a], stdout=log, stderr=log
 def aspetta(f, secondi=30, passo=.5):
     """Il primo valore vero di [f], o None se non arriva in tempo."""
     fine = time.time() + secondi
-    while time.time() < fine:
+    while True:
         try:
             r = f()
             if r: return r
         except Exception: pass
+        if time.time() >= fine: return None
         time.sleep(passo)
 
 
@@ -61,12 +62,13 @@ class Computer:
         if not self.servo: return f
         def chiedi(*a, **k):
             self.servo.stdin.write(json.dumps([nome, a, k]) + "\n"); self.servo.stdin.flush()
+            if not select.select([self.servo.stdout], [], [], 120)[0]: raise RuntimeError("l'altro computer non risponde da due minuti")
             r = json.loads(self.servo.stdout.readline())
             if "errore" in r: raise RuntimeError(r["errore"])
             return r["ok"]
         return chiedi
 
-    def finestra(self, parte="", secondi=0, classe=None):
+    def finestra(self, parte="", secondi=0):
         """La finestra dell'app col titolo che contiene [parte] (la più recente non è garantita), aspettandola se serve."""
         f = lambda: next((x for x in self.finestre() if parte in x["titolo"] and x["w"] > 100 and x["x"] > -30000), None)
         return f() or (aspetta(f, secondi) if secondi else None)
@@ -118,7 +120,7 @@ def locali(**k):
 
 def chiudi_app():
     """Ferma l'app di chi si collega (non il servizio, non l'altro computer)."""
-    if WIN: subprocess.run(["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process | ? { $_.Name -eq 'CondividOS.exe' -and $_.CommandLine -notmatch '--service|--server|--tray|--cm' } | % { Stop-Process -Id $_.ProcessId -Force }"], capture_output=True)
+    if WIN: subprocess.run(["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process | ? { $_.Name -eq 'CondividOS.exe' -and $_.CommandLine -notmatch '--service|--server|--tray|--cm' } | % { Stop-Process -Id $_.ProcessId -Force }"], capture_output=True, timeout=60)
     elif MAC: subprocess.run(["pkill", "-x", "CondividOS"])
     else: subprocess.run(["pkill", "-u", str(os.getuid()), "-x", "rustdesk"])
     time.sleep(2)

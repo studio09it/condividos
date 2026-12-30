@@ -5,6 +5,7 @@ import base, getpass
 
 NOME = getpass.getuser().capitalize()  # così si presenta chi si collega senza account
 PERMESSI = "Mouse e tastiera", "Copia e incolla", "Audio", "Copia e incolla di file", "Riavvio", "Registrazione"
+SI_PREME = "43", "44", "push button", "toggle button", "AXButton", "AXCheckBox"  # pulsanti e interruttori, sui tre sistemi
 principale = s = None  # il processo dell'app aperta, e la finestra del collegamento allo schermo
 
 
@@ -13,13 +14,7 @@ def ora(f): return next((x for x in qui.finestre() if x["id"] == f["id"]), None)
 
 def riceve(secondi=0, striscia=None):
     """La finestra di chi riceve: è di un altro processo. Con [striscia] solo se è ridotta così (vero) o grande (falso)."""
-    def f():
-        if not MAC: ff = base.la.finestre()
-        else:  # lì sta sopra a tutte, e quelle finestre() non le dà
-            ff = [{"id": int(x["kCGWindowNumber"]), "titolo": x.get("kCGWindowName") or "", "classe": "", "pid": int(x["kCGWindowOwnerPID"]),
-                   **{a: int(x["kCGWindowBounds"][b]) for a, b in zip("xywh", ("X", "Y", "Width", "Height"))}}
-                  for x in mani.Q.CGWindowListCopyWindowInfo(mani.Q.kCGWindowListOptionOnScreenOnly, 0) or [] if x.get("kCGWindowOwnerName") == "CondividOS"]
-        return next((x for x in ff if x["pid"] != principale and x["w"] > 300 and x["h"] > 60 and x["x"] > -30000 and striscia in (None, x["h"] < 160)), None)
+    f = lambda: next((x for x in base.la.finestre() if x["pid"] != principale and x["w"] > 300 and x["h"] > 60 and x["x"] > -30000 and striscia in (None, x["h"] < 160)), None)
     return aspetta(f, secondi, .3) if secondi else f()
 
 
@@ -45,20 +40,20 @@ def scritto(c, fin): return re.sub(r"[\s\u2066\u2069]+", " ", c.testo(fin))  # i
 def vede(c, fin, *parole, secondi=12): return aspetta(lambda: (t := scritto(c, fin)) and all(p in t for p in parole), secondi)
 
 
-def quale(c, fin, nome, destra=False):
-    """Il pezzo che si chiama [nome]; fra più uguali il più in basso o il più a destra: la × in alto si chiama come il pulsante in fondo, una scritta come il suo interruttore."""
-    return max((p for p in c.pezzi(fin) if p["w"] > 0 and nome in f'{p["nome"]}\n{p["valore"]}'.split("\n")), key=lambda p: p["x"] if destra else p["y"], default=None)
+def quale(c, fin, nome):
+    """Il pulsante o l'interruttore che si chiama [nome]; fra due il più in basso: la × in alto si chiama come il pulsante in fondo. Serve il ruolo: il fumetto di un pulsante, e la scritta di un interruttore, si chiamano come loro."""
+    return max((p for p in c.pezzi(fin) if str(p["ruolo"]) in SI_PREME and p["w"] > 0 and nome in p["nome"].split("\n")), key=lambda p: p["y"], default=None)
 
 
-def premi(c, fin, nome, destra=False, secondi=5):
-    p = aspetta(lambda: quale(c, fin, nome, destra), secondi)
+def premi(c, fin, nome, secondi=5):
+    p = aspetta(lambda: quale(c, fin, nome), secondi)
     if p: c.clic(p["x"] + p["w"] // 2, p["y"] + p["h"] // 2); time.sleep(.6)  # due clic di fila vicini valgono uno solo
     else: di("   non trovo", repr(nome))
 
 
 def manda(c, fin, testo):
-    """Un messaggio nella chat aperta. Il campo si preme accanto a «Invia»: sul Mac i campi non dicono come si chiamano."""
-    c.premi(fin, "Invia", dx=-60); c.scrivi(testo); premi(c, fin, "Invia")
+    """Un messaggio nella chat aperta. Il campo si preme accanto a «Invia»: sul Mac i campi non dicono come si chiamano. Due volte la stessa frase: lì il 30/12 una lettera si è persa per strada."""
+    c.premi(fin, "Invia", dx=-60); c.scrivi(f"{testo}, {testo}"); premi(c, fin, "Invia")
 
 
 def acceso(p): return p["stato"] & 0x10 if WIN else p["valore"] == "1" if MAC else "checked" in p["stato"].split(",")
@@ -85,18 +80,22 @@ def sistema():
 def da_capo():
     """L'app da capo, e di là nessuna finestra rimasta da prima."""
     global principale, s
-    s = None; principale = apri_app()["pid"]; aspetta(lambda: porta(21118), 60)  # sul Mac chi riceve è l'app appena riaperta
+    s = None; principale = apri_app()["pid"]
     if not aspetta(lambda: not riceve(), 12): premi(base.la, riceve(), "Chiudi")
 
 
-def entra(tipo="--connect", password=PW):
-    """Come collega(), senza la sua attesa: dopo quattro secondi chi riceve si riduce, e prima la si vuole vedere. Su Linux la tiene aperta il puntatore, messo già dove comparirà."""
+def entra(tipo="--connect", password=PW, intanto=None):
+    """Come collega(), senza la sua attesa: dopo quattro secondi chi riceve si riduce, e prima la si vuole vedere: [intanto] la guarda subito. Su Linux la tiene aperta il puntatore, messo già dove comparirà."""
     noti = {f["id"] for f in qui.finestre()}
     qui.muovi(4, 500)  # fuori dall'immagine che sta per comparire: se no sposta il puntatore di là
     if LINUX: base.la.muovi(angolo()[0] - 200, 22)
     lancia(tipo, IP, *(["--password", password] if password else []))
     f = aspetta(lambda: next((f for f in qui.finestre() if f["id"] not in noti and f["pid"] == principale and f["w"] > 300 and f["x"] > -30000), None), 40)
-    if f: time.sleep(1); qui.misura(f, 20, 120, 1280, 760)
+    if intanto: intanto()
+    if f:
+        time.sleep(1)
+        # sul Mac due finestre dell'app si riconoscono dal posto, che quindi non è mai lo stesso; e se cambia anche la grandezza ci vanno solo la seconda volta
+        for _ in range(1 + MAC): qui.misura(f, 20, 120 if tipo == "--connect" else 160, 1280, 760)
     return f and ora(f)
 
 
@@ -154,7 +153,7 @@ def richiesta():
 
     premi(qui, s, "Chiedi di nuovo"); qui.muovi(4, 500); r = riceve(30)
     al_posto("ricevo: la seconda volta si apre nello stesso posto", 380, 640)
-    la.premi(r, "Cosa potrà fare", parte=True); time.sleep(1); premi(la, r, "Mouse e tastiera", True)
+    la.premi(r, "Cosa potrà fare", parte=True); time.sleep(1); premi(la, r, "Mouse e tastiera")
     va = vede(la, r, "Tutto tranne: mouse e tastiera"); la.ritrai("ricevo-07-cosa-potra-fare", r)
     esito("ricevo: prima di accettare si sceglie cosa potrà fare", va)
     premi(la, r, "Accetta")
@@ -187,8 +186,8 @@ def permessi():
     la, r = base.la, collegati()
     def permesso(nome, si):
         """Mette l'interruttore così, premendolo se serve, e aspetta che lo dica."""
-        com_e = lambda: bool(acceso(quale(la, r, nome, True))) == si
-        if not aspetta(com_e, 1): premi(la, r, nome, True)
+        com_e = lambda: bool(acceso(quale(la, r, nome))) == si
+        if not aspetta(com_e, 1): premi(la, r, nome)
         return aspetta(com_e, 5)
     esito("ricevo: si leggono tutti i permessi", vede(la, r, *PERMESSI))
     va = permesso("Mouse e tastiera", True) and comandi(True); sistema()
@@ -219,26 +218,42 @@ def chat():
 def due():
     la = base.la; collegati()
     f = entra("--file-transfer"); r = grande()
+    def ai_file(dx=0):
+        """Vero se basta un clic ad aprire la scheda dei file. Se no se ne fa un altro, e la prova va avanti lo stesso."""
+        aperta = lambda: f"{NOME} sta usando i tuoi file" in scritto(la, r)
+        la.premi(r, ", file", parte=True, dx=dx); va = aspetta(aperta, 4)
+        if not va: la.premi(r, ", file", parte=True); aspetta(aperta, 6)
+        return va
     va = vede(la, r, "Collegamenti attivi", f"{NOME}, schermo", f"{NOME}, file", f"{NOME} sta usando i tuoi file", "Nessun trasferimento in corso"); la.ritrai("ricevo-16-due", r)
     esito("ricevo: si vedono due collegamenti, davanti l'ultimo arrivato", va)
     la.premi(r, ", schermo", parte=True); va = vede(la, r, f"{NOME} sta usando il tuo computer", "Mouse e tastiera"); la.ritrai("ricevo-17-due-schermo", r)
     esito("ricevo: si passa all'altro collegamento", va)
+    p, t = aspetta(lambda: quale(la, r, "Riduci a una striscia"), 5), la.trova(r, ", file", parte=True); x, meta = p["x"] + p["w"] // 2, t["w"] // 2
+    la.muovi(x, p["y"] + p["h"] // 2); time.sleep(1.5); la.ritrai("ricevo-18-fumetto", r)
+    esito("ricevo: un fumetto aperto non si prende il clic della scheda che copre", ai_file(min(max(x - t["x"] - meta, 8 - meta), meta - 8)))  # nel punto della scheda più vicino al pulsante: il centro può restare scoperto
+    la.premi(r, ", schermo", parte=True); vede(la, r, f"{NOME} sta usando il tuo computer")
+
     premi(la, r, "Riduci a una striscia"); al_posto("ricevo: ridotta a mano è una striscia", 440, 72, 44)
-    va = vede(la, r, "Collegamenti attivi: 2", "Scollega tutti"); la.ritrai("ricevo-18-striscia-a-mano", r)
+    va = vede(la, r, "Collegamenti attivi: 2", "Scollega tutti"); la.ritrai("ricevo-19-striscia-a-mano", r)
     esito("ricevo: la striscia conta i due collegamenti", va)
     premi(la, r, "Apri i dettagli"); al_posto("ricevo: dalla striscia torna grande", 380, 640, 44)
-
-    la.premi(r, ", file", parte=True); time.sleep(1); premi(la, r, "Scollega")
-    va = vede(qui, f, "Chi è lì ha chiuso il collegamento"); qui.ritrai("ricevo-19-file-scollegati", f)
-    esito("ricevo: scollegati i file, chi si collega lo legge", va)
-    va = aspetta(lambda: "Collegamenti attivi" not in (t := scritto(la, r)) and f"{NOME} sta usando il tuo computer" in t and collegato(), 10)
-    esito("ricevo: scollegati i file, lo schermo resta collegato", va)
-    premi(qui, f, "Chiudi"); aspetta(lambda: not ora(f), 10)
+    if not riceve(striscia=False): premi(la, r, "Apri i dettagli")  # caduto: si riprova, se no cadono anche tutti quelli dopo
+    # il puntatore resta dov'era: Linux non dice a Flutter che la finestra gli si è mossa sotto, e lui lo crede sul pulsante in alto
+    esito("ricevo: riaperta dalla striscia, la scheda risponde al primo clic", ai_file())
 
     premi(la, r, "Scollega")
-    va = vede(la, r, "Collegamento chiuso", f"Il collegamento con {NOME} è finito", "Ora qui non è collegato nessuno.", secondi=5); la.ritrai("ricevo-20-finito", r)
+    if MAC: time.sleep(4); qui.foto("ricevo-20-file-scollegati", f)  # lì una seconda finestra non dice i suoi nomi (vedi prova): resta la foto
+    else:
+        va = vede(qui, f, "Chi è lì ha chiuso il collegamento"); f and qui.davanti(f); qui.ritrai("ricevo-20-file-scollegati", f)  # su Windows si era aperta dietro all'altra
+        esito("ricevo: scollegati i file, chi si collega lo legge", va)
+    va = aspetta(lambda: "Collegamenti attivi" not in (t := scritto(la, r)) and f"{NOME} sta usando il tuo computer" in t and collegato(), 10)
+    esito("ricevo: scollegati i file, lo schermo resta collegato", va)
+    qui.chiudi(f) if MAC else premi(qui, f, "Chiudi"); aspetta(lambda: not ora(f), 10)
+
+    premi(la, r, "Scollega")
+    va = vede(la, r, "Collegamento chiuso", f"Il collegamento con {NOME} è finito", "Ora qui non è collegato nessuno.", secondi=5); la.ritrai("ricevo-21-finito", r)
     esito("ricevo: scollegato anche lo schermo, si legge che è finito", va)
-    va = vede(qui, s, "Chi è lì ha chiuso il collegamento", "Ricollegati"); qui.ritrai("ricevo-21-finito-di-qua", s)
+    va = vede(qui, s, "Chi è lì ha chiuso il collegamento", "Ricollegati"); qui.ritrai("ricevo-22-finito-di-qua", s)
     esito("ricevo: scollegato lo schermo, chi si collega lo legge", va)
     esito("ricevo: senza più nessuno la finestra si chiude da sola", aspetta(lambda: not riceve(), 20))
 
@@ -248,24 +263,30 @@ def resta():
     global s
     la = base.la
     if s and ora(s): premi(qui, s, "Chiudi")
-    if not aspetta(lambda: not (s and ora(s)) and not riceve(), 20): da_capo()
-    s = entra(); r = riceve(30)
-    al_posto("ricevo: anche entrando con la password si apre lì", 380, 640); la.foto("ricevo-22-con-la-password")
+    if not aspetta(lambda: not (s and ora(s)) and not riceve(), 20) or MAC: da_capo()  # sul Mac dice i suoi nomi solo la prima finestra che si apre (vedi prova)
+    def subito(): al_posto("ricevo: anche entrando con la password si apre lì", 380, 640, secondi=20); la.foto("ricevo-23-con-la-password")
+    s = entra(intanto=subito); r = riceve(30)
     esito("ricevo: con la password giusta si entra senza chiedere", aspetta(collegato, 25) and "Accetta" not in scritto(la, r))
     sistema(); la.muovi(4, 500); aspetta(lambda: not riceve(striscia=False), 12)  # ridotta da sola: il messaggio la deve riaprire
     premi(qui, s, "Chat"); manda(qui, s, "Ti lascio un messaggio")
     esito("ricevo: un messaggio riapre la finestra ridotta", vede(la, r, "Ti lascio un messaggio") and riceve(5, False), riceve())
     premi(qui, s, "Scollega"); time.sleep(9)
-    va = riceve() and vede(la, r, f"Il collegamento con {NOME} è finito", "Ti lascio un messaggio", secondi=5); la.ritrai("ricevo-23-messaggio-resta", r)
+    va = riceve() and vede(la, r, f"Il collegamento con {NOME} è finito", "Ti lascio un messaggio", secondi=5); la.ritrai("ricevo-24-messaggio-resta", r)
     esito("ricevo: i messaggi senza risposta restano da leggere, e non si può più scrivere", va and "Invia" not in scritto(la, r))
     premi(la, r, "Chiudi"); esito("ricevo: «Chiudi» chiude la finestra", aspetta(lambda: not riceve(), 10))
 
 
 def prova():
-    da_capo()
-    for passo in richiesta, riduce, permessi, chat, due, resta:
-        try: passo()
-        except Exception:
-            traceback.print_exc(file=sys.stdout); esito(f"ricevo: {passo.__name__} arriva in fondo", False, "interrotto")
-            qui.foto(f"ricevo-errore-{passo.__name__}")
-            if DUE: base.la.foto(f"ricevo-errore-{passo.__name__}-di-la")
+    """Sul Mac i nomi si accendono una volta per programma e non si spengono più. mani.albero() li spegne e li riaccende a chi ha pochi pezzi, come una finestra appena aperta e quasi la striscia,
+    e li legge senza aspettare che tornino; l'app per Intel fino al 30/12/2026 lì cadeva. Così però li dicono solo le finestre già aperte alla prima lettura."""
+    if MAC: metti = mani.AS.AXUIElementSetAttributeValue; mani.AS.AXUIElementSetAttributeValue = lambda e, nome, v: (nome, v) != ("AXEnhancedUserInterface", False) and metti(e, nome, v)
+    try:
+        da_capo()
+        for passo in richiesta, riduce, permessi, chat, due, resta:
+            try: passo()
+            except Exception:
+                traceback.print_exc(file=sys.stdout); esito(f"ricevo: {passo.__name__} arriva in fondo", False, "interrotto")
+                qui.foto(f"ricevo-errore-{passo.__name__}")
+                if DUE: base.la.foto(f"ricevo-errore-{passo.__name__}-di-la")
+    finally:
+        if MAC: mani.AS.AXUIElementSetAttributeValue = metti

@@ -116,11 +116,12 @@ def misure():
         if menu:
             if larga == 440: qui.ritrai("principale-07-raccolte", f)
             qui.tasto("Escape")
-    minima = lambda: vicino(dove(f)[2:], (440, 520), 12)
+    alta = 554 if MAC else 520  # sul Mac la barra che tiene in riga i tre pulsanti aggiunge 34 punti
+    minima = lambda: vicino(dove(f)[2:], (440, alta), 12)
     qui.misura(f, 40, 50, 1000, 700); x, y, w, h = dove(f); trascina(x + w - 3, y + h - 3, -800, -600)
-    esito("principale: tirando l'angolo si stringe fino a 440 per 520", minima(), dove(f))
-    qui.misura(f, 40, 50, 300, 300); esito("principale: sotto 440 per 520 non si va", minima(), dove(f))
-    qui.misura(f, 40, 50, 440, 520); no = fuori(f, *COMANDI); qui.ritrai("principale-08-minima", f)
+    esito(f"principale: tirando l'angolo si stringe fino a 440 per {alta}", minima(), dove(f))
+    qui.misura(f, 40, 50, 300, 300); esito(f"principale: sotto 440 per {alta} non si va", minima(), dove(f))
+    qui.misura(f, 40, 50, 440, alta); no = fuori(f, *COMANDI); qui.ritrai("principale-08-minima", f)
     if no: qui.rotella(260, 500, -6); no = fuori(f, *no)  # con un avviso in cima, le raccolte cominciano più giù
     esito("principale: alla misura minima si arriva a tutti i comandi", not no, no)
 
@@ -194,7 +195,8 @@ def a_mano():
 
 def scheda():
     """Il menu di un computer, il nome che gli si dà e la ricerca per nome."""
-    f, pc = con_un_computer(); esito("principale: riaperta, il computer è ancora nei recenti", pc, pc)
+    f, pc = con_un_computer()
+    if not esito("principale: riaperta, il computer è ancora nei recenti", pc, pc): return qui.foto("principale-18-senza-computer")
     c_e = lambda: dopo(f, "Altro su ") == pc
     qui.premi(f, f"Altro su {pc}"); time.sleep(.5); no = fuori(f, *VOCI)
     esito("principale: i tre puntini aprono il menu con tutte le voci", not no, no); qui.ritrai("principale-18-menu", f); qui.tasto("Escape")
@@ -214,6 +216,7 @@ def scheda():
 def raccolte():
     """Preferiti, elenco e riquadri, togliere un computer e ripensarci."""
     f, pc = con_un_computer()
+    if not pc: raise LookupError("nei recenti non c'è nessun computer")
     c_e = lambda: dopo(f, "Altro su ") == pc
     preferito = lambda: re.search(r"fav = \[[^\]]*127\.0\.0\.1", leggi(LOCALI))
     def voce(nome): return qui.premi(f, f"Altro su {pc}") and qui.premi(f, nome)
@@ -224,7 +227,7 @@ def raccolte():
     r = vista("Elenco"); esito("principale: a elenco è una riga con l'indirizzo", r and r[0] < 70 and r[1], r); qui.ritrai("principale-23-elenco", f)
     r = vista("Riquadri"); esito("principale: a riquadri torna grande", r and r[0] > 100 and not r[1], r)
     # sparisce subito, ma si cancella davvero dopo 6 secondi: intanto c'è «Annulla»
-    voce("Togli dai recenti"); qui.premi(f, "Annulla"); time.sleep(7); esito("principale: tolto e ripreso con Annulla, resta", c_e() and SCHEDA.exists())
+    va = voce("Togli dai recenti") and qui.premi(f, "Annulla"); time.sleep(7); esito("principale: tolto e ripreso con Annulla, resta", va and c_e() and SCHEDA.exists())
     voce("Togli dai recenti"); qui.ritrai("principale-24-tolto", f)
     esito("principale: tolto dai recenti si dimentica davvero", aspetta(lambda: not c_e() and not SCHEDA.exists(), 15))
 

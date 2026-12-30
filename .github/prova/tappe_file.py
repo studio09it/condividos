@@ -167,10 +167,12 @@ def chiudi(fin): qui.chiudi(fin) if MAC else premi(fin, "Chiudi")  # sul Mac il 
 def chiusa(): return aspetta(lambda: not qui.finestra("Scambia file"), 8)
 def pronta():
     """Si riparte sempre da qui: finestra davanti e larga, niente nella coda, aperte le due cartelle della prova."""
-    fin = qui.finestra("Scambia file") or collega("--file-transfer")
+    fin = qui.finestra("Scambia file")
+    if not (fin and aspetta(lambda: cartella(fin, "la"), 8)): apri_app(); fin = collega("--file-transfer")  # sparita, o rimasta senza collegamento: l'app da capo
     if not fin: raise LookupError("la finestra dei file non si apre")
     avanti(fin)
-    if (fin["w"], fin["h"]) != MISURA[2:]: qui.misura(fin, *MISURA)
+    if (fin["w"], fin["h"]) != MISURA[2:]:
+        for _ in range(1 + MAC): qui.misura(fin, *MISURA)  # coi nomi accesi il Mac, se cambia la grandezza, la lascia dov'era: ci va la seconda volta
     s = scritte(fin); resto = next((n for n in ("Togli dall'elenco", "Togli", "Annulla") if n in s), None)
     if resto: premi(fin, resto)
     for lato, d in DOVE.items():
@@ -208,6 +210,7 @@ def navigazione(fin):
 def elenco_e_ricerca(fin):
     ci = {l: {n for n in disco(l) if "/" not in n} - {NASCOSTO} for l in DOVE}
     for l in DOVE: visti = set(elenco(fin, l)); esito(f"file: si vede quello che c'è sul disco, senza i nascosti ({DETTO[l]})", visti == ci[l], visti ^ ci[l])
+    scegli(fin, "qui", "carte")  # sul Mac, chiusa una finestrella dove si scriveva, la tastiera torna alla finestra solo con un clic: Esc non arriverebbe
     qui.clic(*righe(fin, "qui", "carte")[0], True); esito("file: il tasto destro dice cosa si può fare", frase(fin, "Apri carte", "Invia", "Rinomina", "Elimina…")); qui.tasto("Escape")
 
     for detto, attesi in (("mostra i file nascosti", ci["la"] | {NASCOSTO}), ("li nasconde di nuovo", ci["la"])):
@@ -224,8 +227,9 @@ def elenco_e_ricerca(fin):
     premi(fin, "Cerca in questa cartella", "qui"); qui.scrivi("con spazi")
     esito("file: cerca nella cartella", aspetta(lambda: list(elenco(fin, "qui")) == ["nota con spazi.txt"], 5)); qui.ritrai("file-06-cerca", fin)
     qui.tasto("Escape"); qui.scrivi("zzz"); esito("file: se non trova niente lo dice", frase(fin, "Nessun file si chiama così"))
-    qui.tasto("Escape"); qui.tasto("Escape"); qui.tasto(TUTTO)  # il primo svuota, il secondo chiude: poi la tastiera è dell'elenco
-    esito("file: chiusa la ricerca torna tutto, e dalla tastiera si sceglie tutto", frase(fin, f"Invia, {len(ci['qui'])}") and set(elenco(fin, "qui")) == ci["qui"])
+    qui.tasto("Escape"); qui.tasto("Escape"); esito("file: chiusa la ricerca torna tutto", aspetta(lambda: set(elenco(fin, "qui")) == ci["qui"], 5))  # il primo svuota, il secondo chiude
+    qui.tasto(TUTTO); esito("file: chiusa la ricerca la tastiera è dell'elenco, e sceglie tutto", frase(fin, f"Invia, {len(ci['qui'])}"))
+    qui.tasto("Escape")  # sul Mac cmd resta premuto fino al prossimo tasto semplice: il clic dopo aggiungerebbe invece di scegliere
 
 
 def manda_e_ricevi(fin):

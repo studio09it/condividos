@@ -63,8 +63,8 @@ def principale(secondi=60):
 
 
 def installatore(secondi=60):
-    """La finestra di installazione, già disegnata; None se non arriva."""
-    f = qui.finestra(" - Install", secondi)
+    """La finestra di installazione, già disegnata; None se non arriva. Si intitola «Installazione - CondividOS»; fino al 30/12/2026 «CondividOS - Install»."""
+    f = qui.finestra("Install", secondi)
     if f: qui.aspetta_nome(f, "Installa CondividOS", 30); davanti(f)
     return f
 
@@ -144,7 +144,7 @@ def cartella_scelta():
     dove = SCELTA; dove.mkdir(parents=True, exist_ok=True); (dove / "da tenere.txt").write_text("prova")
     f = riparti(); qui.premi(f, "Opzioni"); time.sleep(1); qui.ritrai("installazione-06-opzioni", f)
     qui.misura(f, 30, 40, 460, 760); qui.ritrai("installazione-07-stretta", f); no = fuori(f, "Installa", "Usa senza installare", "Opzioni", "Cambia, Cartella")
-    esito("installazione: stretta a 460 ha ancora tutti i comandi", not no, no)
+    w = ora(f)["w"]; esito("installazione: stretta a 460 ha ancora tutti i comandi", w == 460 and not no, (w, no))
     qui.misura(f, 30, 40, 860, 900); c, s = cartella(f), [accesa(f, n) for n in (MENU, ICONA, STAMPANTE)]
     esito("installazione: propone la cartella dei programmi", c == SOLITA, c)
     esito("installazione: di suo mette menu Start e icona, non la stampante", s == [True, True, False], s)
@@ -168,8 +168,13 @@ def cartella_scelta():
 
 
 def stessa_versione():
-    avvia(SETUP); p = principale(); n = set(qui.testo(p).split("\n")) & {"Installa", "Aggiorna"}; qui.ritrai("installazione-13-gia-installata", p)
-    esito("installazione: con la stessa versione già installata il file del sito si apre e non propone niente", not n, (n, percorso(p)))
+    """Chi riapre il file scaricato e ha già il programma deve trovare quello: a una copia il servizio non risponde, e direbbe «Non sei in linea»."""
+    dove = SCELTA / "CondividOS.exe"; avvia(SETUP); p = principale(); n = set(qui.testo(p).split("\n")) & {"Installa", "Aggiorna"}
+    esito("installazione: riaprendo il file del sito si apre il programma che c'è già", p and percorso(p) == dove and not n, (p and percorso(p), n))
+    va = qui.aspetta_nome(p, "Copia la password, ", parte=True); qui.ritrai("installazione-13-gia-installata", p)  # quella la dà il servizio, che c'è
+    esito("installazione: riaprendo il file del sito c'è la password", va, [r for r in ("Non sei in linea", "In preparazione", "Controlla Internet") if r in qui.testo(p)])
+    qui.misura(p, 200, 150, 1000, 680); avvia(SETUP); time.sleep(10); ff = [f for f in qui.finestre() if f["titolo"] == "CondividOS" and f["w"] > 300]
+    esito("installazione: riaprendolo ancora la finestra resta una, quella di prima", [f["id"] for f in ff] == [p["id"]], ff)
 
 
 def cartella_solita():

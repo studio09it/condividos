@@ -69,12 +69,14 @@ def finita(p):
     return f" {p} " not in r if WIN else r.strip()[:1] in ("", "Z")
 
 
-def pronta():
-    """La shell esegue quello che si scrive: va nella cartella della prova e ci lascia un segno. Appena aperta può metterci un po'."""
+def pronta(f=None):
+    """La shell esegue quello che si scrive: va nella cartella della prova e ci lascia un segno. Appena aperta può metterci un po'.
+    Con [f], se non arriva niente, clicca nel terminale: sul Mac può non avere ancora la tastiera, e non deve cadere anche tutto il resto."""
     (LAVORO / "pronta.txt").unlink(missing_ok=True)
     for _ in range(3):
         comando(f'cd "{LAVORO}"'); comando("echo pronta > pronta.txt")
         if aspetta(lambda: letto("pronta") == "pronta", 8): return True
+        if f: in_mezzo(f)
 
 
 def schede(f):
@@ -106,8 +108,8 @@ def comandi():
 
 
 def piu_schede():
-    f = apri("--terminal"); pronta(); prima = shell("prima"); qui.premi(f, "Nuova scheda"); time.sleep(3)
-    pronta(); seconda = shell("seconda"); nomi = schede(f); qui.ritrai("terminale-04-due-schede", f)
+    f = apri("--terminal"); pronta(f); prima = shell("prima"); qui.premi(f, "Nuova scheda"); time.sleep(3)
+    pronta(f); seconda = shell("seconda"); nomi = schede(f); qui.ritrai("terminale-04-due-schede", f)
     if not esito("terminale: il + apre un'altra scheda con un'altra shell", len(nomi) == 2 and prima and seconda not in (0, prima), (nomi, prima, seconda)): return
     qui.premi(f, nomi[0]); time.sleep(1); s = shell("tornata"); t = ora(f)["titolo"]
     esito("terminale: un clic su una scheda riporta alla sua shell", s == prima, (prima, s))
@@ -126,9 +128,9 @@ def piu_schede():
 
 
 def resta_aperto():
-    f = apri("--terminal"); pronta(); prima = shell("lasciata"); qui.premi(f, TIENI); time.sleep(1); qui.ritrai("terminale-07-tieni-aperto", f); via = chiudi(f); time.sleep(3)
+    f = apri("--terminal"); pronta(f); prima = shell("lasciata"); qui.premi(f, TIENI); time.sleep(1); qui.ritrai("terminale-07-tieni-aperto", f); via = chiudi(f); time.sleep(3)
     esito("terminale: con «Tieni aperto» la finestra si chiude e la shell no", via and prima and not finita(prima), (via, prima))
-    f = apri("--terminal"); pronta(); s = shell("ritrovata"); qui.ritrai("terminale-08-ritrovato", f)
+    f = apri("--terminal"); pronta(f); s = shell("ritrovata"); qui.ritrai("terminale-08-ritrovato", f)
     esito("terminale: ricollegandosi si ritrova la stessa shell", prima and s == prima, (prima, s))
     qui.premi(f, TIENI); time.sleep(1); chiudi(f)
     esito("terminale: spento «Tieni aperto» la shell finisce", s and aspetta(lambda: finita(s), 15), s)
@@ -193,14 +195,15 @@ def sito_spento():
     di_la, di_qui = libere(2); spegni = accendi(di_la); f = apri("--port-forward"); riga = f"arriva a {IP}, porta {di_la}"
     aggiungi(f, di_qui, di_la, IP); esito("terminale: il tunnel verso un indirizzo dice dove arriva", qui.aspetta_nome(f, riga, 8), riga)
     esito("terminale: il tunnel verso un indirizzo funziona", arriva(di_qui))
-    prima = set(qui.testo(f).split("\n")); spegni(); aspetta(lambda: not porta(di_la), 10)
+    spegni(); aspetta(lambda: not porta(di_la), 10)
     aspetta(lambda: scarica(di_qui), .1)  # una richiesta sola, che non può riuscire
-    nuove = aspetta(lambda: [r for r in qui.testo(f).split("\n") if r and r not in prima], 15) or []; qui.ritrai("terminale-15-servizio-spento", f)
-    esito("terminale: se di là il sito è spento la finestra lo dice", nuove, nuove)
-    esito("terminale: quell'avviso è in italiano", nuove and "Failed" not in " ".join(nuove))
-    b = next((p for p in qui.pezzi(f) if p["nome"] == "Chiudi" and p["y"] > ora(f)["y"] + 44), None)  # nei primi 44 c'è il «Chiudi» della finestra
+    suo = lambda: next((p for p in qui.pezzi(f) if p["nome"] == "Chiudi" and p["y"] > ora(f)["y"] + 44), None)  # il pulsante dell'avviso: nei primi 44 c'è quello della finestra
+    b = aspetta(suo, 15); qui.ritrai("terminale-15-servizio-spento", f)
+    esito("terminale: se di là il sito è spento la finestra lo dice", b)
+    avviso = next((r for r in qui.testo(f).split("\n") if str(di_la) in r and r != riga), "")  # nomina la porta che non risponde
+    if esito("terminale: quell'avviso lo legge anche un lettore di schermo", avviso, avviso): esito("terminale: quell'avviso è in italiano", "Failed" not in avviso, avviso)
     if b: qui.clic(b["x"] + b["w"] // 2, b["y"] + b["h"] // 2); time.sleep(1)
-    esito("terminale: chiuso l'avviso il tunnel resta nell'elenco", qui.trova(f, riga) and not set(nuove) & set(qui.testo(f).split("\n")))
+    esito("terminale: chiuso l'avviso il tunnel resta nell'elenco", b and qui.trova(f, riga) and not suo())
     qui.premi(f, "Togli questo tunnel"); chiudi(f)  # l'elenco è ricordato: chi viene dopo lo ritroverebbe
 
 

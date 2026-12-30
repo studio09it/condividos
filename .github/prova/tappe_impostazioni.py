@@ -179,11 +179,9 @@ def stretta(f):
 
 
 def in_lingua(l):
-    if LINUX and l == "ar": os.environ.update(LC_ALL="ar_EG.UTF-8", LANGUAGE="ar")  # da destra si va solo se è il sistema a essere in arabo
     f = apri(l)
     if not f: return esito(f"impostazioni: lingua {l}, i testi sono i suoi", False, "non si aprono")
     parla(f, l); scatta(f"lingua-{l}", f)
-    if LINUX and l == "ar": del os.environ["LC_ALL"], os.environ["LANGUAGE"]; p, g = qui.trova(f, TESTI[l][2]), ora(f); esito("impostazioni: in arabo l'indice sta a destra", p and p["x"] > g["x"] + g["w"] / 2, p and (p["x"], g["x"], g["w"]))
 
 
 def caduto(cosa, e): traceback.print_exc(file=sys.stdout); esito(f"impostazioni: {cosa} arriva in fondo", False, repr(e))

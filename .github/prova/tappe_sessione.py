@@ -18,7 +18,7 @@ def nomi(f): return set(qui.testo(f).split("\n"))
 
 def collegata(n):
     """Dai nomi [n]: la barra si legge, aperta o chiusa, e sull'immagine non c'è il pannello di chi aspetta o è caduto."""
-    return bool(n & {"Scollega", "Mostra i comandi"}) and not n & {"Annulla", "Riprova", "Riprova ora"}
+    return bool(n & {"Scollega", "Mostra i comandi"}) and not n & {"Annulla", "Riprova", "Riprova ora", "Collegato, aspetto l'immagine"}
 
 
 def salvato(chiave, valore):
@@ -127,7 +127,8 @@ def apri():
     qui.muovi(2, 300)  # sopra l'immagine la barra si chiude da sola in 5 secondi, e su Windows e Mac il puntatore tornerebbe addosso alla prova
     s = collega()
     if not s or not aspetta(lambda: collegata(nomi(s)), 30): return s
-    qui.davanti(s); qui.misura(s, *POSTO); via(s)
+    qui.davanti(s); qui.misura(s, *POSTO); MAC and qui.misura(s, *POSTO)  # coi nomi accesi il Mac, se cambia la grandezza, la lascia dov'era: ci va la seconda volta
+    via(s)
     qui.premi(s, "Usa" if DUE else "Guarda")
     if "Tieni aperta la barra" in nomi(s): qui.premi(s, "Tieni aperta la barra")  # la volta dopo è già fissata
     qui.muovi(2, 300); time.sleep(1)
@@ -198,27 +199,31 @@ def copia_incolla(p, s):
     if not DUE: return
     qua = os.environ["DISPLAY"]
     for verso, da, a in (("da qui a là", qua, ":98"), ("da là a qui", ":98", qua)):
-        testo, letti = f"Appunti {verso}: così è\nseconda riga, 100% £", []; appunti(da, testo)
-        esito(f"sessione: gli appunti vanno {verso}", aspetta(lambda: letti.append(appunti(a)) or letti[-1] == testo, 12), repr(letti[-1:]))
+        testo, letti = f"Appunti {verso}: così è\nseconda riga, 100% £", []
+        time.sleep(2); appunti(da, testo)  # non appena ha finito l'altro verso: lì l'app ha appena scritto, e il 30/12 una copia fatta in quel momento si è persa
+        va = aspetta(lambda: letti.append(appunti(a)) or letti[-1] == testo, 12)
+        esito(f"sessione: gli appunti vanno {verso}", va, (letti[-1:], "in partenza", aspetta(lambda: [appunti(da)], 2)))
 
 
 def chat(p, s):
-    # il campo si preme accanto a «Invia»: sul Mac i campi di testo non dicono il loro nome
-    qui.premi(s, "Chat"); qui.premi(s, "Invia", dx=-60); qui.scrivi("ciao da qui"); qui.tasto("Return")
+    # il campo si preme accanto a «Invia»: sul Mac i campi di testo non dicono il loro nome. Due volte la stessa frase: lì il 30/12 una lettera si è persa per strada
+    qui.premi(s, "Chat"); qui.premi(s, "Invia", dx=-60); qui.scrivi("ciao da qui, ciao da qui"); qui.tasto("Return")
     c = aspetta(lambda: chi_riceve(p), 15); va = c and base.la.aspetta_nome(c, "ciao da qui", 15, parte=True)
     base.la.ritrai("sessione-11-chat-di-la", c); esito("sessione: il messaggio della chat arriva a chi riceve", va, c and (c["w"], c["h"]))
-    base.la.premi(c, "Invia", dx=-60); base.la.scrivi("ciao da là"); base.la.premi(c, "Invia"); qui.davanti(s)
-    va = qui.aspetta_nome(s, "ciao da là", 15, parte=True); qui.ritrai("sessione-12-chat", s); esito("sessione: la risposta arriva qui", va)
-    if not DUE: qui.misura(s, 40, 86, s["w"], s["h"])  # se no la finestra di chi riceve, che sta sopra a tutte, copre la ×
+    base.la.premi(c, "Invia", dx=-60); base.la.scrivi("ciao da là, ciao da là"); base.la.premi(c, "Invia"); qui.davanti(s)
+    va = qui.aspetta_nome(s, "ciao da là", 15, parte=True); qui.ritrai("sessione-12-chat", s); esito("sessione: la risposta arriva qui", va, va and repr(va["nome"] or va["valore"]))
     qui.premi(s, "Chiudi la chat"); esito("sessione: la chat si chiude", aspetta(lambda: "Invia" not in nomi(s), 5))
 
 
-def misure(p, s):
-    f = ora(s)
-    qui.premi(s, "Schermo intero"); va = aspetta(lambda: ora(s)["w"] >= 1600 and ora(s)["h"] > f["h"] + 200, 8); time.sleep(1)
+def schermo_intero(p, s):
+    f = ora(s)  # sul Mac il passaggio può durare tanto, e intanto la finestra manca dall'elenco
+    qui.premi(s, "Schermo intero"); va = aspetta(lambda: ora(s)["w"] >= 1600 and ora(s)["h"] > f["h"] + 200); time.sleep(1)
     qui.ritrai("sessione-13-schermo-intero", s); esito("sessione: lo schermo intero riempie lo schermo", va, ora(s))
-    qui.premi(s, "Esci da schermo intero"); va = aspetta(lambda: all(abs(ora(s)[k] - f[k]) < 20 for k in "xywh"), 8); time.sleep(1)
-    esito("sessione: dallo schermo intero si torna alla finestra di prima", va, ora(s))
+    torna = ora(s) and qui.premi(s, "Esci da schermo intero") and aspetta(lambda: all(abs(ora(s)[k] - f[k]) < 20 for k in "xywh")); time.sleep(1)
+    esito("sessione: dallo schermo intero si torna alla finestra di prima", va and torna, ora(s))
+
+
+def misure(p, s):
     qui.premi(s, "Nascondi la barra"); time.sleep(1); n = nomi(s)
     qui.ritrai("sessione-14-barra-nascosta", s); esito("sessione: la barra si nasconde", "Mostra i comandi" in n and "Scollega" not in n)
     qui.premi(s, "Mostra i comandi"); esito("sessione: la barra torna", qui.aspetta_nome(s, "Scollega", 5))
@@ -263,9 +268,10 @@ def prova():
     if DUE:  # la stessa tastiera italiana di qua e di là
         for d in (os.environ["DISPLAY"], ":98"): subprocess.run(["setxkbmap", "-display", d, "it"], timeout=10)
     p = s = None
-    for passo in (aperta, menu_in_barra, scelte, tastiera, copia_incolla, chat, misure, caduta, chiusura):
+    for passo in (aperta, menu_in_barra, scelte, tastiera, copia_incolla, chat, schermo_intero, misure, caduta, chiusura):
         try:
-            if not (p and ora(p)): p = apri_app()
+            if not (p and ora(p)) or s and not ora(s):  # una delle due è sparita: da capo, senza ricordarsi che era a schermo intero
+                p, s = apri_app(), None; (CONF / "peers" / f"{IP}.toml").unlink(missing_ok=True)
             s = pronta(s); passo(p, s)
         except Exception:
             traceback.print_exc(file=sys.stdout); esito(f"sessione: {passo.__name__} arriva in fondo", False, "interrotto")

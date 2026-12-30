@@ -100,8 +100,9 @@ def trascina(x, y, dx, dy):
 
 def stringi(cosa, f):
     a = ora(f); qui.davanti(f); trascina(a["x"] + a["w"] - 3, a["y"] + a["h"] - 3, -900, -700); b = ora(f)
-    esito(f"mac: {cosa}, tirando l'angolo si ferma a 440 per 520", vicino(b, (a["x"], a["y"], 440, 520)), posto(b))
-    vicino(b, (a["x"], a["y"], 440, 520)) or metti(f, a["x"], a["y"], 440, 520)  # il resto si guarda stretto comunque
+    minima = a["x"], a["y"], 440, 554  # 520 più la barra strumenti vuota, che tiene in riga i tre pulsanti
+    esito(f"mac: {cosa}, tirando l'angolo si ferma a 440 per 554", vicino(b, minima), posto(b))
+    vicino(b, minima) or metti(f, *minima)  # il resto si guarda stretto comunque
 
 
 def scorciatoia(t): qui.tasto(t); qui.tasto("Escape")  # senza un tasto semplice dopo, per il Mac ctrl e cmd restano premuti: il clic seguente sarebbe un altro
@@ -177,12 +178,15 @@ def sessione():
     s = apri("--connect")
     if not esito("mac: si apre il collegamento", s): return
     metti(s, 100, 200, 1200, 700); qui.davanti(s)
+    aspetta(lambda: parla(s) and not qui.trova(s, "Collegamento a ", parte=True), 40)  # finché non arriva l'immagine il suo pannello copre la barra, e i clic li prende lui
     if qui.trova(s, "Mostra i comandi"): qui.premi(s, "Mostra i comandi")
     qui.premi(s, "Guarda"); qui.premi(s, "Tieni aperta la barra"); controlla("collegamento", s, 44); qui.ritrai("mac-06-collegamento", s); prima = posto(ora(s))
-    qui.premi(s, "Schermo intero"); va = aspetta(lambda: piena(s), 10); time.sleep(2); qui.ritrai("mac-07-collegamento-intero", s)
+    qui.premi(s, "Schermo intero"); va = aspetta(lambda: piena(s)); time.sleep(2); qui.ritrai("mac-07-collegamento-intero", s)
     esito("mac: il collegamento va a schermo intero, senza le schede", va and not any(q["nome"].startswith("Scollega, ") for q in qui.pezzi(s)), posto(ora(s)))
-    qui.premi(s, "Esci da schermo intero"); va = aspetta(lambda: vicino(ora(s), prima), 10); time.sleep(1.5); qui.ritrai("mac-08-collegamento-dopo", s)
-    esito("mac: dallo schermo intero il collegamento torna alla finestra di prima", va, (prima, posto(ora(s)))); controlla("collegamento dopo lo schermo intero", s, 44)
+    va = va and qui.premi(s, "Esci da schermo intero") and aspetta(lambda: vicino(ora(s), prima)); time.sleep(1.5); qui.ritrai("mac-08-collegamento-dopo", s)
+    esito("mac: dallo schermo intero il collegamento torna alla finestra di prima", va, (prima, posto(ora(s))))
+    if not ora(s): return chiudi_app()  # rimasta a metà fra la finestra e lo schermo intero: il passo dopo riparte da capo
+    controlla("collegamento dopo lo schermo intero", s, 44)
     preme(s, 0); esito("mac: il pulsante rosso chiude il collegamento", aspetta(lambda: not ora(s), 10))
 
 
@@ -257,10 +261,10 @@ def permessi():
         esito("mac: dal disco, la prima volta chiede tre permessi", va and len(n) == 3, n); preme(f, 0); aspetta(lambda: finito(f), 15); comando("hdiutil", "detach", str(app.parent))
     f = con_open("/Applications/CondividOS.app"); va = qui.aspetta_nome(f, "Prepara questo Mac", 15); qui.ritrai("mac-20-prima-volta", f); n = passi(f)
     esito("mac: installata, chiede anche l'avvio automatico", va and len(n) == 4 and "Attiva, Avvio automatico" in n, n)
-    metti(f, 300, 150, 440, 520); qui.ritrai("mac-21-prima-volta-stretta", f); controlla("prima volta stretta", f)
+    metti(f, 300, 150, 440, 554); qui.ritrai("mac-21-prima-volta-stretta", f); controlla("prima volta stretta", f)
     qui.premi(f, "Lo faccio dopo"); va = qui.aspetta_nome(f, "Manca il permesso Registrazione schermo.", 10, parte=True); qui.ritrai("mac-22-avviso", f)
     esito("mac: rimandando resta un avviso con quello che manca", va and qui.trova(f, "Attivalo"))
-    prima = padroni(); qui.premi(f, "Attivalo"); nuovi = aspetta(lambda: padroni() - prima, 12); time.sleep(4); qui.foto("mac-23-richiesta")
+    prima = padroni(); qui.premi(f, "Attivalo"); nuovi = aspetta(lambda: padroni() - prima, 45); time.sleep(4); qui.foto("mac-23-richiesta")
     esito("mac: Attivalo fa comparire la richiesta di macOS", nuovi, padroni() - prima)
 
 
