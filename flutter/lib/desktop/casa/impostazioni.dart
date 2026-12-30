@@ -510,22 +510,22 @@ class _ImpostazioniState extends State<Impostazioni>
     final lati = w < 860 ? 16.0 : 32.0;
     final parti = <Widget>[];
     var daSbloccare = false;
-    void sezione(SezioneImp s) {
+    void sezione(SezioneImp s, {double sopra = 26}) {
       final chiusa = _bloccate && s.protetta && s.righe.any((r) => !r.libera);
-      if (chiusa && !altri && s.righe.any((r) => r.libera)) {
-        // sotto il lucchetto solo quello che è bloccato: le voci libere stanno
-        // in un riquadro loro, prima o dopo com'erano nella sezione
-        final prima = s.righe.first.libera;
-        for (final libere in [prima, !prima]) {
-          sezione(SezioneImp(
-              s.titolo, s.righe.where((r) => r.libera == libere).toList(),
-              protetta: !libere));
-        }
+      final libere = s.righe.where((r) => r.libera).toList();
+      if (chiusa && !altri && libere.isNotEmpty) {
+        // sotto il lucchetto solo quello che è bloccato: le voci libere hanno un
+        // riquadro loro, senza titolo, in cima alla pagina o appena sotto
+        final inCima = parti.isEmpty;
+        if (inCima) sezione(SezioneImp('', libere));
+        sezione(SezioneImp(s.titolo, s.righe.where((r) => !r.libera).toList(),
+            protetta: true));
+        if (!inCima) sezione(SezioneImp('', libere), sopra: 10);
         return;
       }
       daSbloccare |= chiusa;
       parti.add(Padding(
-          padding: const EdgeInsets.only(top: 26),
+          padding: EdgeInsets.only(top: sopra),
           child: RiquadroImp(s,
               ferma: altri || chiusa,
               lucchetto: chiusa && !altri,
