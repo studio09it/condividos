@@ -19,9 +19,13 @@ class RawKeyFocusScope extends StatelessWidget {
   final InputModel inputModel;
   final Widget child;
 
+  /// CondividOS: se risponde no, non si prende la tastiera da solo.
+  final bool Function()? autofocus;
+
   RawKeyFocusScope({
     this.focusNode,
     this.onFocusChange,
+    this.autofocus,
     required this.inputModel,
     required this.child,
   });
@@ -30,12 +34,13 @@ class RawKeyFocusScope extends StatelessWidget {
   Widget build(BuildContext context) {
     // https://github.com/flutter/flutter/issues/154053
     final useRawKeyEvents = isLinux && !isWeb;
+    final autofocus = this.autofocus?.call() ?? true;
     // FIXME: On Windows, `AltGr` will generate `Alt` and `Control` key events,
     // while `Alt` and `Control` are separated key events for en-US input method.
     return FocusScope(
-        autofocus: true,
+        autofocus: autofocus,
         child: Focus(
-            autofocus: true,
+            autofocus: autofocus,
             canRequestFocus: true,
             focusNode: focusNode,
             onFocusChange: onFocusChange,

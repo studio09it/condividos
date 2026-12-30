@@ -38,6 +38,11 @@ Widget pianoAccount(BuildContext context) => Obx(() {
       ]);
     });
 
+/// Sui computer l'avviso è una striscia sopra l'immagine (AvvisiSessione): i
+/// minuti che restano, 0 se non c'è niente da dire, [minutiLetti] se è già chiusa.
+final minutiInFine = 0.obs;
+const minutiLetti = -1;
+
 /// Nella sessione: un avviso quando restano 2 minuti gratuiti oggi (a zero conti chiude).
 /// Da cancellare alla fine della sessione.
 Timer avvisoMinutiFree() {
@@ -45,8 +50,20 @@ Timer avvisoMinutiFree() {
   late final Timer timer;
   Future<void> controlla() async {
     if (!await u.aggiornaConto()) return; // senza rete si riprova
-    if (u.piano.value != 'free') return timer.cancel();
+    if (u.piano.value != 'free') {
+      minutiInFine.value = 0;
+      return timer.cancel();
+    }
     final resto = u.minutiFree.value * 60 - u.secondiUsati.value;
+    if (isDesktop) {
+      // la striscia resta, e scende da 2 a 1
+      if (resto > 120 || resto <= 0) {
+        minutiInFine.value = 0;
+      } else if (minutiInFine.value != minutiLetti) {
+        minutiInFine.value = (resto / 60).ceil();
+      }
+      return;
+    }
     if (resto > 120) return;
     timer.cancel();
     if (resto <= 0) return; // conti sta già chiudendo la sessione

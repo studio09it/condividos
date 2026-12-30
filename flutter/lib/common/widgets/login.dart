@@ -12,6 +12,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../common.dart';
 import '../../consts.dart';
+import '../../desktop/casa/finestrelle.dart' show Campo, CampoTesto, Sbaglio;
+import '../../desktop/casa/menu.dart' show dici, traduci;
 import './dialog.dart';
 import './oidc_auth_status.dart';
 
@@ -732,6 +734,17 @@ Future<bool?> _openLoginDialog() async {
     Timer(Duration(milliseconds: 100), () => userFocusNode..requestFocus());
   }
 
+  final dentro = gFFI.userModel.isLogin;
+  // su Windows il server proprio può stare nel nome del file
+  final proprio = isDesktop &&
+      (bind.mainGetOptionSync(key: 'custom-rendezvous-server').isNotEmpty ||
+          isWindows && (await bind.mainGetLicense()).isNotEmpty);
+  // CondividOS: gli stessi campi con l'aspetto nuovo, su computer
+  late final nome = Campo(translate('Username'),
+      testo: username, fuoco: userFocusNode);
+  late final parola =
+      Campo(translate('Password'), testo: password, segreto: true);
+
   String? usernameMsg;
   String? passwordMsg;
   var isInProgress = false;
@@ -860,7 +873,7 @@ Future<bool?> _openLoginDialog() async {
       } on RequestException catch (err) {
         passwordMsg = translate(err.cause);
       } catch (err) {
-        passwordMsg = "${translate("Unknown Error")}: $err";
+        passwordMsg = _senzaRete(err);
       }
       curOP.value = '';
       setState(() => isInProgress = false);
@@ -888,7 +901,8 @@ Future<bool?> _openLoginDialog() async {
                   onPressed: inProgress ? null : fetchLoginOptions,
                   child: Text(translate('Retry')),
                 ),
-                if (!inProgress)
+                // CondividOS: su computer niente testi tecnici
+                if (!inProgress && (!isDesktop || error is RequestException))
                   SelectableText(
                     error.toString(),
                     style: const TextStyle(fontSize: 11, color: Colors.red),
@@ -951,6 +965,51 @@ Future<bool?> _openLoginDialog() async {
           );
         });
 
+    if (isDesktop) {
+      final errore = usernameMsg ?? passwordMsg;
+      return CustomAlertDialog(
+        title: Text(translate('Login')),
+        // con un server proprio l'account è un'altra cosa
+        spiega: proprio
+            ? ''
+            : traduci(
+                'To connect to other computers you need an account. It is free: {} minutes a day.',
+                gFFI.userModel.minutiFree.value),
+        contentBoxConstraints:
+            const BoxConstraints(minWidth: 392, maxWidth: 392),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!hideAccountPasswordLogin) ...[
+              CampoTesto(nome,
+                  sbagliato: usernameMsg != null, invio: onLogin),
+              const SizedBox(height: 14),
+              CampoTesto(parola,
+                  sbagliato: passwordMsg != null &&
+                      passwordMsg != translate('I cannot connect'),
+                  invio: onLogin),
+            ],
+            if (errore != null) Sbaglio(errore).marginOnly(top: 14),
+            thirdAuthWidget(),
+          ],
+        ),
+        sinistra: (
+          translate('Create an account'),
+          () => launchUrl(
+              Uri.parse('https://condividos.com/area.html#registrati'))
+        ),
+        actions: [
+          dialogButton('Cancel', onPressed: onDialogCancel, isOutline: true),
+          if (!hideAccountPasswordLogin)
+            Obx(() => dialogButton('Login',
+                onPressed:
+                    curOP.value.isEmpty && !isInProgress ? onLogin : null)),
+        ],
+        onCancel: onDialogCancel,
+        onSubmit: hideAccountPasswordLogin ? null : onLogin,
+      );
+    }
+
     final title = Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1005,15 +1064,9 @@ Future<bool?> _openLoginDialog() async {
               onLogin: onLogin,
               userFocusNode: userFocusNode,
             ),
-          thirdAuthWidget(),
-          // Solo su computer: sui telefoni un link alla registrazione obbliga anche
+          // Il link alla registrazione c'è solo su computer: sui telefoni obbliga anche
           // a eliminare l'account dall'app (App Store 5.1.1(v)), arriva in Fase 2
-          if (isDesktop)
-            TextButton(
-              onPressed: () => launchUrl(
-                  Uri.parse('https://condividos.com/area.html#registrati')),
-              child: Text(translate('no-account-signup-tip')),
-            ).marginOnly(top: 8),
+          thirdAuthWidget(),
         ],
       ),
       onCancel: onDialogCancel,
@@ -1024,8 +1077,20 @@ Future<bool?> _openLoginDialog() async {
   if (res != null) {
     await UserModel.updateOtherModels();
   }
+  if (isDesktop && !dentro && gFFI.userModel.isLogin) {
+    dici(traduci('Hi {}, now you can connect',
+        gFFI.userModel.displayNameOrUserName));
+  }
 
   return res;
+}
+
+/// CondividOS: su computer il testo tecnico dell'errore resta nel registro.
+String _senzaRete(Object err) {
+  debugPrint('login: $err');
+  return isDesktop
+      ? translate('I cannot connect')
+      : "${translate("Unknown Error")}: $err";
 }
 
 Future<bool?> verificationCodeDialog(
@@ -1067,7 +1132,7 @@ Future<bool?> verificationCodeDialog(
       } on RequestException catch (err) {
         errorText = translate(err.cause);
       } catch (err) {
-        errorText = "${translate("Unknown Error")}: $err";
+        errorText = _senzaRete(err);
       }
 
       setState(() => isInProgress = false);

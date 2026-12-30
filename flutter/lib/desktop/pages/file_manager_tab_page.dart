@@ -6,6 +6,7 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/state_model.dart';
+import 'package:flutter_hbb/desktop/casa/schede.dart';
 import 'package:flutter_hbb/desktop/pages/file_manager_page.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/utils/multi_window_manager.dart';
@@ -36,6 +37,7 @@ class _FileManagerTabPageState extends State<FileManagerTabPage> {
           .setTitle(getWindowNameWithId(id));
     };
     tabController.onRemoved = (_, id) => onRemoveId(id);
+    apreProtezione(params['id']);
     tabController.add(TabInfo(
         key: params['id'],
         label: params['id'],
@@ -74,6 +76,7 @@ class _FileManagerTabPageState extends State<FileManagerTabPage> {
         final args = jsonDecode(call.arguments);
         final id = args['id'];
         windowOnTop(windowId());
+        apreProtezione(id);
         tabController.add(TabInfo(
             key: id,
             label: id,
@@ -112,13 +115,13 @@ class _FileManagerTabPageState extends State<FileManagerTabPage> {
   @override
   Widget build(BuildContext context) {
     final child = Scaffold(
-        backgroundColor: Theme.of(context).cardColor,
+        backgroundColor: Theme.of(context).colorScheme.background,
         body: DesktopTab(
           controller: tabController,
           onWindowCloseButton: handleWindowCloseButton,
-          tail: const AddButton(),
-          selectedBorderColor: MyTheme.accent,
-          labelGetter: DesktopTab.tablabelGetter,
+          barra: Schede(tabController,
+              chiudi: handleWindowCloseButton,
+              ffi: (key) => collegamento('ft_$key')),
         ));
     final tabWidget = isLinux
         ? buildVirtualWindowFrame(context, child)
@@ -140,6 +143,7 @@ class _FileManagerTabPageState extends State<FileManagerTabPage> {
   }
 
   void onRemoveId(String id) {
+    chiudeProtezione(id);
     if (tabController.state.value.tabs.isEmpty) {
       WindowController.fromWindowId(windowId()).close();
     }

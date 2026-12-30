@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/casa/collegarsi.dart';
+import 'package:flutter_hbb/desktop/casa/finestrelle_sessione.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
@@ -21,6 +23,13 @@ import '../../models/platform_model.dart';
 import 'address_book.dart';
 
 void clientClose(SessionID sessionId, FFI ffi) async {
+  if (isDesktop) {
+    final conNota = allowAskForNoteAtEndOfConnection(ffi, true);
+    if (!await ripensaScollega(ffi, conNota: conNota)) {
+      ffi.collegarsi.chiudi();
+    }
+    return;
+  }
   if (allowAskForNoteAtEndOfConnection(ffi, true)) {
     if (await showConnEndAuditDialogCloseCanceled(ffi: ffi)) {
       return;
@@ -897,6 +906,11 @@ class _PasswordWidgetState extends State<PasswordWidget> {
 
 void wrongPasswordDialog(SessionID sessionId,
     OverlayDialogManager dialogManager, type, title, text) {
+  final collega = diCollegamento(dialogManager);
+  if (collega != null) {
+    collega.password(sbagliata: true);
+    return;
+  }
   dialogManager.dismissAll();
   dialogManager.show((setState, close, context) {
     cancel() {
@@ -929,6 +943,8 @@ void wrongPasswordDialog(SessionID sessionId,
 
 void enterPasswordDialog(
     SessionID sessionId, OverlayDialogManager dialogManager) async {
+  final collega = diCollegamento(dialogManager);
+  if (collega != null) return collega.password();
   await _connectDialog(
     sessionId,
     dialogManager,
@@ -939,6 +955,8 @@ void enterPasswordDialog(
 void enterUserLoginDialog(SessionID sessionId,
     OverlayDialogManager dialogManager, String osAccountDescTip,
     {bool waitForAccept = false}) async {
+  final collega = diCollegamento(dialogManager);
+  if (collega != null) return collega.accountTerminale(aspetta: waitForAccept);
   await _connectDialog(
     sessionId,
     dialogManager,
@@ -951,6 +969,8 @@ void enterUserLoginDialog(SessionID sessionId,
 
 void enterUserLoginAndPasswordDialog(SessionID sessionId,
     OverlayDialogManager dialogManager, String osAccountDescTip) async {
+  final collega = diCollegamento(dialogManager);
+  if (collega != null) return collega.accountTerminale(password: true);
   await _connectDialog(
     sessionId,
     dialogManager,
@@ -1152,6 +1172,8 @@ _connectDialog(
 
 void showWaitUacDialog(
     SessionID sessionId, OverlayDialogManager dialogManager, String type) {
+  final collega = diCollegamento(dialogManager);
+  if (collega != null) return collega.aspettaSi();
   dialogManager.dismissAll();
   dialogManager.show(
       tag: '$sessionId-wait-uac',
@@ -1171,6 +1193,11 @@ void showWaitUacDialog(
 // Another username && password dialog?
 void showRequestElevationDialog(
     SessionID sessionId, OverlayDialogManager dialogManager) {
+  final collega = diCollegamento(dialogManager);
+  if (collega != null) {
+    permessi(collega.ffi);
+    return;
+  }
   RxString groupValue = ''.obs;
   RxString errUser = ''.obs;
   RxString errPwd = ''.obs;
@@ -1346,6 +1373,8 @@ void showOnBlockDialog(
   String text,
   OverlayDialogManager dialogManager,
 ) {
+  final collega = diCollegamento(dialogManager);
+  if (collega != null) return collega.protetta(type);
   if (dialogManager.existing('$sessionId-wait-uac') ||
       dialogManager.existing('$sessionId-request-elevation')) {
     return;
@@ -1372,6 +1401,8 @@ void showOnBlockDialog(
 
 void showElevationError(SessionID sessionId, String type, String title,
     String text, OverlayDialogManager dialogManager) {
+  final collega = diCollegamento(dialogManager);
+  if (collega != null) return collega.negato(text);
   dialogManager.show(tag: '$sessionId-$type', (setState, close, context) {
     void submit() {
       close();
@@ -1395,6 +1426,8 @@ void showElevationError(SessionID sessionId, String type, String title,
 
 void showWaitAcceptDialog(SessionID sessionId, String type, String title,
     String text, OverlayDialogManager dialogManager) {
+  final collega = diCollegamento(dialogManager);
+  if (collega != null) return collega.consenso();
   dialogManager.dismissAll();
   dialogManager.show((setState, close, context) {
     onCancel() {
@@ -1414,6 +1447,11 @@ void showWaitAcceptDialog(SessionID sessionId, String type, String title,
 
 void showRestartRemoteDevice(PeerInfo pi, String id, SessionID sessionId,
     OverlayDialogManager dialogManager) async {
+  final collega = diCollegamento(dialogManager);
+  if (collega != null) {
+    await riavvia(collega.ffi);
+    return;
+  }
   final res = await dialogManager
       .show<bool>((setState, close, context) => CustomAlertDialog(
             title: Row(children: [
@@ -1450,6 +1488,12 @@ showSetOSPassword(
   String? osPassword,
   Function()? closeCallback,
 ) async {
+  final collega = diCollegamento(dialogManager);
+  if (collega != null) {
+    await passwordDiSistema(collega.ffi, invia: login, salvata: osPassword);
+    closeCallback?.call();
+    return;
+  }
   final controller = TextEditingController();
   osPassword ??=
       await bind.sessionGetOption(sessionId: sessionId, arg: 'os-password') ??
@@ -1571,6 +1615,7 @@ Widget buildNoteTextField({
 }
 
 showAuditDialog(FFI ffi) async {
+  if (isDesktop) return nota(ffi);
   final controller = TextEditingController(
       text: bind.sessionGetLastAuditNote(sessionId: ffi.sessionId));
   ffi.dialogManager.show((setState, close, context) {
@@ -1630,6 +1675,54 @@ Future<bool> desktopTryShowTabAuditDialogCloseCancelled(
   }
 }
 
+Future<void> _updateAuditNoteByGuid(String auditGuid, String note) async {
+  debugPrint('Updating audit note for GUID: $auditGuid, note: $note');
+  try {
+    final apiServer = await bind.mainGetApiServer();
+    if (apiServer.isEmpty) {
+      debugPrint('API server is empty, cannot update audit note');
+      return;
+    }
+    final url = '$apiServer/api/audit';
+    var headers = getHttpHeaders();
+    headers['Content-Type'] = "application/json";
+    final body = jsonEncode({
+      'guid': auditGuid,
+      'note': note,
+    });
+
+    final response = await http.put(
+      Uri.parse(url),
+      headers: headers,
+      body: body,
+    );
+
+    if (response.statusCode == 200) {
+      debugPrint('Successfully updated audit note for GUID: $auditGuid');
+    } else {
+      debugPrint(
+          'Failed to update audit note. Status: ${response.statusCode}, Body: ${response.body}');
+    }
+  } catch (e) {
+    debugPrint('Error updating audit note: $e');
+  }
+}
+
+/// La nota di fine collegamento, se c'è, e se chiederla ancora (null: è deciso).
+Future<void> salvaNotaFinale(FFI ffi, String nota, bool? chiedi) async {
+  if (nota.isNotEmpty) {
+    await _updateAuditNoteByGuid(
+            bind.sessionGetAuditGuid(sessionId: ffi.sessionId), nota)
+        .timeout(const Duration(seconds: 6), onTimeout: () {
+      debugPrint('updateAuditNoteByGuid timeout after 6s');
+    });
+  }
+  if (chiedi != null) {
+    await mainSetLocalBoolOption(
+        kOptionAllowAskForNoteAtEndOfConnection, chiedi);
+  }
+}
+
 // return value:
 //  true: return
 //  false: go on
@@ -1657,40 +1750,11 @@ Future<bool?> _showConnEndAuditDialogCloseCanceled({
   if (!showDialog) {
     return false;
   }
+  // sui computer quello che va storto lo dice il pannello del collegarsi, che ha
+  // già il posto per la nota: qui si arriva solo chiudendo, e se ci si ripensa
+  // quello che c'era deve restare
+  if (isDesktop) return ripensaScollega(ffi);
   ffi.dialogManager.dismissAll();
-
-  Future<void> updateAuditNoteByGuid(String auditGuid, String note) async {
-    debugPrint('Updating audit note for GUID: $auditGuid, note: $note');
-    try {
-      final apiServer = await bind.mainGetApiServer();
-      if (apiServer.isEmpty) {
-        debugPrint('API server is empty, cannot update audit note');
-        return;
-      }
-      final url = '$apiServer/api/audit';
-      var headers = getHttpHeaders();
-      headers['Content-Type'] = "application/json";
-      final body = jsonEncode({
-        'guid': auditGuid,
-        'note': note,
-      });
-
-      final response = await http.put(
-        Uri.parse(url),
-        headers: headers,
-        body: body,
-      );
-
-      if (response.statusCode == 200) {
-        debugPrint('Successfully updated audit note for GUID: $auditGuid');
-      } else {
-        debugPrint(
-            'Failed to update audit note. Status: ${response.statusCode}, Body: ${response.body}');
-      }
-    } catch (e) {
-      debugPrint('Error updating audit note: $e');
-    }
-  }
 
   final controller = TextEditingController();
   bool askForNote =
@@ -1708,19 +1772,8 @@ Future<bool?> _showConnEndAuditDialogCloseCanceled({
       setState(() {
         isInProgress = true;
       });
-      var text = controller.text;
-      if (text.isNotEmpty) {
-        await updateAuditNoteByGuid(
-                bind.sessionGetAuditGuid(sessionId: ffi.sessionId), text)
-            .timeout(const Duration(seconds: 6), onTimeout: () {
-          debugPrint('updateAuditNoteByGuid timeout after 6s');
-        });
-      }
-      // Save the "ask for note" preference
-      if (!isOptFixed) {
-        await mainSetLocalBoolOption(
-            kOptionAllowAskForNoteAtEndOfConnection, askForNote);
-      }
+      await salvaNotaFinale(
+          ffi, controller.text, isOptFixed ? null : askForNote);
     }
 
     submit() async {
@@ -1818,6 +1871,11 @@ Future<bool?> _showConnEndAuditDialogCloseCanceled({
 
 void showConfirmSwitchSidesDialog(
     SessionID sessionId, String id, OverlayDialogManager dialogManager) async {
+  final collega = diCollegamento(dialogManager);
+  if (collega != null) {
+    invertiRuoli(collega.ffi);
+    return;
+  }
   dialogManager.show((setState, close, context) {
     submit() async {
       await bind.sessionSwitchSides(sessionId: sessionId);
@@ -2358,8 +2416,10 @@ void change2fa({Function()? callback}) async {
   });
 }
 
-void enter2FaDialog(
-    SessionID sessionId, OverlayDialogManager dialogManager) async {
+void enter2FaDialog(SessionID sessionId, OverlayDialogManager dialogManager,
+    {bool sbagliato = false}) async {
+  final collega = diCollegamento(dialogManager);
+  if (collega != null) return collega.codice(sbagliato: sbagliato);
   final controller = TextEditingController();
   final RxBool submitReady = false.obs;
   final RxBool trustThisDevice = false.obs;
@@ -2432,6 +2492,8 @@ void showWindowsSessionsDialog(
     SessionID sessionId,
     String peerId,
     String sessions) {
+  final collega = diCollegamento(dialogManager);
+  if (collega != null) return collega.persone(sessions);
   List<dynamic> sessionsList = [];
   try {
     sessionsList = json.decode(sessions);

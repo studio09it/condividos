@@ -17,6 +17,10 @@ import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import '../../common/shared_state.dart';
 import '../../utils/image.dart';
+import '../casa/avvisi_sessione.dart';
+import '../casa/barra_sessione.dart';
+import '../casa/collegarsi.dart';
+import '../casa/intorno_sessione.dart';
 import '../widgets/remote_toolbar.dart';
 import '../widgets/kb_layout_type_chooser.dart';
 import '../widgets/tabbar_widget.dart';
@@ -81,6 +85,8 @@ class _ViewCameraPageState extends State<ViewCameraPage>
   final _uniqueKey = UniqueKey();
 
   var _blockableOverlayState = BlockableOverlayState();
+  // CondividOS: finché non arriva la prima immagine è quello vuoto dell'attesa
+  bool _overlayVuoto = true;
 
   final FocusNode _rawKeyFocusNode = FocusNode(debugLabel: "rawkeyFocusNode");
 
@@ -124,8 +130,10 @@ class _ViewCameraPageState extends State<ViewCameraPage>
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: []);
-      _ffi.dialogManager
-          .showLoading(translate('Connecting...'), onCancel: closeConnection);
+      isWeb
+          ? _ffi.dialogManager.showLoading(translate('Connecting...'),
+              onCancel: closeConnection)
+          : mostraAttesa(_ffi, widget.id);
     });
     WakelockManager.enable(_uniqueKey);
 
@@ -256,32 +264,45 @@ class _ViewCameraPageState extends State<ViewCameraPage>
       );
 
   Widget buildBody(BuildContext context) {
-    remoteToolbar(BuildContext context) => RemoteToolbar(
-          id: widget.id,
-          ffi: _ffi,
-          state: widget.toolbarState,
-          onEnterOrLeaveImageSetter: (id, func) {
-            _instanceIdOnEnterOrLeaveImage4Toolbar = id;
-            _onEnterOrLeaveImage4Toolbar = func;
-          },
-          onEnterOrLeaveImageCleaner: (id) {
-            // If _instanceIdOnEnterOrLeaveImage4Toolbar != id
-            // it means `_onEnterOrLeaveImage4Toolbar` is not set or it has been changed to another toolbar.
-            if (_instanceIdOnEnterOrLeaveImage4Toolbar == id) {
-              _instanceIdOnEnterOrLeaveImage4Toolbar = null;
-              _onEnterOrLeaveImage4Toolbar = null;
-            }
-          },
-          setRemoteState: setState,
-        );
+    setter(int id, Function(bool) func) {
+      _instanceIdOnEnterOrLeaveImage4Toolbar = id;
+      _onEnterOrLeaveImage4Toolbar = func;
+    }
 
-    bodyWidget() {
+    cleaner(int id) {
+      // If _instanceIdOnEnterOrLeaveImage4Toolbar != id
+      // it means `_onEnterOrLeaveImage4Toolbar` is not set or it has been changed to another toolbar.
+      if (_instanceIdOnEnterOrLeaveImage4Toolbar == id) {
+        _instanceIdOnEnterOrLeaveImage4Toolbar = null;
+        _onEnterOrLeaveImage4Toolbar = null;
+      }
+    }
+
+    remoteToolbar(BuildContext context) => isWeb
+        ? RemoteToolbar(
+            id: widget.id,
+            ffi: _ffi,
+            state: widget.toolbarState,
+            onEnterOrLeaveImageSetter: setter,
+            onEnterOrLeaveImageCleaner: cleaner,
+            setRemoteState: setState,
+          )
+        : BarraSessione(
+            id: widget.id,
+            ffi: _ffi,
+            stato: widget.toolbarState,
+            ascolta: setter,
+            smetti: cleaner);
+
+    bodyWidget({bool immagine = true, bool sopra = true}) {
       return Stack(
         children: [
+          if (immagine)
           Container(
             color: kColorCanvas,
             child: getBodyForDesktop(context),
           ),
+          if (sopra)
           Stack(
             children: [
               _ffi.ffiModel.pi.isSet.isTrue &&
@@ -308,7 +329,14 @@ class _ViewCameraPageState extends State<ViewCameraPage>
               _ffi.ffiModel.pi.isSet.isTrue
                   ? Overlay(
                       initialEntries: [OverlayEntry(builder: remoteToolbar)])
-                  : remoteToolbar(context),
+                  : isWeb
+                      ? remoteToolbar(context)
+                      : const Offstage(),
+              // CondividOS: foto e avvisi stanno sopra l'immagine
+              if (!isWeb && _ffi.ffiModel.pi.isSet.isTrue) ...[
+                FotoSessione(_ffi),
+                AvvisiSessione(_ffi)
+              ],
               _ffi.ffiModel.pi.isSet.isFalse ? emptyOverlay() : Offstage(),
             ],
           ),
@@ -324,8 +352,10 @@ class _ViewCameraPageState extends State<ViewCameraPage>
         if (imageReady) {
           // If the privacy mode(disable physical displays) is switched,
           // we should not dismiss the dialog immediately.
-          if (DateTime.now().difference(togglePrivacyModeTime) >
-              const Duration(milliseconds: 3000)) {
+          if (_overlayVuoto ||
+              DateTime.now().difference(togglePrivacyModeTime) >
+                  const Duration(milliseconds: 3000)) {
+            _overlayVuoto = false;
             // `dismissAll()` is to ensure that the state is clean.
             // It's ok to call dismissAll() here.
             _ffi.dialogManager.dismissAll();
@@ -333,9 +363,15 @@ class _ViewCameraPageState extends State<ViewCameraPage>
             _blockableOverlayState = BlockableOverlayState();
             _blockableOverlayState.applyFfi(_ffi);
           }
+          // CondividOS: con la chat aperta il primo clic serve a tornare
+          // sull'immagine; sulla barra e sul resto deve valere subito. Si
+          // costruisce qui: ricollegandosi queste voci passano a emptyOverlay,
+          // e una che si rifà da sola conterrebbe di nuovo la stessa Overlay.
+          final sopra = bodyWidget(immagine: false);
           // Block the whole `bodyWidget()` when dialog shows.
           return BlockableOverlay(
-            underlying: bodyWidget(),
+            underlying: bodyWidget(sopra: false),
+            upperLayer: [OverlayEntry(builder: (_) => sopra)],
             state: _blockableOverlayState,
           );
         } else {
@@ -470,14 +506,14 @@ class _ViewCameraPageState extends State<ViewCameraPage>
       }))
     ];
 
-    paints.add(
-      Positioned(
-        top: 10,
-        right: 10,
-        child: _buildRawTouchAndPointerRegion(
-            QualityMonitor(_ffi.qualityMonitorModel), null, null),
-      ),
-    );
+    paints.add(isWeb
+        ? Positioned(
+            top: 10,
+            right: 10,
+            child: _buildRawTouchAndPointerRegion(
+                QualityMonitor(_ffi.qualityMonitorModel), null, null),
+          )
+        : DatiSessione(_ffi));
     return Stack(
       children: paints,
     );

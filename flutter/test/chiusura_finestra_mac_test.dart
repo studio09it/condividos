@@ -72,6 +72,12 @@ class _Binding extends Fake implements RustdeskImpl {
       scollegati.add(connId);
 
   @override
+  Future<void> cmCheckClickTime({required int connId, dynamic hint}) async {}
+
+  @override
+  Future<double> cmGetClickTime({dynamic hint}) async => 0;
+
+  @override
   Future<void> sessionClose(
       {required UuidValue sessionId, dynamic hint}) async {}
 }
@@ -146,7 +152,7 @@ void main() {
     expect(finestra, isNot(contains('terminate')));
 
     await premiRosso(tester);
-    await tester.tap(find.text('OK'));
+    await tester.tap(find.text('Disconnect all'));
     await tester.pump(const Duration(seconds: 1));
     expect(binding.scollegati, [7]);
     expect(finestra, contains('terminate'));

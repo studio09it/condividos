@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/casa/finestrelle.dart';
+import 'package:flutter_hbb/desktop/casa/finestrelle_sessione.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 
@@ -197,6 +199,9 @@ showKBLayoutTypeChooserIfNeeded(
       KBLayoutType.value == _kKBLayoutTypeNotISO) {
     return;
   }
+  // si arriva qui con la prima immagine: disegnandola, la pagina chiude tutte le
+  // finestrelle, e questa si aprirebbe per sparire subito
+  await WidgetsBinding.instance.endOfFrame;
   showKBLayoutTypeChooser(localPlatform, dialogManager);
 }
 
@@ -204,6 +209,7 @@ showKBLayoutTypeChooser(
   String localPlatform,
   OverlayDialogManager dialogManager,
 ) {
+  if (isDesktop) return _cheTastiera(dialogManager);
   dialogManager.show((setState, close, context) {
     return CustomAlertDialog(
       title:
@@ -222,4 +228,30 @@ showKBLayoutTypeChooser(
       onCancel: close,
     );
   });
+}
+
+/// CondividOS: si sceglie dal tasto Invio, che è quello che si riconosce a
+/// colpo d'occhio.
+Future<void> _cheTastiera(OverlayDialogManager da) {
+  final ora = bind.getLocalKbLayoutType();
+  RigaScelta riga(String tipo, String nome, String com, VoidCallback chiudi) =>
+      RigaScelta((translate(nome), translate(com)), () async {
+        await bind.setLocalKbLayoutType(kbLayoutType: tipo);
+        KBLayoutType.value = bind.getLocalKbLayoutType();
+        chiudi();
+      }, scelta: ora.isEmpty ? null : ora == tipo);
+  return modulo(
+      da: da,
+      titolo: translate('Which keyboard do you have?'),
+      spiega: translate(
+          'It is needed to send the right keys to the Mac. Look at the Enter key.'),
+      altro: (_, chiudi) => [
+            Gruppo([
+              riga(_kKBLayoutTypeISO, 'European', 'Enter is two rows tall',
+                  chiudi),
+              riga(_kKBLayoutTypeNotISO, 'American',
+                  'Enter is long and low, on one row', chiudi)
+            ])
+          ],
+      grigio: ora.isEmpty ? 'Not now' : 'Cancel');
 }

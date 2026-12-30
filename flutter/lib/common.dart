@@ -37,6 +37,13 @@ import 'mobile/pages/terminal_page.dart';
 import 'desktop/pages/remote_page.dart' as desktop_remote;
 import 'desktop/pages/file_manager_page.dart' as desktop_file_manager;
 import 'desktop/pages/view_camera_page.dart' as desktop_view_camera;
+import 'desktop/casa/barra.dart' show finestraNuova, primaMisura;
+import 'desktop/casa/collegarsi.dart' show diCollegamento;
+import 'desktop/casa/pannello.dart' show NellaScheda;
+import 'desktop/casa/finestrelle.dart' show Finestrella;
+import 'desktop/casa/menu.dart' show dici;
+import 'desktop/casa/schede.dart' show nomeScheda;
+import 'desktop/casa/stile.dart' show Colori, Pulsante, Tono, bricolage;
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
 import 'models/model.dart';
 import 'models/platform_model.dart';
@@ -790,7 +797,7 @@ Future<void> windowOnTop(int? id) async {
   }
 }
 
-typedef DialogBuilder = CustomAlertDialog Function(
+typedef DialogBuilder = Widget Function(
     StateSetter setState, void Function([dynamic]) close, BuildContext context);
 
 class Dialog<T> {
@@ -823,7 +830,12 @@ class OverlayKeyState {
 }
 
 class OverlayDialogManager {
+  OverlayDialogManager([this.ffi]);
+
+  /// CondividOS: il collegamento di cui sono le finestrelle.
+  final FFI? ffi;
   final Map<String, Dialog> _dialogs = {};
+  bool get aperto => _dialogs.isNotEmpty;
   var _overlayKeyState = OverlayKeyState();
   int _tagCount = 0;
 
@@ -860,6 +872,8 @@ class OverlayDialogManager {
     _dialogs[tag]?.complete(null);
     _dialogs.remove(tag);
     BackButtonInterceptor.removeByName(tag);
+    // CondividOS: gli avvisi sopra l'immagine hanno le stesse etichette
+    diCollegamento(this)?.avvisi.remove(tag);
   }
 
   Future<T?> show<T>(DialogBuilder builder,
@@ -879,6 +893,9 @@ class OverlayDialogManager {
     final String dialogTag;
     if (tag != null) {
       dialogTag = tag;
+      // CondividOS: quella con la stessa etichetta resterebbe sotto, e nessuno
+      // la chiuderebbe più
+      dismissByTag(tag);
     } else {
       dialogTag = _tagCount.toString();
       _tagCount++;
@@ -897,9 +914,12 @@ class OverlayDialogManager {
       BackButtonInterceptor.removeByName(dialogTag);
     }
 
+    // CondividOS: di una scheda sola, anche se sta sopra tutta la finestra
+    final scheda = diCollegamento(this) != null;
+    final sopraTutto = identical(overlayState, globalKey.currentState?.overlay);
     dialog.entry = OverlayEntry(builder: (context) {
       bool innerClicked = false;
-      return Listener(
+      final finestrella = Listener(
           onPointerUp: (_) {
             if (!innerClicked && clickMaskDismiss) {
               close();
@@ -907,15 +927,21 @@ class OverlayDialogManager {
             innerClicked = false;
           },
           child: Container(
-              color: Theme.of(context).brightness == Brightness.light
-                  ? Colors.black12
-                  : Colors.black45,
+              // su computer il velo lo disegna Finestrella, che lo fa comparire
+              color: isDesktop
+                  ? Colors.transparent
+                  : Theme.of(context).brightness == Brightness.light
+                      ? Colors.black12
+                      : Colors.black45,
               child: StatefulBuilder(builder: (context, setState) {
                 return Listener(
                   onPointerUp: (_) => innerClicked = true,
                   child: builder(setState, close, overlayState.context),
                 );
               })));
+      return scheda
+          ? NellaScheda(this, finestrella, sopraTutto: sopraTutto)
+          : finestrella;
     });
     overlayState.insert(dialog.entry!);
     BackButtonInterceptor.add((stopDefaultButtonEvent, routeInfo) {
@@ -1014,7 +1040,8 @@ class OverlayDialogManager {
   }
 
   bool existing(String tag) {
-    return _dialogs.keys.contains(tag);
+    return _dialogs.keys.contains(tag) ||
+        (diCollegamento(this)?.avvisi.containsKey(tag) ?? false);
   }
 }
 
@@ -1046,6 +1073,7 @@ makeMobileActionsOverlayEntry(VoidCallback? onHide, {FFI? ffi}) {
       onHomePressed: session.inputModel.onMobileHome,
       onRecentPressed: session.inputModel.onMobileApps,
       onHidePressed: onHide,
+      ffi: session,
     );
   }
 
@@ -1062,6 +1090,9 @@ makeMobileActionsOverlayEntry(VoidCallback? onHide, {FFI? ffi}) {
 void showToast(String text,
     {Duration timeout = const Duration(seconds: 3),
     Alignment alignment = const Alignment(0.0, 0.8)}) {
+  if (isDesktop && alignment == const Alignment(0.0, 0.8)) {
+    return dici(text, bene: false, tempo: timeout);
+  }
   final overlayState = globalKey.currentState?.overlay;
   if (overlayState == null) return;
   final entry = OverlayEntry(builder: (context) {
@@ -1107,8 +1138,15 @@ class CustomAlertDialog extends StatelessWidget {
       this.contentPadding,
       this.contentBoxConstraints = const BoxConstraints(maxWidth: 500),
       this.onSubmit,
-      this.onCancel})
+      this.onCancel,
+      this.spiega = '',
+      this.sinistra})
       : super(key: key);
+
+  // CondividOS, solo su computer: spiegazione sotto il titolo e un pulsante
+  // dalla parte opposta agli altri (Finestrella)
+  final String spiega;
+  final (String, VoidCallback)? sinistra;
 
   final Widget? title;
   final EdgeInsetsGeometry? titlePadding;
@@ -1159,33 +1197,44 @@ class CustomAlertDialog extends StatelessWidget {
         }
         return KeyEventResult.ignored;
       },
-      child: AlertDialog(
-          scrollable: true,
-          // di lato: fuori da fotocamera e orologio dell'iPhone Duo chiuso, e dalla tacca
-          insetPadding: EdgeInsets.fromLTRB(max(40.0, media.padding.left), 24,
-              max(40.0, media.padding.right), 24 + sottoLaPiega),
-          title: title,
-          content: ConstrainedBox(
-            constraints: contentBoxConstraints,
-            child: content,
-          ),
-          actions: actions,
-          titlePadding: titlePadding ?? MyTheme.dialogTitlePadding(),
-          contentPadding:
-              MyTheme.dialogContentPadding(actions: actions is List),
-          actionsPadding: MyTheme.dialogActionsPadding(),
-          buttonPadding: MyTheme.dialogButtonPadding),
+      child: isDesktop
+          ? Finestrella(
+              titolo: title,
+              spiega: spiega,
+              sinistra: sinistra,
+              corpo: ConstrainedBox(
+                constraints: contentBoxConstraints,
+                child: content,
+              ),
+              azioni: actions)
+          : AlertDialog(
+              scrollable: true,
+              // di lato: fuori da fotocamera e orologio dell'iPhone Duo chiuso, e dalla tacca
+              insetPadding: EdgeInsets.fromLTRB(max(40.0, media.padding.left),
+                  24, max(40.0, media.padding.right), 24 + sottoLaPiega),
+              title: title,
+              content: ConstrainedBox(
+                constraints: contentBoxConstraints,
+                child: content,
+              ),
+              actions: actions,
+              titlePadding: titlePadding ?? MyTheme.dialogTitlePadding(),
+              contentPadding:
+                  MyTheme.dialogContentPadding(actions: actions is List),
+              actionsPadding: MyTheme.dialogActionsPadding(),
+              buttonPadding: MyTheme.dialogButtonPadding),
     );
   }
 }
 
-Widget createDialogContent(String text) {
+Widget createDialogContent(String text,
+    {double corpo = 15, Color collegamento = Colors.blue}) {
   final RegExp linkRegExp = RegExp(r'(https?://[^\s]+)');
   bool hasLink = linkRegExp.hasMatch(text);
 
   // Early return: no link, use default theme color
   if (!hasLink) {
-    return SelectableText(text, style: const TextStyle(fontSize: 15));
+    return SelectableText(text, style: TextStyle(fontSize: corpo));
   }
 
   final List<TextSpan> spans = [];
@@ -1197,8 +1246,8 @@ Widget createDialogContent(String text) {
     }
     spans.add(TextSpan(
       text: match.group(0) ?? '',
-      style: const TextStyle(
-        color: Colors.blue,
+      style: TextStyle(
+        color: collegamento,
         decoration: TextDecoration.underline,
       ),
       recognizer: TapGestureRecognizer()
@@ -1217,7 +1266,7 @@ Widget createDialogContent(String text) {
 
   return SelectableText.rich(
     TextSpan(
-      style: const TextStyle(fontSize: 15),
+      style: TextStyle(fontSize: corpo),
       children: spans,
     ),
   );
@@ -1230,6 +1279,10 @@ void msgBox(SessionID sessionId, String type, String title, String text,
     int? reconnectTimeout,
     VoidCallback? onSubmit,
     int? submitTimeout}) {
+  final collega = diCollegamento(dialogManager);
+  if (collega != null) {
+    return collega.messaggio(type, title, text, link);
+  }
   dialogManager.dismissAll();
   if (type.contains('insecure-connection')) {
     Future<void> closeSession() async {
@@ -1397,28 +1450,28 @@ Widget msgboxIcon(String type) {
   return Offstage();
 }
 
+/// Quello che dice il nucleo, tradotto.
+String translateText(String text) {
+  if (text.indexOf('Failed') == 0 && text.indexOf(': ') > 0) {
+    List<String> words = text.split(': ');
+    for (var i = 0; i < words.length; ++i) {
+      words[i] = translate(words[i]);
+    }
+    text = words.join(': ');
+  } else {
+    List<String> words = text.split(' ');
+    if (words.length > 1 && words[0].endsWith('_tip')) {
+      final rest = text.substring(words[0].length + 1);
+      text = '${translate(words[0])} ${translate(rest)}';
+    } else {
+      text = translate(text);
+    }
+  }
+  return text;
+}
+
 // title should be null
 Widget msgboxContent(String type, String title, String text) {
-  String translateText(String text) {
-    if (text.indexOf('Failed') == 0 && text.indexOf(': ') > 0) {
-      List<String> words = text.split(': ');
-      for (var i = 0; i < words.length; ++i) {
-        words[i] = translate(words[i]);
-      }
-      text = words.join(': ');
-    } else {
-      List<String> words = text.split(' ');
-      if (words.length > 1 && words[0].endsWith('_tip')) {
-        words[0] = translate(words[0]);
-        final rest = text.substring(words[0].length + 1);
-        text = '${words[0]} ${translate(rest)}';
-      } else {
-        text = translate(text);
-      }
-    }
-    return text;
-  }
-
   return Row(
     children: [
       msgboxIcon(type),
@@ -1426,10 +1479,14 @@ Widget msgboxContent(String type, String title, String text) {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              translate(title),
-              style: TextStyle(fontSize: 21),
-            ).marginOnly(bottom: 10),
+            Builder(
+                builder: (context) => Text(
+                      translate(title),
+                      style: isDesktop
+                          ? bricolage(21,
+                              alto: 1.2, colore: Colori.di(context).t)
+                          : TextStyle(fontSize: 21),
+                    )).marginOnly(bottom: 10),
             createDialogContent(translateText(text)),
           ],
         ),
@@ -2105,8 +2162,9 @@ Future<bool> restoreWindowPosition(WindowType type,
     debugPrint("No window position saved, trying to center the window.");
     switch (type) {
       case WindowType.Main:
+        if (finestraNuova) await primaMisura(); // CondividOS
         // Center the main window only if no position is saved (on first run).
-        if (isWindows || isLinux) {
+        if (isWindows || isLinux || finestraNuova) {
           await windowManager.center();
         }
         // For MacOS, the window is already centered by default.
@@ -3067,7 +3125,21 @@ Widget dialogButton(String text,
     Widget? icon,
     TextStyle? style,
     ButtonStyle? buttonStyle}) {
-  if (isDesktop || isWebDesktop) {
+  if (isDesktop) {
+    // le finestrelle nuove non hanno icone sui pulsanti
+    final fondo = isOutline
+        ? null
+        : buttonStyle?.backgroundColor?.resolve({});
+    return Pulsante(translate(text),
+        alto: 44,
+        tono: fondo == Colors.red
+            ? Tono.rosso
+            : (isOutline ? Tono.pannello : Tono.verde),
+        fondo: fondo == Colors.red ? null : fondo,
+        colore: fondo == null ? null : Colors.white,
+        vai: onPressed);
+  }
+  if (isWebDesktop) {
     if (isOutline) {
       return icon == null
           ? OutlinedButton(
@@ -3114,13 +3186,13 @@ String getWindowName({WindowType? overrideType}) {
     case WindowType.Main:
       return name;
     case WindowType.FileTransfer:
-      return "File Transfer - $name";
+      return "${translate('Exchange files')} - $name";
     case WindowType.ViewCamera:
-      return "View Camera - $name";
+      return "${translate('Camera')} - $name";
     case WindowType.PortForward:
-      return "Port Forward - $name";
-    case WindowType.RemoteDesktop:
-      return "Remote Desktop - $name";
+      return "${translate('Tunnel')} - $name";
+    case WindowType.Terminal:
+      return "${translate('Terminal')} - $name";
     default:
       break;
   }
@@ -3128,7 +3200,7 @@ String getWindowName({WindowType? overrideType}) {
 }
 
 String getWindowNameWithId(String id, {WindowType? overrideType}) {
-  return "${DesktopTab.tablabelGetter(id).value} - ${getWindowName(overrideType: overrideType)}";
+  return "${nomeScheda(id)} - ${getWindowName(overrideType: overrideType)}";
 }
 
 Future<void> updateSystemWindowTheme() async {
@@ -3191,7 +3263,9 @@ Widget futureBuilder(
 void onCopyFingerprint(String value) {
   if (value.isNotEmpty) {
     Clipboard.setData(ClipboardData(text: value));
-    showToast('$value\n${translate("Copied")}');
+    isDesktop
+        ? dici(translate('Fingerprint copied'))
+        : showToast('$value\n${translate("Copied")}');
   } else {
     showToast(translate("no fingerprints"));
   }
@@ -3901,7 +3975,7 @@ Size getIncomingOnlyHomeSize() {
   final magicWidth = isWindows ? 11.0 : 2.0;
   final magicHeight = 10.0;
   return imcomingOnlyHomeSize +
-      Offset(magicWidth, kDesktopRemoteTabBarHeight + magicHeight);
+      Offset(magicWidth, kBarraDiPrima + magicHeight);
 }
 
 Size getIncomingOnlySettingsSize() {

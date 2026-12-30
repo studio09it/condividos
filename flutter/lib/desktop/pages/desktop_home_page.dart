@@ -10,6 +10,12 @@ import 'package:flutter_hbb/common/widgets/animated_rotation_widget.dart';
 import 'package:flutter_hbb/common/widgets/custom_password.dart';
 import 'package:flutter_hbb/common/widgets/piano.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/casa/barra.dart';
+import 'package:flutter_hbb/desktop/casa/casa.dart';
+import 'package:flutter_hbb/desktop/casa/finestrelle.dart' show passwordFissa;
+import 'package:flutter_hbb/desktop/casa/menu.dart';
+import 'package:flutter_hbb/desktop/casa/pezzi.dart';
+import 'package:flutter_hbb/desktop/casa/primo_avvio.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
@@ -43,6 +49,24 @@ bool versionePiuAlta(String sito, String installata) {
       chiave(sito).compareTo(chiave(installata)) > 0;
 }
 
+/// CondividOS: la versione sul sito, solo se è più alta di questa. La cerca la
+/// finestra principale una volta al giorno; si vede anche nelle Informazioni.
+final versioneNuova = ''.obs;
+
+/// "Scarica" del sito nella lingua dell'app, in inglese se il sito non ce l'ha.
+void apriScarica() {
+  final scelta = bind.mainGetLocalOption(key: kCommConfKeyLang);
+  final lingua = (scelta.isEmpty || scelta == defaultOptionLang
+          ? localeName
+          : scelta)
+      .split(RegExp('[-_]'))
+      .first;
+  const altre = ['de', 'fr', 'es', 'pt', 'nl', 'pl', 'ro', 'cs', 'sv', 'el'];
+  launchUrl(Uri.parse(lingua == 'it'
+      ? 'https://condividos.com/#scarica'
+      : 'https://condividos.com/${altre.contains(lingua) ? lingua : 'en'}/#download'));
+}
+
 class _DesktopHomePageState extends State<DesktopHomePage>
     with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
   final _leftPaneScrollController = ScrollController();
@@ -64,8 +88,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   var restartForPermissions = false;
   Timer? _updateTimer;
   bool isCardClosed = false;
-  // CondividOS: la versione sul sito, solo se è più alta di questa
-  final _versioneNuova = ''.obs;
+  // CondividOS: a parte, o chiuderne uno nasconderebbe anche l'altro
+  bool _waylandChiuso = false;
   Timer? _versioneTimer;
 
   final RxBool _editHover = false.obs;
@@ -73,9 +97,37 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   final GlobalKey _childKey = GlobalKey();
 
+  late final _nuova = finestraNuova;
+  late final _passwordPreimpostata = buildPresetPasswordWarning();
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (_nuova) {
+      return _buildBlock(
+          child: Column(children: [
+        _passwordPreimpostata,
+        Expanded(child: Obx(() {
+          if (primoAvvio.value) {
+            return PrimoAvvio(
+                riavvia: restartForPermissions,
+                avvio: !svcStopped.value && bind.mainIsInstalled(),
+                chiedi: _chiedi,
+                riapri: restartMacApp);
+          }
+          final avviso = buildHelpCards(versioneNuova.value);
+          return Casa(
+              spento: svcStopped.value,
+              permessi: isMacOS &&
+                      (!bind.mainIsCanScreenRecording(prompt: false) ||
+                          !bind.mainIsProcessTrusted(prompt: false))
+                  ? _apriPermessiMac
+                  : null,
+              avviso: avviso is Striscia ? avviso : null,
+              invita: _copyIdAndPassword);
+        })),
+      ]));
+    }
     final isIncomingOnly = bind.isIncomingOnly();
     return _buildBlock(
         child: Row(
@@ -107,7 +159,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       if (!bind.isDisableAccount()) buildPianoCard(context),
       FutureBuilder<Widget>(
         future: Future.value(
-            Obx(() => buildHelpCards(_versioneNuova.value))),
+            Obx(() => buildHelpCards(versioneNuova.value))),
         builder: (_, data) {
           if (data.hasData) {
             if (isIncomingOnly) {
@@ -371,7 +423,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     }
     text += '\n$link';
     Clipboard.setData(ClipboardData(text: text));
-    showToast(translate("Copied"));
+    dici(translate('Invite copied: paste it in a message'));
   }
 
   static TextStyle _cardLabel(BuildContext context) => TextStyle(
@@ -642,7 +694,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           "Status",
           "${translate("new-version-of-{${bind.mainGetAppNameSync()}}-tip")} ($versioneNuova).",
           "Download",
-          _apriScarica,
+          apriScarica,
           closeButton: true);
     }
     if (systemError.isNotEmpty) {
@@ -682,10 +734,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       } else if (!restartForPermissions &&
           !bind.mainIsCanInputMonitoring(prompt: false)) {
         return buildInstallCard("Permissions", "config_input", "Configure",
-            () async {
-          bind.mainIsCanInputMonitoring(prompt: true);
-          setState(() => restartForPermissions = true);
-        });
+            () => _chiedi(Passo.tastiera));
       } else if (restartForPermissions) {
         return buildInstallCard(
             "Permissions", "config_restart", "Restart", restartMacApp);
@@ -693,9 +742,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           !svcStopped.value &&
           bind.mainIsInstalled() &&
           !bind.mainIsInstalledDaemon(prompt: false)) {
-        return buildInstallCard("", "install_daemon_tip", "Install", () async {
-          bind.mainIsInstalledDaemon(prompt: true);
-        });
+        return buildInstallCard("", "install_daemon_tip", "Install",
+            () => _chiedi(Passo.avvio));
       }
       //// Disable microphone configuration for macOS. We will request the permission when needed.
       // else if ((await osxCanRecordAudio() !=
@@ -739,9 +787,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             marginTop: LinuxCards.isEmpty ? 20.0 : 5.0));
       }
       if (LinuxCards.isNotEmpty) {
-        return Column(
-          children: LinuxCards,
-        );
+        return LinuxCards.first; // ce n'è sempre una sola
       }
     }
     if (bind.isIncomingOnly()) {
@@ -779,38 +825,39 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       final r = await http
           .get(Uri.parse('https://condividos.com/download/$file.txt'));
       final sito = r.statusCode == 200 ? r.body.trim() : '';
-      _versioneNuova.value =
+      versioneNuova.value =
           versionePiuAlta(sito, await bind.mainGetVersion()) ? sito : '';
     } catch (e) {
       debugPrint('Versione sul sito: $e');
     }
   }
 
-  // "Scarica" del sito nella lingua dell'app, in inglese se il sito non ce l'ha
-  void _apriScarica() {
-    final scelta = bind.mainGetLocalOption(key: kCommConfKeyLang);
-    final lingua =
-        (scelta.isEmpty ? localeName : scelta).split(RegExp('[-_]')).first;
-    const altre = ['de', 'fr', 'es', 'pt', 'nl', 'pl', 'ro', 'cs', 'sv', 'el'];
-    launchUrl(Uri.parse(lingua == 'it'
-        ? 'https://condividos.com/#scarica'
-        : 'https://condividos.com/${altre.contains(lingua) ? lingua : 'en'}/#download'));
-  }
+  // Chiede il primo permesso che manca per ricevere assistenza.
+  void _apriPermessiMac() =>
+      _chiedi(bind.mainIsCanScreenRecording(prompt: false)
+          ? Passo.accessibilita
+          : Passo.schermo);
 
-  // Chiede il primo permesso che manca per ricevere assistenza e apre la sua
-  // voce nelle Impostazioni: macOS mostra la richiesta una volta sola per app,
-  // poi senza il pannello i clic non farebbero niente.
-  void _apriPermessiMac() {
-    final schermo = !bind.mainIsCanScreenRecording(prompt: false);
-    if (schermo) {
-      bind.mainIsCanScreenRecording(prompt: true);
-      watchIsCanScreenRecording = true;
-    } else {
-      bind.mainIsProcessTrusted(prompt: true);
-      watchIsProcessTrust = true;
+  // Apre anche la sua voce nelle Impostazioni: macOS mostra la richiesta una
+  // volta sola per app, poi senza il pannello i clic non farebbero niente.
+  void _chiedi(Passo p) {
+    void pannello(String voce) => launchUrl(Uri.parse(
+        'x-apple.systempreferences:com.apple.preference.security?Privacy_$voce'));
+    switch (p) {
+      case Passo.schermo:
+        bind.mainIsCanScreenRecording(prompt: true);
+        watchIsCanScreenRecording = true;
+        pannello('ScreenCapture');
+      case Passo.accessibilita:
+        bind.mainIsProcessTrusted(prompt: true);
+        watchIsProcessTrust = true;
+        pannello('Accessibility');
+      case Passo.tastiera:
+        bind.mainIsCanInputMonitoring(prompt: true); // il pannello lo apre lui
+        setState(() => restartForPermissions = true);
+      case Passo.avvio:
+        bind.mainIsInstalledDaemon(prompt: true);
     }
-    launchUrl(Uri.parse(
-        'x-apple.systempreferences:com.apple.preference.security?Privacy_${schermo ? 'ScreenCapture' : 'Accessibility'}'));
   }
 
   // Riavvia la finestra e il --server, che è il processo che controlla il Mac:
@@ -854,6 +901,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           isCardClosed = true;
         });
       }
+    }
+
+    if (_nuova) {
+      return _striscia(content, btnText, onPressed,
+          chiudi: closeCard);
     }
 
     return Stack(
@@ -951,6 +1003,74 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           ),
       ],
     );
+  }
+
+  // CondividOS: gli stessi avvisi nella finestra nuova, in una striscia: cosa
+  // succede, perché conta, cosa si può fare.
+  Widget _striscia(String content, String btnText, VoidCallback onPressed,
+      {required VoidCallback chiudi}) {
+    Striscia fai(String icona, String testo, String sotto, String pulsante,
+            {bool ambra = false, VoidCallback? chiudi}) =>
+        Striscia(
+            icona: icona,
+            testo: translate(testo),
+            sotto: sotto.isEmpty ? '' : translate(sotto),
+            pulsante: pulsante.isEmpty ? '' : translate(pulsante),
+            vai: onPressed,
+            ambra: ambra,
+            chiudi: chiudi);
+    if (btnText == 'Download') {
+      return fai('su', 'Version {${versioneNuova.value}} is out.',
+          'You download it from the website.', btnText,
+          chiudi: chiudi);
+    }
+    switch (content) {
+      case 'install_daemon_tip':
+        return fai('spegni', 'After a restart this computer cannot be reached.',
+            'RustDesk does not start by itself yet.', 'Turn on');
+      case 'install_tip':
+        return fai(
+            'scende',
+            'RustDesk is not installed yet.',
+            'Install it, so whoever helps you does not stop when Windows asks for a confirmation.',
+            'Install');
+      case 'Your installation is lower version.':
+        return fai(
+            'su', 'This version is newer than the installed one.', '', 'Update');
+      case 'config_screen':
+        return fai('avviso', 'This Mac cannot receive help yet.',
+            'It needs the Screen Recording permission.', 'Turn it on',
+            ambra: true);
+      case 'config_acc':
+        return fai('avviso', 'This Mac cannot receive help yet.',
+            'It needs the ${Passo.accessibilita.nome} permission.', 'Turn it on',
+            ambra: true);
+      case 'config_input':
+        return fai('avviso', 'To type on other computers one permission is missing.',
+            'It is called Input Monitoring.', 'Turn it on');
+      case 'config_restart':
+        return fai(
+            'giro', 'Restart RustDesk to use the new permissions.', '', 'Restart');
+      case 'wayland-drm-tip':
+      case 'login-wayland-drm-tip':
+        return fai('avviso', 'Get help from the login screen too.',
+            'Turn on full screen capture.', 'Turn on');
+      case 'wayland_experiment_tip':
+        return _waylandChiuso
+            ? const SizedBox()
+            : fai('avviso', 'With Wayland the connection can be unstable.',
+                'If you can, log in with X11.', '',
+                ambra: true,
+                chiudi: () => setState(() => _waylandChiuso = true));
+      case 'Login screen using Wayland is not supported':
+        return fai('avviso', 'You cannot get help from the login screen.',
+            'It uses Wayland, which RustDesk cannot show there.', '',
+            ambra: true);
+      case '':
+        return const SizedBox();
+    }
+    // un errore del servizio: il testo arriva da Rust
+    return fai('avviso', content, '', '', ambra: true);
   }
 
   @override
@@ -1136,6 +1256,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.resumed) {
       shouldBeBlocked(_block, canBeBlocked);
+      // un permesso può essere stato dato (o tolto) dalle Impostazioni di Sistema
+      if (isMacOS && _nuova) setState(() {});
     }
   }
 }
@@ -1150,6 +1272,12 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
   final permanentPasswordSet =
       (await bind.mainGetCommon(key: "permanent-password-set")) == "true";
   final presetPassword = permanentPasswordSet && !localPasswordSet;
+  if (isDesktop) {
+    passwordFissa(
+        prima: (propria: localPasswordSet, preimpostata: presetPassword),
+        poi: notEmptyCallback);
+    return;
+  }
   var canSubmit = false;
   final RxString rxPass = "".obs;
   final rules = [

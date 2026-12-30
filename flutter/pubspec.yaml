@@ -189,6 +189,8 @@ flutter:
           weight: 700
     - family: Bricolage
       fonts:
+        - asset: assets/fonts/bricolage-600.ttf
+          weight: 600
         - asset: assets/fonts/bricolage-700.ttf
           weight: 700
 

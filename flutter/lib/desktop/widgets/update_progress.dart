@@ -3,8 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/desktop/casa/finestrelle.dart';
+import 'package:flutter_hbb/desktop/casa/pezzi.dart' show Barretta;
 import 'package:flutter_hbb/models/platform_model.dart';
-import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 const _eventKeyUpdateMe = 'update-me';
@@ -44,10 +45,10 @@ Future<void> handleUpdate(String releasePageUrl) async {
   gFFI.dialogManager.show((setState, close, context) {
     return CustomAlertDialog(
         title: Text(translate('Downloading {$appName}')),
-        content: UpdateProgress(
-                releasePageUrl, verifiedDownloadUrl, downloadId, onCanceled)
-            .marginSymmetric(horizontal: 8)
-            .paddingOnly(top: 12),
+        content: SizedBox(
+            width: Finestrella.larga,
+            child: UpdateProgress(
+                releasePageUrl, verifiedDownloadUrl, downloadId, onCanceled)),
         actions: [
           dialogButton('Cancel', onPressed: () async {
             onCanceled.value();
@@ -83,24 +84,38 @@ Future<T?> waitForUpdateVerification<T extends Object>(
 
 Future<void> _showVerifyingUpdate() async {
   gFFI.dialogManager.dismissAll();
-  await gFFI.dialogManager.show<void>(
-    (setState, close, context) => CustomAlertDialog(
-      title: Text(translate('Preparing for installation ...')),
-      content: const LinearProgressIndicator(),
-      actions: [
-        dialogButton('Close', onPressed: close, isOutline: true),
-      ],
-      onCancel: close,
-    ),
-    tag: 'verifying-update',
+  await modulo(
+    da: gFFI.dialogManager,
+    titolo: translate('Preparing for installation ...'),
+    altro: (_, __) => const [Barretta(null)],
+    grigio: 'Close',
   );
 }
 
-void _showUpdateError(String releasePageUrl, String error) {
+/// CondividOS: perché non è andata, e come uscirne: riprovare o prenderla dal
+/// sito.
+Future<void> _showUpdateError(String releasePageUrl, String error,
+    {String tip = ''}) async {
   debugPrint('Update error: $error');
   gFFI.dialogManager.dismissAll();
-  msgBox(gFFI.sessionId, 'custom-nocancel-nook-hasclose', 'Error', error,
-      releasePageUrl, gFFI.dialogManager);
+  var retry = false;
+  await modulo(
+    da: gFFI.dialogManager,
+    titolo: translate('Update failed'),
+    spiega: tip,
+    altro: (_, __) => [SelectionArea(child: Sbaglio(error))],
+    sinistra: (
+      translate('Download'),
+      () => launchUrl(Uri.parse(releasePageUrl))
+    ),
+    grigio: 'Close',
+    pulsante: translate('Retry'),
+    fai: (_) async {
+      retry = true;
+      return null;
+    },
+  );
+  if (retry) handleUpdate(releasePageUrl);
 }
 
 class UpdateProgress extends StatefulWidget {
@@ -169,43 +184,8 @@ class UpdateProgressState extends State<UpdateProgress> {
 
   void _onError(String error) {
     cancelQueryTimer();
-
-    debugPrint('Download new version error: $error');
-    final msgBoxType = 'custom-nocancel-nook-hasclose';
-    final msgBoxTitle = 'Error';
-    final msgBoxText = 'download-new-version-failed-tip';
-    final dialogManager = gFFI.dialogManager;
-    final releasePageUrl = widget.releasePageUrl;
-
-    close() {
-      dialogManager.dismissAll();
-    }
-
-    jumplink() {
-      launchUrl(Uri.parse(releasePageUrl));
-      dialogManager.dismissAll();
-    }
-
-    retry() {
-      dialogManager.dismissAll();
-      handleUpdate(releasePageUrl);
-    }
-
-    final List<Widget> buttons = [
-      dialogButton('Download', onPressed: jumplink),
-      dialogButton('Retry', onPressed: retry),
-      dialogButton('Close', onPressed: close),
-    ];
-    dialogManager.dismissAll();
-    dialogManager.show(
-      (setState, close, context) => CustomAlertDialog(
-        title: null,
-        content: SelectionArea(
-            child: msgboxContent(msgBoxType, msgBoxTitle, msgBoxText)),
-        actions: buttons,
-      ),
-      tag: '$msgBoxType-$msgBoxTitle-$msgBoxTitle',
-    );
+    _showUpdateError(widget.releasePageUrl, error,
+        tip: translate('download-new-version-failed-tip'));
   }
 
   void _updateDownloadData() {
@@ -289,16 +269,9 @@ class UpdateProgressState extends State<UpdateProgress> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    getValue() => _totalSize == null
-        ? 0.0
-        : (_totalSize == 0 ? 1.0 : _downloadedSize / _totalSize!);
-    return LinearProgressIndicator(
-      value: getValue(),
-      minHeight: 20,
-      borderRadius: BorderRadius.circular(5),
-      backgroundColor: Colors.grey[300],
-      valueColor: const AlwaysStoppedAnimation<Color>(Colors.blue),
-    );
-  }
+  Widget build(BuildContext context) => Barretta(
+      _totalSize == null
+          ? null
+          : (_totalSize == 0 ? 1.0 : _downloadedSize / _totalSize!),
+      dire: translate('Downloading {$appName}'));
 }

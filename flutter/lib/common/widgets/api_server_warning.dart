@@ -28,6 +28,9 @@ class ApiServerWarning extends StatelessWidget {
   final String Function({required String api, required String custom})
       resolveApiServer;
 
+  // CondividOS: come mostrare l'avviso, se non come sui telefoni
+  final Widget Function(String testo)? mostra;
+
   const ApiServerWarning({
     super.key,
     required this.controller,
@@ -35,6 +38,7 @@ class ApiServerWarning extends StatelessWidget {
     required this.message,
     required this.emptyMessage,
     this.resolveApiServer = _resolveApiServer,
+    this.mostra,
   });
 
   @override
@@ -59,10 +63,12 @@ class ApiServerWarning extends StatelessWidget {
         if (!shouldWarnApiServer(effectiveApiServer)) {
           return const SizedBox.shrink();
         }
+        final testo = controller.text.trim().isEmpty ? emptyMessage : message;
+        if (mostra != null) return mostra!(testo);
         return Align(
           alignment: AlignmentDirectional.centerStart,
           child: Text(
-            controller.text.trim().isEmpty ? emptyMessage : message,
+            testo,
             style: TextStyle(color: Colors.orange.shade700),
           ),
         );

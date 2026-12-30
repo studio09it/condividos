@@ -12,6 +12,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_hbb/common/widgets/peers_view.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/casa/collegarsi.dart';
+import 'package:flutter_hbb/desktop/casa/finestrelle_sessione.dart';
+import 'package:flutter_hbb/desktop/casa/menu.dart' show dici;
 import 'package:flutter_hbb/models/ab_model.dart';
 import 'package:flutter_hbb/models/chat_model.dart';
 import 'package:flutter_hbb/models/cm_file_model.dart';
@@ -135,6 +138,10 @@ class FfiModel with ChangeNotifier {
   bool isRefreshing = false;
 
   Timer? timerScreenshot;
+
+  /// CondividOS: il collegamento che ha una foto dello schermo da salvare o
+  /// copiare. Il nucleo ne tiene una sola: quella nuova prende il posto.
+  static final fotoPronta = Rxn<SessionID>();
 
   Rect? get rect => _rect;
   bool get isOriginalResolutionSet =>
@@ -262,6 +269,7 @@ class FfiModel with ChangeNotifier {
     clearPermissions();
     waitForImageTimer?.cancel();
     timerScreenshot?.cancel();
+    if (fotoPronta.value == parent.target?.sessionId) fotoPronta.value = null;
   }
 
   setConnectionType(
@@ -491,6 +499,8 @@ class FfiModel with ChangeNotifier {
     final dialogManager = parent.target!.dialogManager;
     if (msg.isNotEmpty) {
       msgBox(sessionId, msgBoxType, msgBoxTitle, msg, '', dialogManager);
+    } else if (isDesktop) {
+      fotoPronta.value = sessionId;
     } else {
       final msgBoxText = 'screenshot-action-tip';
 
@@ -554,6 +564,7 @@ class FfiModel with ChangeNotifier {
     final id = evt['id'];
     final path = evt['path'];
     final dialogManager = parent.target!.dialogManager;
+    if (isDesktop) return stampaInArrivo(parent.target!, id, path);
     dialogManager.show((setState, close, context) {
       PrinterOptions printerOptions = PrinterOptions.load();
       final saveSettings = mainGetLocalBoolOptionSync(kKeyPrinterSave).obs;
@@ -917,7 +928,8 @@ class FfiModel with ChangeNotifier {
     if (type == 're-input-password') {
       wrongPasswordDialog(sessionId, dialogManager, type, title, text);
     } else if (type == 'input-2fa') {
-      enter2FaDialog(sessionId, dialogManager);
+      enter2FaDialog(sessionId, dialogManager,
+          sbagliato: title == 'Wrong 2FA Code');
     } else if (type == 'input-password') {
       enterPasswordDialog(sessionId, dialogManager);
     } else if (type == 'terminal-admin-login' ||
@@ -928,6 +940,7 @@ class FfiModel with ChangeNotifier {
       enterUserLoginAndPasswordDialog(
           sessionId, dialogManager, 'terminal-admin-login-tip');
     } else if (type == 'restarting') {
+      parent.target?.collegarsi.siRiavvia();
       // Treat restart messages as reconnect control events. Rust still sends
       // title/text for legacy UI and translation reuse; Flutter keeps the last
       // frame briefly, then shows the Connecting overlay.
@@ -950,6 +963,10 @@ class FfiModel with ChangeNotifier {
     } else if (type == 'restarting-show') {
       _restartReconnectDelayTimer?.cancel();
       _restartReconnectDelayTimer = null;
+      // con un altro titolo è solo sparito dalla rete
+      if (title == 'Restarting remote device') {
+        parent.target?.collegarsi.siRiavvia();
+      }
       reconnect(dialogManager, sessionId, false);
     } else if (type == 'wait-remote-accept-nook') {
       showWaitAcceptDialog(sessionId, type, title, text, dialogManager);
@@ -1041,6 +1058,8 @@ class FfiModel with ChangeNotifier {
         clickClose: true,
         allowClick: true,
       );
+    } else if (isDesktop) {
+      dici(translate(text), bene: !type.contains('error'), tempo: duration);
     } else {
       if (type.contains('error')) {
         BotToast.showText(
@@ -1069,7 +1088,11 @@ class FfiModel with ChangeNotifier {
         allowAskForNoteAtEndOfConnection(parent.target, false) &&
         (title == "Connection Error" || type == "restarting");
     final showNoteEdit = noteAllowed && !hasRetry;
-    if (showNoteEdit) {
+    final collega = diCollegamento(dialogManager);
+    if (collega != null) {
+      collega.messaggio(type, title, text, link,
+          conto: hasRetry ? _reconnects : 0, nota: noteAllowed);
+    } else if (showNoteEdit) {
       await showConnEndAuditDialogCloseCanceled(
           ffi: parent.target!, type: type, title: title, text: text);
       closeConnection();
@@ -1103,6 +1126,12 @@ class FfiModel with ChangeNotifier {
     }
   }
 
+  /// CondividOS: chi rinuncia non vuole che ci riprovi da solo.
+  void nonRiprovare() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
   void _cancelPendingMonitorRestore() {
     _pendingRestoreTimer?.cancel();
     _pendingRestoreTimer = null;
@@ -1121,6 +1150,11 @@ class FfiModel with ChangeNotifier {
     _cancelPendingMonitorRestore();
     bind.sessionReconnect(sessionId: sessionId, forceRelay: forceRelay);
     clearPermissions();
+    final collega = diCollegamento(dialogManager);
+    if (collega != null) {
+      nonRiprovare();
+      return collega.cerca();
+    }
     dialogManager.dismissAll();
     dialogManager.showLoading(translate('Connecting...'),
         onCancel: closeConnection);
@@ -1133,6 +1167,12 @@ class FfiModel with ChangeNotifier {
       String text,
       OverlayDialogManager dialogManager,
       String peerId) async {
+    final collega = diCollegamento(dialogManager);
+    if (collega != null) {
+      return collega.forseDalServer(type, text,
+          nota: allowAskForNoteAtEndOfConnection(collega.ffi, false) &&
+              pi.isSet.isTrue);
+    }
     var hint = "\n\n${translate('relay_hint_tip')}";
     if (text.contains("10054") || text.contains("104")) {
       hint = "";
@@ -1188,16 +1228,21 @@ class FfiModel with ChangeNotifier {
     }
 
     if (waitForFirstImage.isFalse) return;
-    dialogManager.show(
-      (setState, close, context) => CustomAlertDialog(
-          title: null,
-          content: SelectionArea(child: msgboxContent(type, title, text)),
-          actions: [
-            dialogButton("Cancel", onPressed: onClose, isOutline: true)
-          ],
-          onCancel: onClose),
-      tag: '$sessionId-waiting-for-image',
-    );
+    final collega = diCollegamento(dialogManager);
+    if (collega != null) {
+      collega.aspettaImmagine();
+    } else {
+      dialogManager.show(
+        (setState, close, context) => CustomAlertDialog(
+            title: null,
+            content: SelectionArea(child: msgboxContent(type, title, text)),
+            actions: [
+              dialogButton("Cancel", onPressed: onClose, isOutline: true)
+            ],
+            onCancel: onClose),
+        tag: '$sessionId-waiting-for-image',
+      );
+    }
     waitForImageDialogShow.value = true;
     waitForImageTimer = Timer(Duration(milliseconds: 1500), () {
       if (waitForFirstImage.isTrue && !isRefreshing) {
@@ -1353,7 +1398,12 @@ class FfiModel with ChangeNotifier {
     // Recent peer is updated by handle_peer_info(ui_session_interface.rs) --> handle_peer_info(client.rs) --> save_config(client.rs)
     bind.mainLoadRecentPeers();
 
-    parent.target?.dialogManager.dismissAll();
+    final collega = parent.target == null
+        ? null
+        : diCollegamento(parent.target!.dialogManager);
+    collega != null
+        ? collega.collegato(copia: isCache)
+        : parent.target?.dialogManager.dismissAll();
     _pi.version = evt['version'];
     // Note: Relative mouse mode is NOT auto-enabled on connect.
     // Users must manually enable it via toolbar or keyboard shortcut (Ctrl+Alt+Shift+M).
@@ -1410,6 +1460,9 @@ class FfiModel with ChangeNotifier {
     }
     if (isMobile) {
       virtualMouseMode.loadOptions();
+    }
+    if (connType == ConnType.fileTransfer || connType == ConnType.terminal) {
+      _reconnects = 1; // CondividOS: la prossima attesa riparte da un secondo
     }
     if (connType == ConnType.fileTransfer) {
       parent.target?.fileModel.onReady();
@@ -1692,8 +1745,8 @@ class FfiModel with ChangeNotifier {
         } else {
           if (_pi.displays.isNotEmpty) {
             // Notify to switch display
-            msgBox(sessionId, 'custom-nook-nocancel-hasclose-info', 'Prompt',
-                'display_is_plugged_out_msg', '', parent.target!.dialogManager);
+            _avvisaSchermi(sessionId, 'custom-nook-nocancel-hasclose-info',
+                'display_is_plugged_out_msg');
             final isPeerPrimaryDisplayValid =
                 pi.primaryDisplay == kInvalidDisplayIndex ||
                     pi.primaryDisplay >= pi.displays.length;
@@ -1711,8 +1764,7 @@ class FfiModel with ChangeNotifier {
               switchToNewDisplay(newDisplay, sessionId, peerId);
             }
           } else {
-            msgBox(sessionId, 'nocancel-error', 'Prompt', 'No Displays', '',
-                parent.target!.dialogManager);
+            _avvisaSchermi(sessionId, 'nocancel-error', 'No Displays');
           }
         }
       }
@@ -1720,6 +1772,19 @@ class FfiModel with ChangeNotifier {
     parent.target!.canvasModel
         .tryUpdateScrollStyle(Duration(milliseconds: 300), null);
     notifyListeners();
+  }
+
+  /// CondividOS: sui computer, quando cambiano gli schermi la pagina si ridisegna
+  /// e disegnandosi chiude tutte le finestrelle: questa si apre subito dopo.
+  void _avvisaSchermi(SessionID sessionId, String type, String text) {
+    void avvisa() {
+      final da = parent.target?.dialogManager;
+      if (da != null) msgBox(sessionId, type, 'Prompt', text, '', da);
+    }
+
+    isDesktop
+        ? WidgetsBinding.instance.addPostFrameCallback((_) => avvisa())
+        : avvisa();
   }
 
   handlePlatformAdditions(
@@ -2341,7 +2406,8 @@ class CanvasModel with ChangeNotifier {
 
   /// [conTastiera] false: lo spazio che ci sarebbe con la tastiera chiusa
   Size getSize({bool conTastiera = true}) {
-    final mediaData = MediaQueryData.fromView(ui.window);
+    final mediaData = MediaQueryData.fromView(
+        WidgetsBinding.instance.platformDispatcher.views.first);
     final size = mediaData.size;
     // If minimized, w or h may be negative here.
     double w = size.width - leftToEdge - rightToEdge;
@@ -2392,7 +2458,11 @@ class CanvasModel with ChangeNotifier {
   double getAdjustY() {
     final bottom =
         parent.target?.cursorModel.keyHelpToolsRectToAdjustCanvas?.bottom ?? 0;
-    return max(bottom - MediaQueryData.fromView(ui.window).padding.top, 0);
+    final alto = MediaQueryData.fromView(
+            WidgetsBinding.instance.platformDispatcher.views.first)
+        .padding
+        .top;
+    return max(bottom - alto, 0);
   }
 
   updateSize() => _size = getSize();
@@ -3303,7 +3373,9 @@ class CursorModel with ChangeNotifier {
   // For update pan (mobile), onOneFingerPanStart, onOneFingerPanUpdate, onHoldDragUpdate
   Rect getVisibleRect() {
     final size = parent.target?.canvasModel.getSize() ??
-        MediaQueryData.fromView(ui.window).size;
+        MediaQueryData.fromView(
+                WidgetsBinding.instance.platformDispatcher.views.first)
+            .size;
     final xoffset = parent.target?.canvasModel.x ?? 0;
     final yoffset = parent.target?.canvasModel.y ?? 0;
     final scale = parent.target?.canvasModel.scale ?? 1;
@@ -3320,7 +3392,9 @@ class CursorModel with ChangeNotifier {
     // _x = _displayOriginX - xoffset / scale + size.width / scale * 0.5;
     // _y = _displayOriginY - yoffset / scale + size.height / scale * 0.5;
     final size = parent.target?.canvasModel.getSize() ??
-        MediaQueryData.fromView(ui.window).size;
+        MediaQueryData.fromView(
+                WidgetsBinding.instance.platformDispatcher.views.first)
+            .size;
     final xoffset = (_displayOriginX - _x) * scale + size.width * 0.5;
     final yoffset = (_displayOriginY - _y) * scale + size.height * 0.5;
     return Offset(xoffset, yoffset);
@@ -4099,7 +4173,10 @@ class FFI {
   var closed = false;
 
   /// dialogManager use late to ensure init after main page binding [globalKey]
-  late final dialogManager = OverlayDialogManager();
+  late final dialogManager = OverlayDialogManager(this);
+
+  /// CondividOS: quello che si vede finché il collegamento non c'è.
+  late final collegarsi = Collegarsi(this);
 
   late final SessionID sessionId;
   late final ImageModel imageModel; // session
@@ -4383,19 +4460,21 @@ class FFI {
     });
     // every instance will bind a stream
     this.id = id;
+    if (isDesktop) collegarsi.parte();
   }
 
   Future<void> onEvent2UIRgba() async {
+    final collega = diCollegamento(dialogManager);
     if (ffiModel.waitForImageDialogShow.isTrue) {
       ffiModel.waitForImageDialogShow.value = false;
       ffiModel.waitForImageTimer?.cancel();
-      clearWaitingForImage(dialogManager, sessionId);
+      if (collega == null) clearWaitingForImage(dialogManager, sessionId);
     }
     if (ffiModel.waitForFirstImage.value == true) {
       ffiModel.waitForFirstImage.value = false;
       ffiModel.cancelPendingRestoreTimer();
       ffiModel.resetRestartReconnectState();
-      dialogManager.dismissAll();
+      collega != null ? collega.siVede() : dialogManager.dismissAll();
       try {
         await canvasModel.updateViewStyle();
         await canvasModel.updateScrollStyle();
@@ -4441,6 +4520,7 @@ class FFI {
   /// Close the remote session.
   Future<void> close({bool closeSession = true}) async {
     closed = true;
+    if (isDesktop) collegarsi.fine();
     if (isWeb) {
       platformFFI.clearVideoFrameCallback();
     }

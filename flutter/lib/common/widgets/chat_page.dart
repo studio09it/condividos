@@ -9,7 +9,6 @@ import '../../mobile/pages/home_page.dart';
 
 enum ChatPageType {
   mobileMain,
-  desktopCM,
 }
 
 class ChatPage extends StatelessWidget implements PageShape {
@@ -86,13 +85,7 @@ class ChatPage extends StatelessWidget implements PageShape {
                     (chatModel.currentKey.connId == ChatModel.clientModeID ||
                         gFFI.serverModel.clients.every((e) =>
                             e.id != chatModel.currentKey.connId ||
-                            chatModel.currentUser == null)) ||
-                type == ChatPageType.desktopCM &&
-                    gFFI.serverModel.clients
-                            .firstWhereOrNull(
-                                (e) => e.id == chatModel.currentKey.connId)
-                            ?.disconnected ==
-                        true;
+                            chatModel.currentUser == null));
             return Stack(
               children: [
                 LayoutBuilder(builder: (context, constraints) {

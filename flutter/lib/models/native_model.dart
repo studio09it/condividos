@@ -250,7 +250,8 @@ class PlatformFFI {
       final handlers = _eventHandlers[name];
       if (handlers != null) {
         if (handlers.isNotEmpty) {
-          for (var handler in handlers.values) {
+          // CondividOS: su una copia, chi ascolta può togliersi mentre risponde
+          for (var handler in handlers.values.toList()) {
             await handler(evt);
           }
           return true;

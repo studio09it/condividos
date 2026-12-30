@@ -349,6 +349,8 @@ class GroupModel {
     users.clear();
     peers.clear();
     selectedAccessibleItemName.value = '';
+    _callbackPeerUpdate();
+    platformFFI.tryHandle({'name': LoadEvent.group});
     await bind.mainClearGroup();
   }
 

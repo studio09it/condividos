@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/desktop/casa/collegarsi.dart';
+import 'package:flutter_hbb/desktop/casa/terminale.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/model.dart';
 import 'package:flutter_hbb/models/terminal_model.dart';
@@ -50,9 +52,6 @@ class TerminalPage extends StatefulWidget {
 
 class _TerminalPageState extends State<TerminalPage>
     with AutomaticKeepAliveClientMixin {
-  static const EdgeInsets _defaultTerminalPadding =
-      EdgeInsets.symmetric(horizontal: 5.0, vertical: 2.0);
-
   late FFI _ffi;
   late TerminalModel _terminalModel;
   double? _cellHeight;
@@ -123,8 +122,7 @@ class _TerminalPageState extends State<TerminalPage>
 
       if (!isExistingConnection) {
         // First terminal - show loading dialog, wait for onReady
-        _ffi.dialogManager
-            .showLoading(translate('Connecting...'), onCancel: closeConnection);
+        mostraAttesa(_ffi, widget.id);
       } else {
         // Additional terminal - connection already established
         // Open the terminal directly
@@ -165,44 +163,25 @@ class _TerminalPageState extends State<TerminalPage>
       final state = widget.tabController.state.value;
       if (state.selected >= 0 && state.selected < state.tabs.length) {
         if (state.tabs[state.selected].key == widget.tabKey) {
+          final era = FocusManager.instance.primaryFocus, dove = era?.context;
           _terminalFocusNode.requestFocus();
+          // CondividOS: con una domanda davanti la tastiera resta a lei, e qui
+          // torna quando si chiude: una password non deve finire nel terminale
+          if (dove != null &&
+              _ffi.dialogManager.aperto &&
+              dove.findAncestorWidgetOfExactType<TerminalPage>() == null) {
+            era!.requestFocus();
+          }
         }
       }
     });
-  }
-
-  // This method ensures that the number of visible rows is an integer by computing the
-  // extra space left after dividing the available height by the height of a single
-  // terminal row (`_cellHeight`) and distributing it evenly as top and bottom padding.
-  EdgeInsets _calculatePadding(double heightPx) {
-    final cellHeight = _cellHeight;
-    if (!heightPx.isFinite ||
-        heightPx <= 0 ||
-        cellHeight == null ||
-        !cellHeight.isFinite ||
-        cellHeight <= 0) {
-      return _defaultTerminalPadding;
-    }
-    final rows = (heightPx / cellHeight).floor();
-    if (rows <= 0) {
-      return _defaultTerminalPadding;
-    }
-    final extraSpace = heightPx - rows * cellHeight;
-    if (!extraSpace.isFinite || extraSpace < 0) {
-      return _defaultTerminalPadding;
-    }
-    final topBottom = extraSpace / 2.0;
-    return EdgeInsets.symmetric(
-      horizontal: _defaultTerminalPadding.horizontal / 2,
-      vertical: topBottom,
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: temaTerminale.background,
       body: LayoutBuilder(
         builder: (context, constraints) {
           final heightPx = constraints.maxHeight;
@@ -213,7 +192,9 @@ class _TerminalPageState extends State<TerminalPage>
             // Note: autofocus is not used here because focus is managed manually
             // via _onTabStateChanged() to handle tab switching properly.
             backgroundOpacity: 1.0,
-            padding: _calculatePadding(heightPx),
+            theme: temaTerminale,
+            textStyle: caratteriTerminale,
+            padding: margineTerminale(heightPx, _cellHeight),
             onSecondaryTapDown: (details, offset) async {
               final selection = _terminalModel.terminalController.selection;
               if (selection != null) {

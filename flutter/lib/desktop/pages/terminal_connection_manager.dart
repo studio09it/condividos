@@ -1,14 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import '../../models/model.dart';
+import '../casa/schede.dart' show chiudeProtezione;
 
 /// Manages terminal connections to ensure one FFI instance per peer
 class TerminalConnectionManager {
   static final Map<String, FFI> _connections = {};
   static final Map<String, int> _connectionRefCount = {};
-  
-  // Track service IDs per peer
-  static final Map<String, String> _serviceIds = {};
 
   /// Get or create an FFI instance for a peer
   static FFI getConnection({
@@ -64,6 +62,8 @@ class TerminalConnectionManager {
         _connections.remove(peerId);
         _connectionRefCount.remove(peerId);
         Get.delete<FFI>(tag: 'terminal_$peerId');
+        // CondividOS: lo scudo non deve restare quello di questo collegamento
+        chiudeProtezione(peerId);
       }
     } else {
       // Decrement reference count
@@ -83,18 +83,6 @@ class TerminalConnectionManager {
     return _connections[peerId];
   }
 
-  /// Get connection count for debugging
-  static int getConnectionCount() => _connections.length;
-  
   /// Get terminal count for a peer
   static int getTerminalCount(String peerId) => _connectionRefCount[peerId] ?? 0;
-  
-  /// Get service ID for a peer
-  static String? getServiceId(String peerId) => _serviceIds[peerId];
-  
-  /// Set service ID for a peer
-  static void setServiceId(String peerId, String serviceId) {
-    _serviceIds[peerId] = serviceId;
-    debugPrint('[TerminalConnectionManager] Service ID for $peerId: $serviceId');
-  }
 }

@@ -21,6 +21,11 @@ import '../../models/shortcut_model.dart';
 import '../../common/shared_state.dart';
 import '../../utils/image.dart';
 import '../../common/widgets/piano.dart';
+import '../casa/avvisi_sessione.dart';
+import '../casa/barra_sessione.dart';
+import '../casa/collegarsi.dart';
+import '../casa/intorno_sessione.dart';
+import '../casa/pannello.dart' show Pannello;
 import '../widgets/remote_toolbar.dart';
 import '../widgets/kb_layout_type_chooser.dart';
 import '../widgets/tabbar_widget.dart';
@@ -119,6 +124,8 @@ class _RemotePageState extends State<RemotePage>
   final _uniqueKey = UniqueKey();
 
   var _blockableOverlayState = BlockableOverlayState();
+  // CondividOS: finché non arriva la prima immagine è quello vuoto dell'attesa
+  bool _overlayVuoto = true;
 
   final FocusNode _rawKeyFocusNode = FocusNode(debugLabel: "rawkeyFocusNode");
 
@@ -159,6 +166,9 @@ class _RemotePageState extends State<RemotePage>
       WidgetsBinding.instance.addObserver(this);
       _tabStateSubscription =
           widget.tabController?.state.listen(_onMacOSTabStateChanged);
+    } else {
+      _tabStateSubscription =
+          widget.tabController?.state.listen(_prendiDaNascosta);
     }
     Get.put<FFI>(_ffi, tag: widget.id);
     _avvisoMinuti = avvisoMinutiFree();
@@ -195,8 +205,10 @@ class _RemotePageState extends State<RemotePage>
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: []);
-      _ffi.dialogManager
-          .showLoading(translate('Connecting...'), onCancel: closeConnection);
+      isWeb
+          ? _ffi.dialogManager.showLoading(translate('Connecting...'),
+              onCancel: closeConnection)
+          : mostraAttesa(_ffi, widget.id);
     });
     WakelockManager.enable(_uniqueKey);
 
@@ -296,6 +308,18 @@ class _RemotePageState extends State<RemotePage>
   // inactive tab could hand remote input to this page.
   bool get _windowsCanFocusRemoteInput =>
       _isSelectedTab && _blockableOverlayState.middleBlocked.isFalse;
+
+  // CondividOS: aprendo questa scheda i tasti non restano a un'altra, alla sua
+  // immagine o a quello che ha davanti: si scriverebbe a un computer che non si
+  // vede più, o a nessuno.
+  void _prendiDaNascosta(DesktopTabState _) {
+    final chi = FocusManager.instance.primaryFocus?.context;
+    final altra = chi?.findAncestorWidgetOfExactType<RemotePage>()?.id ??
+        chi?.findAncestorWidgetOfExactType<Pannello>()?.id;
+    if (altra != null && altra != widget.id && _windowsCanFocusRemoteInput) {
+      _rawKeyFocusNode.requestFocus();
+    }
+  }
 
   bool get _isMacOSKeyboardContextActive {
     return stateGlobal.isFocused.value && !_isWindowBlur && _isSelectedTab;
@@ -411,6 +435,8 @@ class _RemotePageState extends State<RemotePage>
         stateGlobal.fullscreen.isTrue &&
         contextActive;
     final canRestore = contextActive &&
+        // CondividOS: con una finestrella davanti la tastiera è sua
+        !_ffi.dialogManager.aperto &&
         _blockableOverlayState.middleBlocked.isFalse &&
         (_cursorOverImage.value || shouldInferPointerInside);
     if (!_macOSFullScreenFocusRecovery.consume(generation)) return;
@@ -664,9 +690,9 @@ class _RemotePageState extends State<RemotePage>
       if (closeSession) {
         _releaseMacOSRemoteInput();
       }
-      _tabStateSubscription?.cancel();
       WidgetsBinding.instance.removeObserver(this);
     }
+    _tabStateSubscription?.cancel();
     super.dispose();
     debugPrint("REMOTE PAGE dispose session $sessionId ${widget.id}");
 
@@ -716,35 +742,58 @@ class _RemotePageState extends State<RemotePage>
       );
 
   Widget buildBody(BuildContext context) {
-    remoteToolbar(BuildContext context) => RemoteToolbar(
-          id: widget.id,
-          ffi: _ffi,
-          state: widget.toolbarState,
-          onEnterOrLeaveImageSetter: (id, func) {
-            _instanceIdOnEnterOrLeaveImage4Toolbar = id;
-            _onEnterOrLeaveImage4Toolbar = func;
-          },
-          onEnterOrLeaveImageCleaner: (id) {
-            // If _instanceIdOnEnterOrLeaveImage4Toolbar != id
-            // it means `_onEnterOrLeaveImage4Toolbar` is not set or it has been changed to another toolbar.
-            if (_instanceIdOnEnterOrLeaveImage4Toolbar == id) {
-              _instanceIdOnEnterOrLeaveImage4Toolbar = null;
-              _onEnterOrLeaveImage4Toolbar = null;
-            }
-          },
-          setRemoteState: setState,
-        );
+    setter(int id, Function(bool) func) {
+      _instanceIdOnEnterOrLeaveImage4Toolbar = id;
+      _onEnterOrLeaveImage4Toolbar = func;
+    }
 
-    bodyWidget() {
+    cleaner(int id) {
+      // If _instanceIdOnEnterOrLeaveImage4Toolbar != id
+      // it means `_onEnterOrLeaveImage4Toolbar` is not set or it has been changed to another toolbar.
+      if (_instanceIdOnEnterOrLeaveImage4Toolbar == id) {
+        _instanceIdOnEnterOrLeaveImage4Toolbar = null;
+        _onEnterOrLeaveImage4Toolbar = null;
+      }
+    }
+
+    remoteToolbar(BuildContext context) => isWeb
+        ? RemoteToolbar(
+            id: widget.id,
+            ffi: _ffi,
+            state: widget.toolbarState,
+            onEnterOrLeaveImageSetter: setter,
+            onEnterOrLeaveImageCleaner: cleaner,
+            setRemoteState: setState,
+          )
+        : BarraSessione(
+            id: widget.id,
+            ffi: _ffi,
+            stato: widget.toolbarState,
+            ascolta: setter,
+            smetti: cleaner);
+
+    bodyWidget({bool immagine = true, bool sopra = true}) {
       return Stack(
         children: [
+          if (immagine)
           Container(
               color: kColorCanvas,
               child: RawKeyFocusScope(
+                  // CondividOS: collegandosi da nascosta non toglie la tastiera
+                  // alla scheda in cui si sta scrivendo. Si chiede dopo: qui
+                  // dentro l'Obx si rifarebbe a ogni cambio di scheda
+                  autofocus: () => _isSelectedTab,
                   focusNode: _rawKeyFocusNode,
                   onFocusChange: (bool imageFocused) {
                     debugPrint(
                         "onFocusChange(window active:${!_isWindowBlur}) $imageFocused");
+                    // CondividOS: quando una finestrella se ne va i tasti
+                    // tornano a chi li aveva prima. Non a una scheda nascosta:
+                    // si scriverebbe a un computer che non si vede
+                    if (imageFocused && !isMacOS && !_isSelectedTab) {
+                      Future.delayed(Duration.zero, _rawKeyFocusNode.unfocus);
+                      return;
+                    }
                     // See [onWindowBlur].
                     if (isWindows) {
                       if (_isWindowBlur) {
@@ -764,6 +813,7 @@ class _RemotePageState extends State<RemotePage>
                   },
                   inputModel: _ffi.inputModel,
                   child: getBodyForDesktop(context))),
+          if (sopra)
           Stack(
             children: [
               _ffi.ffiModel.pi.isSet.isTrue &&
@@ -790,12 +840,19 @@ class _RemotePageState extends State<RemotePage>
               // Hide toolbar when relative mouse mode is active to prevent
               // cursor from escaping to toolbar area.
               Obx(() => _ffi.inputModel.relativeMouseMode.value
-                  ? const Offstage()
+                  ? const SizedBox.expand() // tiene il posto a foto e avvisi
                   : _ffi.ffiModel.pi.isSet.isTrue
                       ? Overlay(initialEntries: [
                           OverlayEntry(builder: remoteToolbar)
                         ])
-                      : remoteToolbar(context)),
+                      : isWeb
+                          ? remoteToolbar(context)
+                          : const Offstage()),
+              // CondividOS: foto e avvisi stanno sopra l'immagine
+              if (!isWeb && _ffi.ffiModel.pi.isSet.isTrue) ...[
+                FotoSessione(_ffi),
+                AvvisiSessione(_ffi)
+              ],
               _ffi.ffiModel.pi.isSet.isFalse ? emptyOverlay() : Offstage(),
             ],
           ),
@@ -811,8 +868,10 @@ class _RemotePageState extends State<RemotePage>
         if (imageReady) {
           // If the privacy mode(disable physical displays) is switched,
           // we should not dismiss the dialog immediately.
-          if (DateTime.now().difference(togglePrivacyModeTime) >
-              const Duration(milliseconds: 3000)) {
+          if (_overlayVuoto ||
+              DateTime.now().difference(togglePrivacyModeTime) >
+                  const Duration(milliseconds: 3000)) {
+            _overlayVuoto = false;
             // `dismissAll()` is to ensure that the state is clean.
             // It's ok to call dismissAll() here.
             _ffi.dialogManager.dismissAll();
@@ -820,9 +879,15 @@ class _RemotePageState extends State<RemotePage>
             _blockableOverlayState = BlockableOverlayState();
             _blockableOverlayState.applyFfi(_ffi);
           }
+          // CondividOS: con la chat aperta il primo clic serve a tornare
+          // sull'immagine; sulla barra e sul resto deve valere subito. Si
+          // costruisce qui: ricollegandosi queste voci passano a emptyOverlay,
+          // e una che si rifà da sola conterrebbe di nuovo la stessa Overlay.
+          final sopra = bodyWidget(immagine: false);
           // Block the whole `bodyWidget()` when dialog shows.
           return BlockableOverlay(
-            underlying: bodyWidget(),
+            underlying: bodyWidget(sopra: false),
+            upperLayer: [OverlayEntry(builder: (_) => sopra)],
             state: _blockableOverlayState,
           );
         } else {
@@ -1008,14 +1073,14 @@ class _RemotePageState extends State<RemotePage>
                   zoomCursor: _zoomCursor,
                 )));
     }
-    paints.add(
-      Positioned(
-        top: 10,
-        right: 10,
-        child: _buildRawTouchAndPointerRegion(
-            QualityMonitor(_ffi.qualityMonitorModel), null, null),
-      ),
-    );
+    paints.add(isWeb
+        ? Positioned(
+            top: 10,
+            right: 10,
+            child: _buildRawTouchAndPointerRegion(
+                QualityMonitor(_ffi.qualityMonitorModel), null, null),
+          )
+        : DatiSessione(_ffi));
     return Stack(
       children: paints,
     );

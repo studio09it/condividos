@@ -8,6 +8,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide TabBarTheme;
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/casa/finestrelle_sessione.dart';
+import 'package:flutter_hbb/desktop/casa/stile.dart' show Davanti;
 import 'package:flutter_hbb/desktop/pages/remote_page.dart';
 import 'package:flutter_hbb/desktop/pages/view_camera_page.dart';
 import 'package:flutter_hbb/main.dart';
@@ -21,7 +23,9 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../utils/multi_window_manager.dart';
 
-const double _kTabBarHeight = kDesktopRemoteTabBarHeight;
+// CondividOS: la barra di prima, che resta alle versioni con una funzione sola
+const double kBarraDiPrima = 28.0;
+const double _kTabBarHeight = kBarraDiPrima;
 const double _kIconSize = 18;
 const double _kDividerIndent = 10;
 const double _kActionIconSize = 12;
@@ -135,10 +139,10 @@ class DesktopTabController {
     if (index < 0 || index > len - 1) return;
     final key = state.value.tabs[index].key;
     final currentSelected = state.value.selected;
-    int toIndex = 0;
-    if (index == len - 1) {
-      toIndex = max(0, currentSelected - 1);
-    } else if (index < len - 1 && index < currentSelected) {
+    // chiudendo un'altra scheda si resta su quella aperta; chiudendo questa si
+    // passa a quella che ne prende il posto, o alla precedente se era l'ultima
+    int toIndex = currentSelected;
+    if (index < currentSelected || currentSelected == len - 1) {
       toIndex = max(0, currentSelected - 1);
     }
     state.value.tabs.removeAt(index);
@@ -253,6 +257,9 @@ class DesktopTab extends StatefulWidget {
   final Color? unSelectedTabBackgroundColor;
   final Color? selectedBorderColor;
 
+  // CondividOS: al posto della barra con le schede (finestra principale)
+  final Widget? barra;
+
   final DesktopTabController controller;
 
   final _scrollDebounce = Debouncer(delay: Duration(milliseconds: 50));
@@ -277,6 +284,7 @@ class DesktopTab extends StatefulWidget {
     this.selectedTabBackgroundColor,
     this.unSelectedTabBackgroundColor,
     this.selectedBorderColor,
+    this.barra,
   }) : super(key: key);
 
   static RxString tablabelGetter(String peerId) {
@@ -526,7 +534,7 @@ class _DesktopTabState extends State<DesktopTab>
   @override
   Widget build(BuildContext context) {
     return Column(children: [
-      Obx(() {
+      widget.barra ?? Obx(() {
         if (stateGlobal.showTabBar.isTrue &&
             !(kUseCompatibleUiMode && isHideSingleItem())) {
           final showBottomDivider = _showTabBarBottomDivider(tabType);
@@ -557,6 +565,19 @@ class _DesktopTabState extends State<DesktopTab>
     ]);
   }
 
+  /// CondividOS: le finestre in cui si scrive all'altro computer fanno da sé.
+  Widget _pagina(TabInfo tab) => switch (tabType) {
+        DesktopTabType.main ||
+        DesktopTabType.fileTransfer ||
+        DesktopTabType.portForward =>
+          Obx(
+              () => Davanti(
+                  state.value.tabs.indexOf(tab) == state.value.selected,
+                  child: tab.page),
+              key: ObjectKey(tab)),
+        _ => tab.page
+      };
+
   List<Widget> _tabWidgets = [];
   Widget _buildPageView() {
     final child = Container(
@@ -577,15 +598,17 @@ class _DesktopTabState extends State<DesktopTab>
               if (tabLen == _tabWidgets.length) {
                 return _tabWidgets;
               } else if (_tabWidgets.isNotEmpty &&
-                  tabLen == _tabWidgets.length + 1) {
+                  tabLen > _tabWidgets.length) {
                 /// On add. Use the previous list(pointer) to prevent item's state init twice.
                 /// *[_tabWidgets.isNotEmpty] means TabsWindow(remote_tab_page or file_manager_tab_page) opened before, but was hidden. In this case, we have to reload, otherwise the child can't be built.
-                _tabWidgets.add(state.value.tabs.last.page);
+                /// CondividOS: anche più d'una, se si aprono nello stesso istante
+                _tabWidgets.addAll(
+                    state.value.tabs.skip(_tabWidgets.length).map(_pagina));
                 return _tabWidgets;
               } else {
                 /// On remove or change. Use new list(pointer) to reload list children so that items loading order is normal.
                 /// the Widgets in list must enable [AutomaticKeepAliveClientMixin]
-                final newList = state.value.tabs.map((v) => v.page).toList();
+                final newList = state.value.tabs.map(_pagina).toList();
                 _tabWidgets = newList;
                 return newList;
               }
@@ -884,53 +907,7 @@ Future<bool> toggleMaximize(bool isMainWindow) async {
   }
 }
 
-Future<bool> closeConfirmDialog() async {
-  var confirm = true;
-  final res = await gFFI.dialogManager.show<bool>((setState, close, context) {
-    submit() {
-      String value = bool2option(kOptionEnableConfirmClosingTabs, confirm);
-      bind.mainSetLocalOption(
-          key: kOptionEnableConfirmClosingTabs, value: value);
-      close(true);
-    }
-
-    return CustomAlertDialog(
-      title: Row(children: [
-        const Icon(Icons.warning_amber_sharp,
-            color: Colors.redAccent, size: 28),
-        const SizedBox(width: 10),
-        Text(translate("Warning")),
-      ]),
-      content: Column(
-          mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(translate("Disconnect all devices?")),
-            CheckboxListTile(
-              contentPadding: const EdgeInsets.all(0),
-              dense: true,
-              controlAffinity: ListTileControlAffinity.leading,
-              title: Text(
-                translate("Confirm before closing multiple tabs"),
-              ),
-              value: confirm,
-              onChanged: (v) {
-                if (v == null) return;
-                setState(() => confirm = v);
-              },
-            )
-          ]),
-      // confirm checkbox
-      actions: [
-        dialogButton("Cancel", onPressed: close, isOutline: true),
-        dialogButton("OK", onPressed: submit),
-      ],
-      onSubmit: submit,
-      onCancel: close,
-    );
-  });
-  return res == true;
-}
+Future<bool> closeConfirmDialog() => scollegaTutti();
 
 class _ListView extends StatelessWidget {
   final DesktopTabController controller;

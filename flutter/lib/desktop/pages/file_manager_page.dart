@@ -1,12 +1,10 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:extended_text/extended_text.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/desktop/widgets/dragable_divider.dart';
 import 'package:percent_indicator/percent_indicator.dart';
-import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +23,9 @@ import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 import '../../common.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
+import '../casa/collegarsi.dart';
+import '../casa/file.dart';
+import '../casa/schede.dart' show chiudeProtezione;
 import '../widgets/popup_menu.dart';
 
 /// status of location bar
@@ -85,7 +86,6 @@ class _FileManagerPageState extends State<FileManagerPage>
     with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
   final _mouseFocusScope = Rx<MouseFocusScope>(MouseFocusScope.none);
 
-  final _dropMaskVisible = false.obs; // TODO impl drop mask
   final _overlayKeyState = OverlayKeyState();
   final _uniqueKey = UniqueKey();
 
@@ -106,8 +106,10 @@ class _FileManagerPageState extends State<FileManagerPage>
         connToken: widget.connToken,
         forceRelay: widget.forceRelay);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _ffi.dialogManager
-          .showLoading(translate('Connecting...'), onCancel: closeConnection);
+      isWeb
+          ? _ffi.dialogManager.showLoading(translate('Connecting...'),
+              onCancel: closeConnection)
+          : mostraAttesa(_ffi, widget.id);
     });
     Get.put<FFI>(_ffi, tag: 'ft_${widget.id}');
     WakelockManager.enable(_uniqueKey);
@@ -125,6 +127,8 @@ class _FileManagerPageState extends State<FileManagerPage>
 
   @override
   void dispose() {
+    // CondividOS: anche quando si chiude la finestra intera, che poi si riusa
+    if (isDesktop) chiudeProtezione(widget.id);
     model.close().whenComplete(() {
       _ffi.close();
       _ffi.dialogManager.dismissAll();
@@ -165,38 +169,21 @@ class _FileManagerPageState extends State<FileManagerPage>
     super.build(context);
     return Overlay(key: _overlayKeyState.key, initialEntries: [
       OverlayEntry(builder: (_) {
+        if (isDesktop) return Scaffold(body: FinestraFile(_ffi, widget.id));
         return willPopScope(Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           body: Row(
             children: [
-              if (!isWeb)
-                Flexible(
-                    flex: 3,
-                    child: dropArea(FileManagerView(
-                        model.localController, _ffi, _mouseFocusScope))),
               Flexible(
                   flex: 3,
-                  child: dropArea(FileManagerView(
-                      model.remoteController, _ffi, _mouseFocusScope))),
+                  child: FileManagerView(
+                      model.remoteController, _ffi, _mouseFocusScope)),
               Flexible(flex: 2, child: statusList())
             ],
           ),
         ));
       })
     ]);
-  }
-
-  Widget dropArea(FileManagerView fileView) {
-    return DropTarget(
-        onDragDone: (detail) =>
-            handleDragDone(detail, fileView.controller.isLocal),
-        onDragEntered: (enter) {
-          _dropMaskVisible.value = true;
-        },
-        onDragExited: (exit) {
-          _dropMaskVisible.value = false;
-        },
-        child: fileView);
   }
 
   Widget generateCard(Widget child) {
@@ -400,23 +387,6 @@ class _FileManagerPageState extends State<FileManagerPage>
                 : statusListView(jobController.jobTable),
           )),
     );
-  }
-
-  void handleDragDone(DropDoneDetails details, bool isLocal) {
-    if (isLocal) {
-      // ignore local
-      return;
-    }
-    final items = SelectedItems(isLocal: false);
-    for (var file in details.files) {
-      final f = File(file.path);
-      items.add(Entry()
-        ..path = file.path
-        ..name = file.name
-        ..size = FileSystemEntity.isDirectorySync(f.path) ? 0 : f.lengthSync());
-    }
-    final otherSideData = model.localController.directoryData();
-    model.remoteController.sendFiles(items, otherSideData);
   }
 }
 
@@ -1827,7 +1797,6 @@ class _FileManagerViewState extends State<FileManagerView> {
 /// returned ordered from its anchor to the moved end, so the first and last
 /// items of [selected] stand for those two ends on the next press without
 /// separate state.
-@visibleForTesting
 List<Entry> navigateSelection(
     List<Entry> entries, List<Entry> selected, int delta, bool extend) {
   if (entries.isEmpty) return [];
@@ -1846,7 +1815,6 @@ List<Entry> navigateSelection(
 /// Rows a PageUp/PageDown press moves from [lead] while rows [first]..[last]
 /// are fully visible: to that edge first, then a page further, as list views
 /// do.
-@visibleForTesting
 int pageDelta(int lead, int first, int last, bool down) {
   final page = max(1, last - first);
   if (down) return lead < last ? last - lead : page;

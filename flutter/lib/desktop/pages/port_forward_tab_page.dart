@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/state_model.dart';
+import 'package:flutter_hbb/desktop/casa/schede.dart';
+import 'package:flutter_hbb/desktop/casa/stile.dart';
 import 'package:flutter_hbb/desktop/pages/port_forward_page.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/utils/multi_window_manager.dart';
@@ -35,6 +37,7 @@ class _PortForwardTabPageState extends State<PortForwardTabPage> {
           .setTitle(getWindowNameWithId(id));
     };
     tabController.onRemoved = (_, id) => onRemoveId(id);
+    apreProtezione(params['id']);
     tabController.add(TabInfo(
         key: params['id'],
         label: params['id'],
@@ -66,11 +69,9 @@ class _PortForwardTabPageState extends State<PortForwardTabPage> {
         final id = args['id'];
         final isRDP = args['isRDP'];
         windowOnTop(windowId());
-        if (tabController.state.value.tabs.indexWhere((e) => e.key == id) >=
-            0) {
-          debugPrint("port forward $id exists");
-          return;
-        }
+        // CondividOS: se c'è già la sua scheda, la mostra
+        if (tabController.jumpToByKey(id)) return;
+        apreProtezione(id);
         tabController.add(TabInfo(
             key: id,
             label: id,
@@ -101,16 +102,12 @@ class _PortForwardTabPageState extends State<PortForwardTabPage> {
   @override
   Widget build(BuildContext context) {
     final child = Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.background,
+      backgroundColor: Colori.di(context).bg,
       body: DesktopTab(
         controller: tabController,
-        onWindowCloseButton: () async {
-          tabController.clear();
-          return true;
-        },
-        tail: AddButton(),
-        selectedBorderColor: MyTheme.accent,
-        labelGetter: DesktopTab.tablabelGetter,
+        onWindowCloseButton: _chiudi,
+        barra: Schede(tabController,
+            chiudi: _chiudi, ffi: (key) => collegamento('pf_$key')),
       ),
     );
     final tabWidget = isLinux
@@ -139,7 +136,13 @@ class _PortForwardTabPageState extends State<PortForwardTabPage> {
           );
   }
 
+  Future<bool> _chiudi() async {
+    tabController.clear();
+    return true;
+  }
+
   void onRemoveId(String id) {
+    chiudeProtezione(id);
     if (tabController.state.value.tabs.isEmpty) {
       WindowController.fromWindowId(windowId()).close();
     }

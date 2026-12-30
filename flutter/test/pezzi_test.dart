@@ -1,0 +1,474 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/common/shared_state.dart';
+import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/casa/finestrelle.dart';
+import 'package:flutter_hbb/desktop/casa/impostazioni.dart';
+import 'package:flutter_hbb/desktop/casa/menu.dart';
+import 'package:flutter_hbb/desktop/casa/pezzi.dart';
+import 'package:flutter_hbb/desktop/casa/schede.dart';
+import 'package:flutter_hbb/desktop/casa/stile.dart';
+import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart'
+    show SettingsTabKey;
+import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+import 'casa_test.dart' show tagliate;
+import 'collegata.dart';
+import 'finto.dart';
+
+// CondividOS: i pezzi comuni alle finestre nuove.
+
+class _Pagina extends PaginaImp {
+  _Pagina(String nome, SettingsTabKey per, this.righe, {this.protetta = false})
+      : super(nome, 'info', per: {per});
+  final List<Imp> righe;
+  final bool protetta;
+  @override
+  List<SezioneImp> sezioni(BuildContext context) =>
+      [SezioneImp('Sezione di $nome', righe, protetta: protetta)];
+}
+
+Future<void> _monta(WidgetTester t, Widget figlio,
+    [Size misura = const Size(1000, 700)]) async {
+  t.view.devicePixelRatio = 1;
+  t.view.physicalSize = misura;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(MaterialApp(
+      navigatorKey: globalKey,
+      theme: MyTheme.lightTheme,
+      home: Scaffold(body: figlio)));
+  await gira(t);
+}
+
+void main() {
+  setUpAll(preparaFinto);
+
+  test('le schede: quella aperta si vede sempre, le altre nel menu', () {
+    final tutte = [
+      for (var i = 0; i < 6; i++)
+        TabInfo(key: '$i', label: '$i', page: const SizedBox())
+    ];
+    String viste(int aperta, int quante) =>
+        inVista(tutte, aperta, quante).map((t) => t.key).join();
+    expect(viste(0, 9), '012345');
+    expect(viste(1, 3), '012');
+    expect(viste(4, 3), '014');
+    expect(viste(5, 1), '5');
+  });
+
+  test('una scritta ci sta se non si taglia e non si spezza nessuna parola',
+      () {
+    // nel carattere delle prove ogni lettera è larga quanto è alta
+    const s = TextStyle(fontSize: 10);
+    expect(ciSta('aaa bbb', s, 30, 2), isTrue);
+    expect(ciSta('aaa bbb', s, 30, 1), isFalse);
+    expect(ciSta('aaaaa', s, 30, 2), isFalse);
+  });
+
+  // va lasciata per prima: finita una prova, Flutter dimentica chi ascoltava i
+  // tasti, e il contorno si vede solo dopo averne premuto uno
+  testWidgets("il contorno ce l'ha solo quello che si è scelto", (t) async {
+    var fuori = false, dentro = false;
+    await _monta(
+        t,
+        Tocco(
+            vai: () {},
+            figlio: (_, __, fuoco) {
+              fuori = fuoco;
+              return Tocco(
+                  vai: () {},
+                  figlio: (_, __, fuoco) {
+                    dentro = fuoco;
+                    return const Text('Scheda');
+                  });
+            }));
+    Future<void> tab() async {
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await gira(t, 2);
+    }
+
+    await tab();
+    expect((fuori, dentro), (true, false));
+    await tab();
+    expect((fuori, dentro), (false, true));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  // nella finestra più stretta quello che non è partito sta nel menu «+1»
+  for (final larga in [1100.0, 760.0]) {
+    testWidgets('due collegamenti aperti nello stesso istante, larga $larga',
+        (t) async {
+      await apriCollegata(t, Finestra.sessione, Size(larga, 720));
+      await collegato(t, '905771320');
+      await immagine(t, '905771320');
+      int partiti(String id) => finto.chiamate
+          .where((c) => c.$1 == 'sessionStart' && c.$2['id'] == id)
+          .length;
+      finto.chiamate.clear();
+      unawaited(altraScheda(t, '311902458', kWindowEventNewRemoteDesktop));
+      unawaited(altraScheda(t, '774120993', kWindowEventNewRemoteDesktop));
+      await gira(t);
+      expect(t.takeException(), isNull);
+      expect(partiti('774120993'), 1);
+      // l'altro parte quando si apre la sua scheda, e nessuno viene richiuso
+      final altre = find.widgetWithText(Pulsante, '+1');
+      expect(altre, larga < 1000 ? findsOneWidget : findsNothing);
+      if (larga < 1000) {
+        await t.tap(altre, kind: PointerDeviceKind.mouse);
+        await gira(t);
+      }
+      await t.tap(find.text('MacBook-Laura'), kind: PointerDeviceKind.mouse);
+      await gira(t);
+      expect(partiti('311902458'), 1);
+      expect(finto.chiamate.where((c) => c.$1 == 'sessionClose'), isEmpty);
+      expect(t.takeException(), isNull);
+      await chiudiCollegata(t);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+  }
+
+  testWidgets('una scheda con il nome scelto', (t) async {
+    finto.fissi['mainGetPeerOptionSync'] =
+        (Map a) => a['key'] == 'alias' ? 'Cassa' : '';
+    addTearDown(() => finto.fissi.remove('mainGetPeerOptionSync'));
+    await apriCollegata(t, Finestra.file, const Size(1100, 720));
+    expect(find.text('Cassa'), findsWidgets);
+    expect(find.text('Ufficio-Reception'), findsNothing);
+    expect(t.takeException(), isNull);
+    await chiudiCollegata(t);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('un messaggio per una scheda che non si vede', (t) async {
+    await apriCollegata(t, Finestra.sessione, const Size(440, 520));
+    await collegato(t, '905771320');
+    await immagine(t, '905771320');
+    for (final id in ['311902458', '774120993']) {
+      await altraScheda(t, id, kWindowEventNewRemoteDesktop);
+      await gira(t);
+    }
+    final altre = find.widgetWithText(Pulsante, '+2');
+    conta() => find.descendant(of: altre, matching: find.byType(Conta));
+    expect(altre, findsOneWidget);
+    expect(conta(), findsNothing);
+    UnreadChatCountState.find('905771320').value = 3;
+    await gira(t, 2);
+    expect(t.widget<Conta>(conta()).testo, '3');
+    expect(t.takeException(), isNull);
+    await chiudiCollegata(t);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets("l'impronta si copia, e lo dice", (t) async {
+    await apriCollegata(t, Finestra.sessione, const Size(1000, 700));
+    await collegato(t, '905771320');
+    await immagine(t, '905771320');
+    await t.tap(find.byType(Scudo), kind: PointerDeviceKind.mouse);
+    await gira(t);
+    await t.tap(find.text('Copia'), kind: PointerDeviceKind.mouse);
+    await gira(t);
+    expect(find.text('Impronta copiata'), findsOneWidget);
+    zitto();
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await gira(t);
+    // e dal tasto destro sulla scheda
+    await t.tap(find.byType(Scudo),
+        kind: PointerDeviceKind.mouse, buttons: kSecondaryMouseButton);
+    await gira(t);
+    await t.tap(find.text("Copia l'impronta"), kind: PointerDeviceKind.mouse);
+    await gira(t);
+    expect(find.text('Impronta copiata'), findsOneWidget);
+    await chiudiCollegata(t);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  // un altro pulsante, o lo stesso che cambia nome
+  for (final altro in [true, false]) {
+    testWidgets(
+        'un doppio clic non preme quello comparso al suo posto, altro $altro',
+        (t) async {
+      final premuti = <String>[], cambiato = false.obs;
+      Widget uno(String nome, double x) => Positioned(
+          left: x,
+          top: 0,
+          child: Pulsante(nome, key: altro ? ValueKey(nome) : null, vai: () {
+            premuti.add(nome);
+            cambiato.value = true;
+          }));
+      await _monta(
+          t,
+          Obx(() => Stack(children: [
+                uno(cambiato.value ? 'Scollega' : 'Accetta', 0),
+                uno('Altro', 200)
+              ])),
+          const Size(400, 100));
+      final punto = t.getCenter(find.text('Accetta'));
+      await t.tapAt(punto);
+      await t.pump(const Duration(milliseconds: 200));
+      expect(find.text('Scollega'), findsOneWidget);
+      await t.tapAt(punto);
+      expect(premuti, ['Accetta']);
+      // da un'altra parte si può andare in fretta quanto si vuole
+      await t.tap(find.text('Altro'));
+      expect(premuti, ['Accetta', 'Altro']);
+      // chi l'ha visto lo preme, e se è lo stesso anche più volte di fila
+      await t.pump(const Duration(milliseconds: 600));
+      await t.tapAt(punto);
+      await t.tapAt(punto);
+      expect(premuti, ['Accetta', 'Altro', 'Scollega', 'Scollega']);
+    });
+  }
+
+  testWidgets('si scrive cliccando ovunque nel riquadro', (t) async {
+    final cerca = TextEditingController();
+    final campi = [Campo('Password', segreto: true), Campo('Nota', righe: 3)];
+    addTearDown(() {
+      cerca.dispose();
+      for (final c in campi) {
+        c.testo.dispose();
+        c.fuoco.dispose();
+      }
+    });
+    await _monta(
+        t,
+        Column(children: [
+          CampoCerca(cerca, dire: 'Cerca', esempio: 'Cerca'),
+          Cifra('8', dire: 'Quante', scrivi: (_) async {}),
+          for (final c in campi) CampoTesto(c)
+        ]),
+        const Size(400, 400));
+    await cliccaIRiquadri(t, 4);
+  });
+
+  // di fila conta solo il primo; con calma se ne perde uno ogni volta che cambia
+  for (final (ogni, valsi) in [(250, 1), (350, 2)]) {
+    testWidgets('quattro clic ogni $ogni ms su un pulsante che cambia',
+        (t) async {
+      final n = 0.obs;
+      await _monta(t, Obx(() => Pulsante('Passo $n', vai: () => n.value++)),
+          const Size(400, 100));
+      final punto = t.getCenter(find.byType(Pulsante));
+      for (var i = 0; i < 4; i++) {
+        await t.tapAt(punto);
+        await t.pump(Duration(milliseconds: ogni));
+      }
+      expect(n.value, valsi);
+      // e chi si ferma a guardare lo preme
+      await t.pump(const Duration(milliseconds: 600));
+      await t.tapAt(punto);
+      expect(n.value, valsi + 1);
+    });
+  }
+
+  testWidgets('quello che si preme di fila non perde clic', (t) async {
+    final n = 0.obs;
+    await _monta(t, Obx(() {
+      final adesso = '$n';
+      return Tocco(
+          diFila: true,
+          vai: () => n.value++,
+          figlio: (_, __, ___) => Text(adesso));
+    }), const Size(200, 100));
+    for (var i = 0; i < 5; i++) {
+      await t.tapAt(t.getCenter(find.byType(Tocco)));
+      await t.pump(const Duration(milliseconds: 80));
+    }
+    expect(find.text('5'), findsOneWidget);
+  });
+
+  testWidgets('un doppio clic sulla «x» toglie una riga sola', (t) async {
+    final righe = ['uno', 'due', 'tre'].obs;
+    await _monta(
+        t,
+        Obx(() => Column(children: [
+              for (final r in righe)
+                PulsanteIcona('x', dire: 'Togli $r', vai: () => righe.remove(r))
+            ])),
+        const Size(400, 200));
+    final punto = t.getCenter(find.byType(PulsanteIcona).first);
+    await t.tapAt(punto);
+    await t.pump(const Duration(milliseconds: 200));
+    await t.tapAt(punto);
+    await t.pump();
+    expect(righe, ['due', 'tre']);
+    await t.pump(const Duration(milliseconds: 600));
+    await t.tapAt(punto);
+    expect(righe, ['tre']);
+  });
+
+  testWidgets('in una finestrella il pulsante a sinistra resta lì', (t) async {
+    const lunga = 'Mit der E-Mail-Adresse ein neues Konto anlegen';
+    final pronto = true.obs;
+    for (final (scritta, larga, aCapo) in [
+      ('Crea un account', 440.0, false),
+      (lunga, 1000.0, false),
+      (lunga, 440.0, true)
+    ]) {
+      await _monta(
+          t,
+          Finestrella(
+              titolo: const Text('Entra'),
+              corpo: const SizedBox(width: Finestrella.larga, height: 40),
+              sinistra: (
+                scritta,
+                () {}
+              ),
+              azioni: [
+                Pulsante('Annulla', vai: () {}),
+                Obx(() => Pulsante('Accedi', vai: pronto.value ? () {} : null))
+              ]),
+          Size(larga, 520));
+      await gira(t, 6);
+      final titolo = t.getRect(find.text('Entra'));
+      final altro = t.getRect(find.text(scritta));
+      final primo = t.getRect(find.widgetWithText(Pulsante, 'Annulla'));
+      final ultimo = t.getRect(find.widgetWithText(Pulsante, 'Accedi'));
+      expect(altro.left, moreOrLessEquals(titolo.left, epsilon: 1));
+      // da una parte e dall'altra c'è lo stesso bordo
+      expect(ultimo.right, moreOrLessEquals(larga - titolo.left, epsilon: 1));
+      expect(primo.center.dy, ultimo.center.dy);
+      expect(altro.bottom < primo.top, aCapo);
+    }
+  });
+
+  testWidgets('chiudendo una scheda si resta su quella aperta', (t) async {
+    final schede = DesktopTabController(tabType: DesktopTabType.remoteScreen);
+    for (var i = 0; i < 4; i++) {
+      schede.add(TabInfo(key: '$i', label: '$i', page: const SizedBox()));
+    }
+    String aperta() => schede.state.value.selectedTabInfo.key;
+    await _monta(
+        t,
+        PageView(
+            controller: schede.state.value.pageController,
+            children: [for (var i = 0; i < 4; i++) const SizedBox()]));
+    schede.jumpTo(2);
+    schede.remove(0);
+    expect(aperta(), '2');
+    schede.remove(2);
+    expect(aperta(), '2');
+    schede.remove(1);
+    expect(aperta(), '1');
+    await gira(t);
+  });
+
+  testWidgets('se le parole non ci stanno, la scelta diventa una tendina',
+      (t) async {
+    int? scelta;
+    Widget fila(double largo) => Center(
+        child: SizedBox(
+            width: largo,
+            child: Segmenti(const [(1, 'Adatta'), (2, 'Reale'), (3, 'Mia')],
+                dire: 'Dimensione', scelto: 1, vai: (v) => scelta = v)));
+    await _monta(t, fila(400));
+    expect(find.byType(Tendina<int>), findsNothing);
+    await t.tap(find.text('Reale'), kind: PointerDeviceKind.mouse);
+    expect(scelta, 2);
+    await _monta(t, fila(110));
+    expect(find.byType(Tendina<int>), findsOneWidget);
+    await t.tap(find.text('Adatta'), kind: PointerDeviceKind.mouse);
+    await gira(t);
+    await t.tap(find.text('Mia'), kind: PointerDeviceKind.mouse);
+    await gira(t);
+    expect(scelta, 3);
+  });
+
+  testWidgets('un menu con più gruppi ha più voci scelte', (t) async {
+    String? premuta;
+    await _monta(
+        t,
+        Builder(
+            builder: (context) => Pulsante('Vista',
+                vai: () => apriMenu(
+                    context,
+                    rettangolo(context),
+                    () => [
+                          for (final g in ['Come', 'Ordina']) ...[
+                            Voce(g),
+                            for (var i = 0; i < 3; i++)
+                              Voce('$g $i',
+                                  scelta: i == 1, vai: () => premuta = '$g $i')
+                          ]
+                        ]))));
+    await t.tap(find.text('Vista'), kind: PointerDeviceKind.mouse);
+    await gira(t);
+    expect(t.takeException(), isNull);
+    await t.tap(find.text('Ordina 2'), kind: PointerDeviceKind.mouse);
+    await gira(t);
+    expect(premuta, 'Ordina 2');
+  });
+
+  testWidgets('le impostazioni: ricerca, blocco, pagina chiesta da fuori',
+      (t) async {
+    finto.fissi['mainIsInstalled'] = true;
+    var premuta = 0;
+    await _monta(
+        t,
+        Impostazioni(
+            () => [
+                  _Pagina('Generali', SettingsTabKey.general,
+                      [const Imp('Qualità'), const Imp('Lingua')]),
+                  _Pagina('Accesso', SettingsTabKey.safety,
+                      [Imp('Apri', vai: () => premuta++)],
+                      protetta: true)
+                ],
+            prima: SettingsTabKey.general));
+    expect(find.text('Lingua'), findsOneWidget);
+    expect(find.byType(Striscia), findsNothing);
+    // senza accenti né maiuscole, in tutte le pagine
+    cercaImpostazione.text = 'QUALITA';
+    await gira(t);
+    expect(find.text('Qualità'), findsOneWidget);
+    expect(find.text('Lingua'), findsNothing);
+    expect(find.byType(Striscia), findsNothing);
+    cercaImpostazione.text = 'xyz';
+    await gira(t);
+    expect(find.text('Nessuna impostazione trovata'), findsOneWidget);
+    paginaChiesta.value = SettingsTabKey.safety;
+    await gira(t);
+    expect(cercaImpostazione.text, isEmpty);
+    // bloccata: un clic chiede di sbloccare, non fa la cosa
+    expect(find.byType(Striscia), findsOneWidget);
+    await t.tap(find.text('Apri'), kind: PointerDeviceKind.mouse);
+    await gira(t);
+    expect(premuta, 0);
+    finto.fissi.remove('mainIsInstalled');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('i comandi stanno anche in poco posto', (t) async {
+    for (final l in [230.0, 320.0, 700.0]) {
+      await _monta(
+          t,
+          Center(
+              child: SizedBox(
+                  width: l,
+                  child: Column(children: [
+                    Cursore(
+                        nome: 'Immagini al secondo',
+                        dire: 'Immagini al secondo',
+                        valore: 30,
+                        da: 5,
+                        a: 120,
+                        scritto: (v) => '${v.round()} al secondo',
+                        vai: (_) {}),
+                    Casella('Ricorda questa scelta per i prossimi file', true,
+                        vai: (_) {}),
+                    Tendina(const [(1, 'Un nome davvero molto lungo per qui')],
+                        dire: 'Audio', scelto: 1, vai: (_) {}),
+                    Carte(const [
+                      (1, 'Tutto', 'Può fare tutto, anche cambiare.'),
+                      (2, 'Solo guardare', 'Vede lo schermo e basta.')
+                    ], dire: 'Cosa', scelta: 1, vai: (_) {}),
+                    const Barretta(.4, dire: 'Avanzamento')
+                  ]))));
+      expect(t.takeException(), isNull);
+      // il nome lungo nella tendina si può tagliare, il resto no
+      expect(tagliate(t).where((x) => !x.startsWith('Un nome')), isEmpty,
+          reason: 'largo $l');
+    }
+    expect(larghezza('a', inter(14)), greaterThan(0));
+  });
+}

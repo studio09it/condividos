@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
+import 'package:flutter_hbb/desktop/casa/file_domande.dart';
 import 'package:flutter_hbb/utils/download_paths.dart';
 import 'package:flutter_hbb/utils/event_loop.dart';
 import 'package:get/get.dart';
@@ -174,11 +175,23 @@ class FileModel {
     // If `skip == true`, it means to skip this file without showing dialog.
     // Because `resp` may be null after the user operation or the last remembered operation,
     // and we should distinguish them.
-    final resp = overrideConfirm ??
-        (!skip
-            ? await showFileConfirmDialog(translate("Overwrite"),
-                "${evt['read_path']}", true, evt['is_identical'] == "true")
-            : null);
+    var resp = overrideConfirm;
+    if (resp == null && !skip) {
+      if (isDesktop) {
+        final scelta = await _chiediSostituire(id, evt);
+        // Si è chiusa perché è caduto il collegamento: non è una risposta, e le
+        // altre in coda non valgono più. Al ritorno il nucleo le rifà tutte.
+        if (scelta == null) {
+          evtLoop.clear();
+          return;
+        }
+        resp = scelta.$1;
+        fileConfirmCheckboxRemember = scelta.$2;
+      } else {
+        resp = await showFileConfirmDialog(translate("Overwrite"),
+            "${evt['read_path']}", true, evt['is_identical'] == "true");
+      }
+    }
     if (!jobController.hasTransferConflictJob(id)) {
       debugPrint("Ignore override confirm result for inactive job: $evt");
       return;
@@ -214,6 +227,18 @@ class FileModel {
   }
 
   bool fileConfirmCheckboxRemember = false;
+
+  /// Come [showFileConfirmDialog], nelle finestre nuove per computer.
+  Future<(bool?, bool)?> _chiediSostituire(
+      int id, Map<String, dynamic> evt) async {
+    final ffi = parent.target;
+    if (ffi == null) return null;
+    final job = jobController.jobTable.firstWhereOrNull((j) => j.id == id);
+    return chiediSostituire(ffi, '${evt['read_path']}',
+        radice: (evt['is_upload'] == 'true' ? job?.jobName : job?.to) ?? '',
+        uguale: evt['is_identical'] == 'true',
+        altri: jobController.altriDopo(id));
+  }
 
   Future<bool?> showFileConfirmDialog(
       String title, String content, bool showCheckbox, bool isIdentical) async {
@@ -365,6 +390,10 @@ class FileController {
   var sortAscending = true;
   // Incremented for each navigation; only the latest generation applies results.
   int _directoryRequestGeneration = 0;
+
+  /// Sta aprendo una cartella; quella che non si è aperta, e perché.
+  final apre = false.obs;
+  final nonAperta = Rxn<(String, String)>();
   final JobController jobController;
   final WeakReference<FFI> rootState;
 
@@ -533,13 +562,15 @@ class FileController {
       }
     }
     final requestGeneration = ++_directoryRequestGeneration;
+    apre.value = true;
     try {
       final fd = await fileFetcher.fetchDirectory(path, isLocal, showHidden);
       if (requestGeneration != _directoryRequestGeneration) {
         return true;
       }
-      fd.format(isWindows, sort: sortBy.value);
+      fd.format(isWindows, sort: sortBy.value, ascending: sortAscending);
       selectedItems.reconcile(fd.entries);
+      nonAperta.value = null;
       directory.value = fd;
       return true;
     } catch (e) {
@@ -547,10 +578,13 @@ class FileController {
         return true;
       }
       debugPrint("Failed to openDirectory $path: $e");
+      nonAperta.value = (path, '$e');
       if (isAndroid && isLocal && AndroidDocuments.isPath(path)) {
         showToast(e.toString());
       }
       return false;
+    } finally {
+      if (requestGeneration == _directoryRequestGeneration) apre.value = false;
     }
   }
 
@@ -607,7 +641,8 @@ class FileController {
     try {
       final fd = FileDirectory.fromJson(jsonDecode(evt['value']));
       final isHomeResponse = fileFetcher.isLikelyRemoteHomeResponse(fd.path);
-      fd.format(options.value.isWindows, sort: sortBy.value);
+      fd.format(options.value.isWindows,
+          sort: sortBy.value, ascending: sortAscending);
       if (fd.id > 0) {
         final jobIndex = jobController.getJob(fd.id);
         if (jobIndex != -1) {
@@ -652,6 +687,11 @@ class FileController {
     final transferJobIds = <int>[];
     for (var from in items.items) {
       final jobID = jobController.addTransferJob(from, isRemoteToLocal);
+      if (isRemoteToLocal) {
+        // chi trova un file che c'è già deve sapere dove sta
+        jobController.jobTable.last.to =
+            PathUtil.join(toPath, from.name, isWindows);
+      }
       // Keep this check before PathUtil.join: Rust does not receive the selected
       // root separately, and Web transfers bypass Rust validation.
       if (isRemoteToLocal &&
@@ -717,9 +757,12 @@ class FileController {
         }
       }
 
+      // non quella aperta: chi trascina i file li prende da un'altra, e intanto
+      // si può essere passati altrove
+      final root = PathUtil.dirname(item.path, options.value.isWindows);
       final dirs = paths.map((path) {
-        return PathUtil.getOtherSidePath(directory.value.path, path,
-            options.value.isWindows, toPath, isWindows);
+        return PathUtil.getOtherSidePath(
+            root, path, options.value.isWindows, toPath, isWindows);
       });
 
       for (var dir in dirs) {
@@ -771,7 +814,7 @@ class FileController {
       var title = "";
       var content = "";
       late final List<Entry> entries;
-      if (item.isFile) {
+      if (item.isFile || item.isDirLink) {
         title = translate("Are you sure you want to delete this file?");
         content = item.name;
         entries = [item];
@@ -821,8 +864,9 @@ class FileController {
       } else {
         entries = [];
       }
+      final isDirectory = item.isDirectory && !item.isDirLink;
       int deleteJobId;
-      if (item.isDirectory) {
+      if (isDirectory) {
         deleteJobId =
             jobController.addDeleteDirJob(item, !isLocal, entries.length);
       } else {
@@ -830,7 +874,7 @@ class FileController {
       }
 
       for (var i = 0; i < entries.length; i++) {
-        final dirShow = item.isDirectory
+        final dirShow = isDirectory
             ? "${translate("Are you sure you want to delete the file of this directory?")}\n"
             : "";
         final count = entries.length > 1 ? "${i + 1}/${entries.length}" : "";
@@ -838,14 +882,14 @@ class FileController {
         final confirm = await showRemoveDialog(
           count.isEmpty ? title : "$title ($count)",
           content,
-          item.isDirectory,
+          isDirectory,
         );
         try {
           if (confirm == true) {
             sendRemoveFile(entries[i].path, i, deleteJobId);
             final res = await jobController.jobResultListener.start();
             // handle remove res;
-            if (item.isDirectory &&
+            if (isDirectory &&
                 res['file_num'] == (entries.length - 1).toString()) {
               await sendRemoveEmptyDir(item.path, i, deleteJobId);
             }
@@ -858,7 +902,7 @@ class FileController {
               for (var j = i + 1; j < entries.length; j++) {
                 sendRemoveFile(entries[j].path, j, deleteJobId);
                 final res = await jobController.jobResultListener.start();
-                if (item.isDirectory &&
+                if (isDirectory &&
                     res['file_num'] == (entries.length - 1).toString()) {
                   await sendRemoveEmptyDir(item.path, i, deleteJobId);
                 }
@@ -944,6 +988,114 @@ class FileController {
         onCancel: cancel,
       );
     }, useAnimation: false);
+  }
+
+  /// Manda un comando e aspetta come va: null, o il motivo per cui no.
+  Future<String?> _esegui(Future<void> Function(int id) comando) {
+    final id = JobController.jobID.next();
+    final esito = jobController.esito(id);
+    comando(id);
+    return esito;
+  }
+
+  Future<String?> creaCartella(String nome) async {
+    final err = await _esegui((id) => bind.sessionCreateDir(
+        sessionId: sessionId,
+        actId: id,
+        path:
+            PathUtil.join(directory.value.path, nome, options.value.isWindows),
+        isRemote: !isLocal));
+    await refresh();
+    return err;
+  }
+
+  Future<String?> rinomina(Entry voce, String nome) async {
+    final err = await _esegui((id) => bind.sessionRenameFile(
+        sessionId: sessionId,
+        actId: id,
+        path: voce.path,
+        newName: nome,
+        isRemote: !isLocal));
+    await refresh();
+    return err;
+  }
+
+  /// I file dentro [cartella] e nelle sue sottocartelle: il nucleo elimina solo
+  /// file e cartelle vuote.
+  Future<List<Entry>> fileDentro(Entry cartella) async {
+    final fd = await fileFetcher.fetchDirectoryRecursiveToRemove(
+        JobController.jobID.next(), cartella.path, isLocal, true);
+    if (fd.path.isEmpty) fd.path = cartella.path;
+    fd.format(options.value.isWindows);
+    return fd.entries;
+  }
+
+  /// Elimina [file] e poi le [cartelle] rimaste vuote; la domanda l'ha già fatta
+  /// chi chiama. Se ci mette un po' si vede nella coda come [nome], e si ferma
+  /// togliendolo da lì. Quello che non va resta nella coda, con il motivo.
+  Future<bool> elimina(
+      String nome, List<Entry> file, List<Entry> cartelle) async {
+    final lavori = jobController.jobTable;
+    final job = JobProgress()
+      ..type = JobType.deleteDir
+      ..state = JobState.inProgress
+      ..id = JobController.jobID.next()
+      ..fileName = nome
+      ..jobName = [...cartelle, ...file].firstOrNull?.path ?? nome
+      ..fileCount = file.length
+      ..isRemoteToLocal = !isLocal;
+    var inCoda = false;
+    void mostra() {
+      inCoda = true;
+      lavori.add(job);
+    }
+
+    final lento = Timer(const Duration(milliseconds: 500), mostra);
+    bool fermato() => inCoda && !lavori.contains(job);
+    String? errore;
+    // ponytail: uno alla volta, come prima; se diventa lento con migliaia di
+    // file dall'altra parte, mandarne un gruppo e aspettarlo tutto
+    for (final (i, f) in file.indexed) {
+      final esito = jobController.esito(job.id);
+      sendRemoveFile(f.path, i, job.id);
+      final err = await esito;
+      errore ??= err;
+      if (fermato() || err == JobController.tempoScaduto) break;
+      job
+        ..state = JobState.inProgress
+        ..recvJobRes = true
+        ..fileNum = i;
+      if (inCoda) lavori.refresh();
+    }
+    if (!fermato() && errore != JobController.tempoScaduto) {
+      for (final c in cartelle) {
+        // qui il nucleo ha già finito quando torna, dall'altra parte risponde
+        final esito = isLocal ? null : jobController.esito(job.id);
+        await sendRemoveEmptyDir(c.path, 0, job.id);
+        final err = await esito;
+        errore ??= err;
+      }
+    }
+    lento.cancel();
+    await refresh();
+    if (fermato()) return false;
+    // il nucleo non dice se una cartella non si è potuta togliere
+    final tolti = {
+      for (final e in [...file, ...cartelle]) e.path
+    };
+    if (directory.value.entries.any((e) => tolti.contains(e.path))) {
+      errore ??= 'It was not possible to delete everything';
+    }
+    if (errore == null) {
+      lavori.remove(job);
+      return true;
+    }
+    if (!inCoda) mostra();
+    job
+      ..state = JobState.error
+      ..err = errore;
+    lavori.refresh();
+    return false;
   }
 
   void sendRemoveFile(String path, int fileNum, int actId) {
@@ -1067,6 +1219,28 @@ class JobController {
     return jobTable.indexWhere((element) => element.id == id);
   }
 
+  static const tempoScaduto = 'Timeout';
+  final Map<int, Completer<String?>> _attesi = {};
+
+  /// Come va il comando [id], da chiedere prima di mandarlo: null se è andato
+  /// bene, altrimenti il motivo. Chi aspetta rilegge le cartelle da sé.
+  Future<String?> esito(int id) {
+    final c = _attesi[id] = Completer<String?>();
+    return c.future.timeout(const Duration(seconds: 15), onTimeout: () {
+      _attesi.remove(id);
+      return tempoScaduto;
+    });
+  }
+
+  /// Se dopo questo ci sono altri file da passare: allora «per tutti» serve.
+  bool altriDopo(int id) {
+    final gruppo = transferConflictBatchId(id), i = getJob(id);
+    return _transferConflictJobToBatch.values.where((g) => g == gruppo).length >
+            1 ||
+        i < 0 ||
+        jobTable[i].fileCount != 1;
+  }
+
   void registerTransferConflictBatch(Iterable<int> jobIds, {int? batchId}) {
     final ids = jobIds.toList(growable: false);
     if (ids.isEmpty) {
@@ -1178,6 +1352,13 @@ class JobController {
   }
 
   Future<bool> jobDone(Map<String, dynamic> evt) async {
+    final atteso = _attesi.remove(int.tryParse('${evt['id']}'));
+    final rileggi = await _jobDone(evt);
+    atteso?.complete(null);
+    return rileggi && atteso == null;
+  }
+
+  Future<bool> _jobDone(Map<String, dynamic> evt) async {
     final waitingForResult = jobResultListener.isListening;
     if (waitingForResult) {
       jobResultListener.complete(evt);
@@ -1242,6 +1423,8 @@ class JobController {
       debugPrint("Ignore job error with invalid id: $evt");
       return;
     }
+    final atteso = _attesi.remove(id);
+    atteso?.complete(err);
     int jobIndex = getJob(id);
     if (jobIndex != -1) {
       final job = jobTable[jobIndex];
@@ -1274,7 +1457,8 @@ class JobController {
     } else {
       unregisterTransferConflictJob(id);
     }
-    if (err == _kOneWayFileTransferError) {
+    // chi aspettava l'esito lo dice da sé
+    if (err == _kOneWayFileTransferError && atteso == null) {
       if (DateTime.now().millisecondsSinceEpoch - _lastTimeShowMsgbox > 3000) {
         final dm = alogManager;
         if (dm != null) {
@@ -1391,7 +1575,11 @@ class JobController {
         ..state = JobState.paused;
       jobTable.add(jobProgress);
     }
-    registerTransferConflictBatch([currJobId]);
+    // su computer chi riparte dopo una caduta resta con il suo gruppo: «per
+    // tutti» detto prima vale ancora
+    if (!isDesktop || !hasTransferConflictJob(currJobId)) {
+      registerTransferConflictBatch([currJobId]);
+    }
     await bind.sessionAddJob(
       sessionId: sessionId,
       isRemote: isRemote,
@@ -1405,6 +1593,12 @@ class JobController {
     if (isAutoStart) {
       await bind.sessionResumeJob(
           sessionId: sessionId, actId: currJobId, isRemote: isRemote);
+      // riparte anche quello che era rimasto fermo dall'altra volta
+      final i = getJob(currJobId);
+      if (i != -1 && jobTable[i].state == JobState.paused) {
+        jobTable[i].state = JobState.inProgress;
+        jobTable.refresh();
+      }
     }
   }
 
@@ -1575,7 +1769,7 @@ class FileFetcher {
     final c = Completer<List<FileDirectory>>();
     tasks[path] = c;
 
-    final timeout = AndroidDocuments.isPath(path)
+    final timeout = isDesktop || AndroidDocuments.isPath(path)
         ? _kRemoteReadDirTimeout
         : const Duration(seconds: 2);
     Timer(timeout, () {
@@ -1594,7 +1788,7 @@ class FileFetcher {
     final c = Completer<FileDirectory>();
     tasks[actID] = c;
 
-    final timeout = AndroidDocuments.isPath(path)
+    final timeout = isDesktop || AndroidDocuments.isPath(path)
         ? _kRemoteReadDirTimeout
         : const Duration(seconds: 2);
     Timer(timeout, () {
@@ -1736,6 +1930,8 @@ class FileFetcher {
   Future<FileDirectory> fetchDirectoryRecursiveToRemove(
       int actID, String path, bool isLocal, bool showHidden) async {
     // TODO test Recursive is show hidden default?
+    // Registered first: the answer may come before the call returns.
+    final res = registerReadRecursiveTask(actID, path);
     try {
       await bind.sessionReadDirToRemoveRecursive(
           sessionId: sessionId,
@@ -1743,10 +1939,10 @@ class FileFetcher {
           path: path,
           isRemote: !isLocal,
           showHidden: showHidden);
-      return registerReadRecursiveTask(actID, path);
     } catch (e) {
-      return Future.error(e);
+      tryCompleteRecursiveTaskWithError(actID, '$e');
     }
+    return res;
   }
 }
 
@@ -1766,12 +1962,12 @@ class FileDirectory {
   }
 
   // generate full path for every entry , init sort style if need.
-  format(bool isWindows, {SortBy? sort}) {
+  format(bool isWindows, {SortBy? sort, bool ascending = true}) {
     for (var entry in entries) {
       entry.path = PathUtil.join(path, entry.name, isWindows);
     }
     if (sort != null) {
-      changeSortStyle(sort);
+      changeSortStyle(sort, ascending: ascending);
     }
   }
 
@@ -1807,6 +2003,9 @@ class Entry {
   bool get isDirectory => entryType < 3;
 
   bool get isDrive => entryType == 3;
+
+  /// Un collegamento a una cartella: quello che c'è dentro sta altrove.
+  bool get isDirLink => entryType == 2;
 
   DateTime lastModified() {
     return DateTime.fromMillisecondsSinceEpoch(modifiedTime * 1000);
@@ -1957,13 +2156,6 @@ class JobProgress {
   }
 }
 
-class _PathStat {
-  final String path;
-  final DateTime dateTime;
-
-  _PathStat(this.path, this.dateTime);
-}
-
 class PathUtil {
   static final windowsContext = path.Context(style: path.Style.windows);
   static final posixContext = path.Context(style: path.Style.posix);
@@ -2080,91 +2272,33 @@ class SelectedItems {
   }
 }
 
-// edited from [https://github.com/DevsOnFlutter/file_manager/blob/c1bf7f0225b15bcb86eba602c60acd5c4da90dd8/lib/file_manager.dart#L22]
 List<Entry> _sortList(List<Entry> list, SortBy sortType, bool ascending) {
-  if (sortType == SortBy.name) {
-    // making list of only folders.
-    final dirs = list
-        .where((element) => element.isDirectory || element.isDrive)
-        .toList();
-    // sorting folder list by name.
-    dirs.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-
-    // making list of only flies.
-    final files = list.where((element) => element.isFile).toList();
-    // sorting files list by name.
-    files.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-
-    // first folders will go to list (if available) then files will go to list.
-    return ascending
-        ? [...dirs, ...files]
-        : [...dirs.reversed.toList(), ...files.reversed.toList()];
-  } else if (sortType == SortBy.modified) {
-    // making the list of Path & DateTime
-    List<_PathStat> pathStat = [];
-    for (Entry e in list) {
-      pathStat.add(_PathStat(e.name, e.lastModified()));
-    }
-
-    // sort _pathStat according to date
-    pathStat.sort((b, a) => a.dateTime.compareTo(b.dateTime));
-
-    // sorting [list] according to [_pathStat]
-    list.sort((a, b) => pathStat
-        .indexWhere((element) => element.path == a.name)
-        .compareTo(pathStat.indexWhere((element) => element.path == b.name)));
-    return ascending ? list : list.reversed.toList();
-  } else if (sortType == SortBy.type) {
-    // making list of only folders.
-    final dirs = list
-        .where((element) => element.isDirectory || element.isDrive)
-        .toList();
-
-    // sorting folders by name.
-    dirs.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-
-    // making the list of files
-    final files = list.where((element) => element.isFile).toList();
-
-    // sorting files list by extension.
-    files.sort((a, b) => a.name
-        .toLowerCase()
-        .split('.')
-        .last
-        .compareTo(b.name.toLowerCase().split('.').last));
-    return ascending
-        ? [...dirs, ...files]
-        : [...dirs.reversed.toList(), ...files.reversed.toList()];
-  } else if (sortType == SortBy.size) {
-    // create list of path and size
-    Map<String, int> sizeMap = {};
-    for (Entry e in list) {
-      sizeMap[e.name] = e.size;
-    }
-
-    // making list of only folders.
-    final dirs = list
-        .where((element) => element.isDirectory || element.isDrive)
-        .toList();
-    // sorting folder list by name.
-    dirs.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-
-    // making list of only flies.
-    final files = list.where((element) => element.isFile).toList();
-
-    // creating sorted list of [_sizeMapList] by size.
-    final List<MapEntry<String, int>> sizeMapList = sizeMap.entries.toList();
-    sizeMapList.sort((b, a) => a.value.compareTo(b.value));
-
-    // sort [list] according to [_sizeMapList]
-    files.sort((a, b) => sizeMapList
-        .indexWhere((element) => element.key == a.name)
-        .compareTo(sizeMapList.indexWhere((element) => element.key == b.name)));
-    return ascending
-        ? [...dirs, ...files]
-        : [...dirs.reversed.toList(), ...files.reversed.toList()];
+  int byName(Entry a, Entry b) =>
+      a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  String extension(Entry e) => e.name.toLowerCase().split('.').last;
+  int compare(Entry a, Entry b) => switch (sortType) {
+        SortBy.name => 0,
+        SortBy.type => extension(a).compareTo(extension(b)),
+        // newest and biggest first
+        SortBy.modified => b.modifiedTime.compareTo(a.modifiedTime),
+        SortBy.size => b.size.compareTo(a.size)
+      };
+  int inOrder(Entry a, Entry b) {
+    final res = compare(a, b);
+    return res != 0 ? res : byName(a, b);
   }
-  return [];
+
+  List<Entry> versed(List<Entry> l) => ascending ? l : l.reversed.toList();
+  // sul telefono e nel web, per data, le cartelle restano in mezzo ai file
+  if (sortType == SortBy.modified && !isDesktop) {
+    return versed([...list]..sort(inOrder));
+  }
+  // folders first, whatever the order
+  return [
+    ...versed(list.where((e) => !e.isFile).toList()
+      ..sort(sortType == SortBy.modified ? inOrder : byName)),
+    ...versed(list.where((e) => e.isFile).toList()..sort(inOrder))
+  ];
 }
 
 /// Define a general queue which can accepts different dialog type.

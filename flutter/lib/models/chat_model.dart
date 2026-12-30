@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
-import 'package:flutter_hbb/desktop/widgets/windows_cm_window_position.dart';
 import 'package:flutter_hbb/mobile/pages/home_page.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -16,9 +15,10 @@ import 'package:uuid/uuid.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import '../consts.dart';
 import '../common.dart';
 import '../common/widgets/overlay.dart';
+import '../desktop/casa/finestra_entrata.dart';
+import '../desktop/casa/intorno_sessione.dart' show PannelloChat;
 import '../desktop/pages/server_page.dart' show checkClickTime;
 import '../main.dart';
 import 'model.dart';
@@ -64,6 +64,9 @@ class ChatModel with ChangeNotifier {
   bool isConnManager = false;
 
   RxBool isWindowFocus = true.obs;
+
+  /// CondividOS: chi sta intorno alla chat si sposta quando è aperta.
+  final chatAperta = false.obs;
   BlockableOverlayState _blockableOverlayState = BlockableOverlayState();
   final Rx<VoiceCallStatus> _voiceCallStatus = Rx(VoiceCallStatus.notStarted);
   final RxBool _softKeyboardRequested = false.obs;
@@ -118,6 +121,23 @@ class ChatModel with ChangeNotifier {
         }
       }
     });
+
+    // CondividOS: quando la pagina rifà il suo Overlay (al ricollegamento, per
+    // esempio) la chat aperta passa in quello nuovo; prima spariva, e il primo
+    // clic su Chat chiudeva quella che non si vedeva più
+    if (isDesktop && chatWindowOverlayEntry != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final nuovo = _blockableOverlayState.state;
+        final chat = chatWindowOverlayEntry;
+        if (nuovo == null || chat == null || chat.mounted) return;
+        chat.remove();
+        nuovo.insert(chat);
+        if (isWindowFocus.value) {
+          _blockableOverlayState.setMiddleBlocked(true);
+          requestChatInputFocus();
+        }
+      });
+    }
   }
 
   final WeakReference<FFI> parent;
@@ -129,8 +149,14 @@ class ChatModel with ChangeNotifier {
     sessionId = parent.target!.sessionId;
     inputNode = FocusNode(
       onKey: (_, event) {
-        bool isShiftPressed = event.isKeyPressed(LogicalKeyboardKey.shiftLeft);
-        bool isEnterPressed = event.isKeyPressed(LogicalKeyboardKey.enter);
+        // CondividOS: con giapponese, cinese e coreano Invio conferma la parola
+        // che si sta componendo, non manda il messaggio
+        if (isDesktop && textController.value.isComposingRangeValid) {
+          return KeyEventResult.ignored;
+        }
+        bool isShiftPressed = event.isShiftPressed;
+        bool isEnterPressed = event.isKeyPressed(LogicalKeyboardKey.enter) ||
+            event.isKeyPressed(LogicalKeyboardKey.numpadEnter);
 
         // don't send empty messages
         if (isEnterPressed && isEnterPressed && textController.text.isEmpty) {
@@ -138,26 +164,31 @@ class ChatModel with ChangeNotifier {
         }
 
         if (isEnterPressed && !isShiftPressed) {
-          final ChatMessage message = ChatMessage(
-            text: textController.text,
-            user: me,
-            createdAt: DateTime.now(),
-          );
-          if (isConnManager) {
-            checkSend(() {
-              send(message);
-              textController.clear();
-            });
-          } else {
-            send(message);
-            textController.clear();
-          }
+          manda();
           return KeyEventResult.handled;
         }
 
         return KeyEventResult.ignored;
       },
     );
+  }
+
+  /// Manda quello che è scritto nel campo.
+  void manda() {
+    final ChatMessage message = ChatMessage(
+      text: textController.text,
+      user: me,
+      createdAt: DateTime.now(),
+    );
+    if (isConnManager) {
+      checkSend(() {
+        send(message);
+        textController.clear();
+      });
+    } else {
+      send(message);
+      textController.clear();
+    }
   }
 
   ChatUser? get currentUser => _messages[_currentKey]?.chatUser;
@@ -208,6 +239,14 @@ class ChatModel with ChangeNotifier {
     }
   }
 
+  /// Un clic sulla chat: da qui si scrive a lei, non all'altro computer.
+  void attiva() {
+    if (!isWindowFocus.value) {
+      isWindowFocus.value = true;
+      _blockableOverlayState.setMiddleBlocked(true);
+    }
+  }
+
   showChatWindowOverlay(
       {Offset? chatInitPos, bool requestSoftKeyboard = true}) {
     if (chatWindowOverlayEntry != null) return;
@@ -227,13 +266,11 @@ class ChatModel with ChangeNotifier {
       gFFI.chatModel.mobileClearClientUnread(gFFI.chatModel.currentKey.connId);
     }
     final overlay = OverlayEntry(builder: (context) {
+      if (isDesktop) return PannelloChat(this);
       return Listener(
           onPointerDown: (event) {
             _requestChatSoftKeyboard(event);
-            if (!isWindowFocus.value) {
-              isWindowFocus.value = true;
-              _blockableOverlayState.setMiddleBlocked(true);
-            }
+            attiva();
           },
           child: DraggableChatWindow(
               position: chatInitPos ?? chatWindowPosition,
@@ -243,6 +280,7 @@ class ChatModel with ChangeNotifier {
     });
     overlayState.insert(overlay);
     chatWindowOverlayEntry = overlay;
+    chatAperta.value = true;
     if (isMobile && !requestSoftKeyboard) {
       inputNode.addListener(_updateChatInputControl);
       _updateChatInputControl();
@@ -255,6 +293,7 @@ class ChatModel with ChangeNotifier {
       _blockableOverlayState.setMiddleBlocked(false);
       chatWindowOverlayEntry!.remove();
       chatWindowOverlayEntry = null;
+      chatAperta.value = false;
       _softKeyboardRequested.value = false;
       inputNode.removeListener(_updateChatInputControl);
       _restoreChatInputControl();
@@ -308,50 +347,33 @@ class ChatModel with ChangeNotifier {
   }
 
   toggleCMChatPage(MessageKey key) async {
+    // CondividOS: davanti c'è chi chiede di entrare: il messaggio può aspettare
+    if (gFFI.serverModel.chiedeDavanti) return;
     if (gFFI.chatModel.currentKey != key) {
       gFFI.chatModel.changeCurrentKey(key);
     }
     await toggleCMSidePage();
   }
 
-  toggleCMFilePage() async {
-    await toggleCMSidePage();
-  }
-
   var _togglingCMSidePage = false; // protect order for await
+
+  /// CondividOS: la chat sta dentro la finestra di chi riceve, al posto dei
+  /// permessi: la finestra non cambia misura. Se era ridotta torna grande.
   toggleCMSidePage() async {
     if (_togglingCMSidePage) return false;
     _togglingCMSidePage = true;
-    if (_isShowCMSidePage) {
-      _isShowCMSidePage = !_isShowCMSidePage;
-      notifyListeners();
-      await windowManager.show();
-      if (isWindows) {
-        await setWindowsCmWindowBounds(kConnectionManagerWindowSizeClosedChat);
-      } else {
-        await windowManager.setSizeAlignment(
-            kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
-      }
-    } else {
-      final currentSelectedTab =
-          gFFI.serverModel.tabController.state.value.selectedTabInfo;
-      final client = parent.target?.serverModel.clients.firstWhereOrNull(
-          (client) => client.id.toString() == currentSelectedTab.key);
-      if (client != null) {
-        client.unreadChatMessageCount.value = 0;
-      }
-      requestChatInputFocus();
-      await windowManager.show();
-      if (isWindows) {
-        await setWindowsCmWindowBounds(kConnectionManagerWindowSizeOpenChat);
-      } else {
-        await windowManager.setSizeAlignment(
-            kConnectionManagerWindowSizeOpenChat, Alignment.topRight);
+    try {
+      if (!_isShowCMSidePage) {
+        gFFI.serverModel.davanti?.unreadChatMessageCount.value = 0;
+        await windowManager.show();
+        await cmAllarga(daSola: true);
       }
       _isShowCMSidePage = !_isShowCMSidePage;
       notifyListeners();
+      if (_isShowCMSidePage) requestChatInputFocus();
+    } finally {
+      _togglingCMSidePage = false;
     }
-    _togglingCMSidePage = false;
   }
 
   changeCurrentKey(MessageKey key) {
@@ -564,9 +586,17 @@ class ChatModel with ChangeNotifier {
     _messages[clientModeID]?.clear();
   }
 
+  /// CondividOS: falso se nella finestra si sta guardando un'altra scheda.
+  bool get inVista {
+    if (!isDesktop || !Get.isRegistered<DesktopTabController>()) return true;
+    final schede = Get.find<DesktopTabController>().state.value;
+    final mia = schede.tabs.indexWhere((e) => e.key == parent.target?.id);
+    return mia < 0 || mia == schede.selected;
+  }
+
   void requestChatInputFocus() {
     Timer(Duration(milliseconds: 100), () {
-      if (inputNode.hasListeners && inputNode.canRequestFocus) {
+      if (inputNode.hasListeners && inputNode.canRequestFocus && inVista) {
         inputNode.requestFocus();
       }
     });
@@ -615,6 +645,11 @@ class ChatModel with ChangeNotifier {
 
   void onVoiceCallWaiting() {
     _voiceCallStatus.value = VoiceCallStatus.waitingForResponse;
+    // CondividOS: sui computer la chiamata si segue e si chiude dalla chat
+    if (isDesktop && !isConnManager) {
+      changeCurrentKey(MessageKey(parent.target?.id ?? '', clientModeID));
+      showChatPage(_currentKey);
+    }
   }
 
   void onVoiceCallStarted() {

@@ -57,6 +57,110 @@ Future<RecordingResult?> showRecordingDialog({
   );
 }
 
+bool get _isMac =>
+    defaultTargetPlatform == TargetPlatform.macOS ||
+    defaultTargetPlatform == TargetPlatform.iOS;
+
+// Modifier LogicalKeyboardKeys we should *not* treat as "unsupported" when
+// they fail to map to a key name. A modifier-only press is normal during
+// combo capture (the user is building up their combo) — only non-modifier
+// unmapped keys deserve the warning.
+final _modifierKeys = <LogicalKeyboardKey>{
+  LogicalKeyboardKey.shift,
+  LogicalKeyboardKey.shiftLeft,
+  LogicalKeyboardKey.shiftRight,
+  LogicalKeyboardKey.control,
+  LogicalKeyboardKey.controlLeft,
+  LogicalKeyboardKey.controlRight,
+  LogicalKeyboardKey.alt,
+  LogicalKeyboardKey.altLeft,
+  LogicalKeyboardKey.altRight,
+  LogicalKeyboardKey.meta,
+  LogicalKeyboardKey.metaLeft,
+  LogicalKeyboardKey.metaRight,
+  LogicalKeyboardKey.capsLock,
+  LogicalKeyboardKey.numLock,
+  LogicalKeyboardKey.scrollLock,
+  LogicalKeyboardKey.fn,
+  LogicalKeyboardKey.fnLock,
+};
+
+/// The modifiers held right now, with the names used in saved bindings.
+///
+/// Mirror of `normalize_modifiers` in src/keyboard/shortcuts.rs:
+///   * macOS: Cmd → primary, Ctrl → ctrl (distinct).
+///   * Win/Linux: Ctrl → primary, no separate Ctrl modifier.
+/// The two halves must agree on labels, otherwise saved bindings will not
+/// match the events the matcher sees at runtime.
+Set<String> heldShortcutMods() {
+  final keyboard = HardwareKeyboard.instance;
+  return {
+    if (keyboard.isAltPressed) 'alt',
+    if (keyboard.isShiftPressed) 'shift',
+    if (_isMac ? keyboard.isMetaPressed : keyboard.isControlPressed) 'primary',
+    if (_isMac && keyboard.isControlPressed) 'ctrl',
+  };
+}
+
+/// What [event], a key-down, means while recording: the held modifiers, the
+/// key if it can be bound, and the label of a key that cannot. Shared by this
+/// dialog and by the desktop one (desktop/casa/scorciatoie.dart).
+({Set<String> mods, String? key, String? unsupported}) recordedChord(
+    KeyEvent event) {
+  final logical = event.logicalKey;
+  final mods = heldShortcutMods();
+  if (!_isMac &&
+      HardwareKeyboard.instance.logicalKeysPressed
+          .contains(LogicalKeyboardKey.altGraph)) {
+    return (
+      mods: mods,
+      key: null,
+      unsupported: LogicalKeyboardKey.altGraph.keyLabel
+    );
+  }
+  final key = shortcutKeyNameForEvent(event);
+  if (key != null || _modifierKeys.contains(logical)) {
+    return (mods: mods, key: key, unsupported: null);
+  }
+  // Non-modifier key we don't recognize (e.g. F13, media keys, IME
+  // compose keys). Surface a warning instead of silently dropping the
+  // press — the dialog otherwise looks unresponsive.
+  return (
+    mods: mods,
+    key: null,
+    unsupported: logical.keyLabel.isNotEmpty
+        ? logical.keyLabel
+        : (logical.debugName ?? 'this key')
+  );
+}
+
+/// GTK can expose AltGr only through Mod5, without a logical AltGraph key.
+bool isGtkAltGraph(RawKeyEvent event) {
+  final data = event.data;
+  const gtkMod5Mask = 1 << 7;
+  return event is RawKeyDownEvent &&
+      data is RawKeyEventDataLinux &&
+      data.keyHelper is GtkKeyHelper &&
+      (data.modifiers & gtkMod5Mask) != 0;
+}
+
+/// The action already bound to [mods] + [key] in [bindings], or null. The
+/// action being edited, [except], is not a conflict with itself.
+String? conflictingShortcutAction(List<Map<String, dynamic>> bindings,
+    Set<String> mods, String key, String except) {
+  for (final b in bindings) {
+    final otherAction = b['action'] as String?;
+    if (otherAction == null || otherAction == except) continue;
+    final otherMods = shortcutModSetFrom(b['mods']);
+    if (b['key'] == key &&
+        otherMods.length == mods.length &&
+        otherMods.containsAll(mods)) {
+      return otherAction;
+    }
+  }
+  return null;
+}
+
 class _RecordingDialog extends StatefulWidget {
   final String actionId;
   final String actionLabel;
@@ -90,30 +194,6 @@ class _RecordingDialogState extends State<_RecordingDialog> {
   // silently doing nothing.
   String? _unsupportedKey;
 
-  // Modifier LogicalKeyboardKeys we should *not* treat as "unsupported" when
-  // they fail to map to a key name. A modifier-only press is normal during
-  // combo capture (the user is building up their combo) — only non-modifier
-  // unmapped keys deserve the warning.
-  static final _modifierKeys = <LogicalKeyboardKey>{
-    LogicalKeyboardKey.shift,
-    LogicalKeyboardKey.shiftLeft,
-    LogicalKeyboardKey.shiftRight,
-    LogicalKeyboardKey.control,
-    LogicalKeyboardKey.controlLeft,
-    LogicalKeyboardKey.controlRight,
-    LogicalKeyboardKey.alt,
-    LogicalKeyboardKey.altLeft,
-    LogicalKeyboardKey.altRight,
-    LogicalKeyboardKey.meta,
-    LogicalKeyboardKey.metaLeft,
-    LogicalKeyboardKey.metaRight,
-    LogicalKeyboardKey.capsLock,
-    LogicalKeyboardKey.numLock,
-    LogicalKeyboardKey.scrollLock,
-    LogicalKeyboardKey.fn,
-    LogicalKeyboardKey.fnLock,
-  };
-
   @override
   void initState() {
     super.initState();
@@ -128,10 +208,6 @@ class _RecordingDialogState extends State<_RecordingDialog> {
     super.dispose();
   }
 
-  bool get _isMac =>
-      defaultTargetPlatform == TargetPlatform.macOS ||
-      defaultTargetPlatform == TargetPlatform.iOS;
-
   /// True when the captured combo includes at least one modifier. Lower bound
   /// for any sensible binding — pure single-key bindings would swallow normal
   /// typing the moment shortcuts are enabled. Beyond one mod the user is on
@@ -143,18 +219,8 @@ class _RecordingDialogState extends State<_RecordingDialog> {
   /// The action being edited is not a conflict with itself.
   String? get _conflictActionId {
     if (_key == null || !_hasRequiredPrefix) return null;
-    for (final b in widget.existingBindings) {
-      final otherAction = b['action'] as String?;
-      if (otherAction == null || otherAction == widget.actionId) continue;
-      final otherKey = b['key'] as String?;
-      final otherMods = shortcutModSetFrom(b['mods']);
-      if (otherKey == _key &&
-          otherMods.length == _mods.length &&
-          otherMods.containsAll(_mods)) {
-        return otherAction;
-      }
-    }
-    return null;
+    return conflictingShortcutAction(
+        widget.existingBindings, _mods, _key!, widget.actionId);
   }
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
@@ -165,58 +231,19 @@ class _RecordingDialogState extends State<_RecordingDialog> {
     }
     if (event is! KeyDownEvent) return KeyEventResult.handled;
 
-    final logical = event.logicalKey;
-    final keyName = shortcutKeyNameForEvent(event);
-
-    // Mirror of `normalize_modifiers` in src/keyboard/shortcuts.rs:
-    //   * macOS: Cmd → primary, Ctrl → ctrl (distinct).
-    //   * Win/Linux: Ctrl → primary, no separate Ctrl modifier.
-    // The two halves must agree on labels, otherwise saved bindings will not
-    // match the events the matcher sees at runtime.
-    final mods = <String>{};
-    if (HardwareKeyboard.instance.isAltPressed) mods.add('alt');
-    if (HardwareKeyboard.instance.isShiftPressed) mods.add('shift');
-    if (_isMac) {
-      if (HardwareKeyboard.instance.isMetaPressed) mods.add('primary');
-      if (HardwareKeyboard.instance.isControlPressed) mods.add('ctrl');
-    } else {
-      if (HardwareKeyboard.instance.isControlPressed) mods.add('primary');
-    }
-
+    final chord = recordedChord(event);
     setState(() {
-      _mods = mods;
-      if (!_isMac &&
-          HardwareKeyboard.instance.logicalKeysPressed
-              .contains(LogicalKeyboardKey.altGraph)) {
-        _key = null;
-        _unsupportedKey = LogicalKeyboardKey.altGraph.keyLabel;
-        return;
-      }
+      _mods = chord.mods;
       // Match runtime dispatch: modifiers added after a held letter do not
       // produce a new shortcut key-down event.
-      _key = keyName;
-      _unsupportedKey = null;
-      if (keyName == null && !_modifierKeys.contains(logical)) {
-        // Non-modifier key we don't recognize (e.g. F13, media keys, IME
-        // compose keys). Surface a warning instead of silently dropping the
-        // press — the dialog otherwise looks unresponsive.
-        final label = logical.keyLabel.isNotEmpty
-            ? logical.keyLabel
-            : (logical.debugName ?? 'this key');
-        _unsupportedKey = label;
-      }
+      _key = chord.key;
+      _unsupportedKey = chord.unsupported;
     });
     return KeyEventResult.handled;
   }
 
   KeyEventResult _onRawKeyEvent(FocusNode node, RawKeyEvent event) {
-    final data = event.data;
-    const gtkMod5Mask = 1 << 7;
-    // GTK can expose AltGr only through Mod5, without a logical AltGraph key.
-    if (event is RawKeyDownEvent &&
-        data is RawKeyEventDataLinux &&
-        data.keyHelper is GtkKeyHelper &&
-        (data.modifiers & gtkMod5Mask) != 0) {
+    if (isGtkAltGraph(event)) {
       setState(() {
         _key = null;
         _unsupportedKey = LogicalKeyboardKey.altGraph.keyLabel;

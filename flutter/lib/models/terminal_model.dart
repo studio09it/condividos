@@ -4,6 +4,7 @@ import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/casa/menu.dart' show traduci;
 import 'package:flutter_hbb/main.dart';
 import 'package:xterm/xterm.dart';
 
@@ -13,6 +14,12 @@ import 'platform_model.dart';
 import 'rustdesk_terminal.dart';
 import 'terminal_copy_shortcut.dart';
 import 'terminal_mouse_handler.dart';
+
+// CondividOS: quello che l'app scrive dentro il terminale, sul computer è nella
+// lingua di chi legge (dei «Failed to …: …» translate traduce le due parti).
+String _frase(String chiave, [Object valore = '']) => isDesktop
+    ? traduci(chiave, valore)
+    : chiave.replaceFirst('{}', '$valore');
 
 bool canConfigureTerminalClipboardPermission({
   required bool settingsDisabled,
@@ -265,7 +272,8 @@ class TerminalModel with ChangeNotifier {
       debugPrint('[TerminalModel] Error calling sessionOpenTerminal: $e');
       // Optionally show error to user
       if (e is TimeoutException) {
-        _writeToTerminal('Failed to open terminal: Connection timeout\r\n');
+        _writeToTerminal(
+            '${_frase('Failed to open terminal: Connection timeout')}\r\n');
       }
     }
   }
@@ -464,7 +472,8 @@ class TerminalModel with ChangeNotifier {
             }));
       }
     } else {
-      _writeToTerminal('Failed to open terminal: $message\r\n');
+      _writeToTerminal(
+          '${_frase('Failed to open terminal: {}', message)}\r\n');
     }
   }
 
@@ -610,7 +619,8 @@ class TerminalModel with ChangeNotifier {
 
   void _handleTerminalClosed(Map<String, dynamic> evt) {
     final int exitCode = getExitCodeFromEvt(evt);
-    _writeToTerminal('\r\nTerminal closed with exit code: $exitCode\r\n');
+    _writeToTerminal(
+        '\r\n${_frase('Terminal closed with exit code: {}', exitCode)}\r\n');
     _terminalOpened = false;
     notifyListeners();
     // Auto-close the tab/page
@@ -619,7 +629,7 @@ class TerminalModel with ChangeNotifier {
 
   void _handleTerminalError(Map<String, dynamic> evt) {
     final String message = evt['message'] ?? 'Unknown error';
-    _writeToTerminal('\r\nTerminal error: $message\r\n');
+    _writeToTerminal('\r\n${_frase('Terminal error: {}', message)}\r\n');
   }
 
   @override

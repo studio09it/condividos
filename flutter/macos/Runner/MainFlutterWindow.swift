@@ -95,6 +95,26 @@ class MainFlutterWindow: NSWindow {
         hiddenWindowAtLaunch()
     }
 
+    /// CondividOS: i semafori al centro della barra alta 52 punti. Li sposta una
+    /// barra strumenti vuota; a schermo intero macOS la mostrerebbe sopra la
+    /// finestra, quindi lì si toglie.
+    @available(macOS 11.0, *)
+    private static func centerTrafficLights(_ window: NSWindow) {
+        guard window.toolbar == nil else { return }
+        let add = { [weak window] in
+            window?.toolbar = NSToolbar()
+            window?.toolbarStyle = .unified
+        }
+        add()
+        let center = NotificationCenter.default
+        center.addObserver(forName: NSWindow.willEnterFullScreenNotification, object: window, queue: .main) { [weak window] _ in
+            window?.toolbar = nil
+        }
+        center.addObserver(forName: NSWindow.didExitFullScreenNotification, object: window, queue: .main) { _ in
+            add()
+        }
+    }
+
     /// Override window theme.
     public func setWindowInterfaceMode(window: NSWindow, themeName: String) {
         window.appearance = NSAppearance(named: themeName == "light" ? .aqua : .darkAqua)
@@ -213,6 +233,11 @@ class MainFlutterWindow: NSWindow {
                     self.setWindowInterfaceMode(window: window,themeName: themeName ?? "light")
                     result(nil)
                     break;
+                case "centerTrafficLights":
+                    if #available(macOS 11.0, *), let window = registrar.view?.window {
+                        MainFlutterWindow.centerTrafficLights(window)
+                    }
+                    result(nil)
                 case "terminate":
                     NSApplication.shared.terminate(self)
                     result(nil)

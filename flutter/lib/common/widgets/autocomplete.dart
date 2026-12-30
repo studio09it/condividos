@@ -25,9 +25,16 @@ List<Peer> mergeAutocompletePeers({
     final existingPeer = combinedPeers[peer.id];
     if (existingPeer == null) {
       combinedPeers[peer.id] = Peer.copy(peer);
-    } else if (peer.online) {
-      existingPeer.online = true;
+      return;
     }
+    if (peer.online) existingPeer.online = true;
+    // CondividOS: what the first source lacks comes from the others, for example
+    // the alias given locally to a peer that is also in the group
+    if (existingPeer.alias.isEmpty) existingPeer.alias = peer.alias;
+    if (existingPeer.hostname.isEmpty) existingPeer.hostname = peer.hostname;
+    if (existingPeer.username.isEmpty) existingPeer.username = peer.username;
+    if (existingPeer.platform.isEmpty) existingPeer.platform = peer.platform;
+    if (existingPeer.note.isEmpty) existingPeer.note = peer.note;
   }
 
   for (final peer in addressBookPeers) {

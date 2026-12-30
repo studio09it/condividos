@@ -8,6 +8,7 @@ import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/common/widgets/login.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/casa/pezzi.dart' show Casella;
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
 import 'package:flutter_hbb/models/model.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -158,12 +159,17 @@ class TTextMenu {
   Widget? trailingIcon;
   bool divider;
   final String? actionId;
+
+  /// Come si chiama la voce, se non ha [actionId]: la barra per computer la
+  /// riconosce così e la scrive a modo suo.
+  final String? nome;
   TTextMenu(
       {required this.child,
       required this.onPressed,
       this.trailingIcon,
       this.divider = false,
-      this.actionId});
+      this.actionId,
+      this.nome});
 
   Widget getChild() {
     if (trailingIcon != null) {
@@ -200,11 +206,15 @@ class TToggleMenu {
   final bool value;
   final ValueChanged<bool?>? onChanged;
   final String? actionId;
+
+  /// Vedi [TTextMenu.nome].
+  final String? nome;
   TToggleMenu(
       {required this.child,
       required this.value,
       required this.onChanged,
-      this.actionId});
+      this.actionId,
+      this.nome});
 }
 
 /// Register each tagged entry's `onChanged` with the session [ShortcutModel].
@@ -353,6 +363,26 @@ void showWaylandKeyboardInputWarningDialog(
       closeDialog();
     }
 
+    // CondividOS: sui computer è come le altre finestrelle
+    if (isDesktop) {
+      return CustomAlertDialog(
+          title: Text(translate('wayland-keyboard-input-disabled-tip')),
+          spiega: translate('wayland-keyboard-input-consent-tip'),
+          sinistra: (
+            translate('Why this happens'),
+            () => openWaylandKeyboardIssueUrl().ignore()
+          ),
+          content: Casella(
+              translate('remember-wayland-keyboard-choice-tip'), remember,
+              vai: (v) => safeSetState(() => remember = v)),
+          actions: [
+            dialogButton('Cancel', onPressed: cancel, isOutline: true),
+            dialogButton('Start typing', onPressed: () => unawaited(enableAndContinue()))
+          ],
+          onCancel: cancel,
+          onSubmit: () => unawaited(enableAndContinue()));
+    }
+
     return CustomAlertDialog(
       title: null,
       content: Column(
@@ -470,6 +500,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
       ffi.elevationModel.showRequestMenu) {
     v.add(
       TTextMenu(
+          nome: 'Request Elevation',
           child: Text(translate('Request Elevation')),
           onPressed: () =>
               showRequestElevationDialog(sessionId, ffi.dialogManager)),
@@ -479,6 +510,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
   if (isDefaultConn && perms['keyboard'] != false) {
     v.add(
       TTextMenu(
+        nome: 'OS Password',
         child: Row(children: [
           Text(translate('OS Password')),
         ]),
@@ -539,6 +571,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
           isWaylandKeyboardPromptSuppressedForConnection(
               sessionId.toString()))) {
     v.add(TTextMenu(
+        nome: 'wayland-keyboard-input-reset-choice-tip',
         child: Text(translate('wayland-keyboard-input-reset-choice-tip')),
         onPressed: () async {
           var persistedCleared = false;
@@ -592,21 +625,25 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
   if (isDefaultConn && isDesktop) {
     v.add(
       TTextMenu(
+          nome: 'Transfer file',
           child: Text(translate('Transfer file')),
           onPressed: () => connectWithToken(isFileTransfer: true)),
     );
     v.add(
       TTextMenu(
+          nome: 'View camera',
           child: Text(translate('View camera')),
           onPressed: () => connectWithToken(isViewCamera: true)),
     );
     v.add(
       TTextMenu(
+          nome: 'Terminal',
           child: Text('${translate('Terminal')} (beta)'),
           onPressed: () => connectWithToken(isTerminal: true)),
     );
     v.add(
       TTextMenu(
+          nome: 'TCP tunneling',
           child: Text(translate('TCP tunneling')),
           onPressed: () => connectWithToken(isTcpTunneling: true)),
     );
@@ -615,6 +652,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
   if (isDefaultConn && !bind.isDisableAccount()) {
     v.add(
       TTextMenu(
+          nome: 'Note',
           child: Text(translate('Note')),
           onPressed: () async {
             bool isLogin =
@@ -1166,6 +1204,7 @@ Future<List<TToggleMenu>> toolbarDisplayToggle(
           bind.sessionSetDisplaysAsIndividualWindows(
               sessionId: sessionId, value: value ? 'Y' : 'N');
         },
+        nome: 'Show displays as individual windows',
         child: Text(translate('Show displays as individual windows'))));
   }
 
@@ -1181,6 +1220,7 @@ Future<List<TToggleMenu>> toolbarDisplayToggle(
           bind.sessionSetUseAllMyDisplaysForTheRemoteSession(
               sessionId: sessionId, value: value ? 'Y' : 'N');
         },
+        nome: 'Use all my displays for the remote session',
         child: Text(translate('Use all my displays for the remote session'))));
   }
 
@@ -1267,6 +1307,7 @@ List<TToggleMenu> toolbarPrivacyMode(
                 toggleFunc(sessionId, option);
               }
             : null,
+        nome: targetImplKey,
         child: Text(translate('Privacy mode')));
   }
 
@@ -1307,6 +1348,7 @@ List<TToggleMenu> toolbarPrivacyMode(
       final enabled = !ffiModel.viewOnly &&
           (hasPrivacyModePermission || privacyModeState.value == implKey);
       return TToggleMenu(
+          nome: implKey,
           child: Text(translate(implName)),
           value: privacyModeState.value == implKey,
           onChanged: enabled
@@ -1377,6 +1419,7 @@ List<TToggleMenu> toolbarKeyboardToggles(FFI ffi) {
             ffi.inputModel.relativeMouseMode.value = previousValue;
           }
         },
+        nome: kShortcutActionToggleRelativeMouseMode,
         child: Text(translate('Relative mouse mode'))));
   }
 
@@ -1397,6 +1440,7 @@ List<TToggleMenu> toolbarKeyboardToggles(FFI ffi) {
     v.add(TToggleMenu(
         value: optionValue == 'Y',
         onChanged: enabled ? onChanged : null,
+        nome: kShortcutActionToggleReverseMouseWheel,
         child: Text(translate('Reverse mouse wheel'))));
   }
 

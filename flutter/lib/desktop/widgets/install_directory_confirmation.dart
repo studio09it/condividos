@@ -2,27 +2,48 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/desktop/casa/finestrelle.dart';
+import 'package:flutter_hbb/desktop/casa/stile.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:path/path.dart' as path;
 
 const _nonemptyDirectoryWarning = 'install-directory-not-empty-tip';
 
-Future<bool> confirmInstallDirectory(BuildContext context,
-    {required String targetPath}) async {
+/// CondividOS: se nella cartella c'è già qualcosa, installare lo può cancellare:
+/// si chiede prima.
+Future<bool> confirmInstallDirectory(String targetPath) async {
+  final dove = Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: SelectableText(targetPath, textDirection: TextDirection.ltr));
   try {
-    final needsWarning = await _needsDirectoryWarning(targetPath);
-    if (!context.mounted) return false;
-    if (!needsWarning) return true;
-    return await _showDirectoryDialog(
-        context, '${translate(_nonemptyDirectoryWarning)}\n$targetPath');
+    if (!await _needsDirectoryWarning(targetPath)) return true;
   } on FileSystemException catch (error) {
     debugPrint('Failed to inspect installation directory: $error');
-    if (context.mounted) {
-      await _showDirectoryDialog(context, error.toString(), isError: true);
-    }
+    await modulo(
+        titolo: translate('The folder cannot be read'),
+        altro: (_, __) => [dove, Sbaglio(_motivo(error))],
+        grigio: 'Close');
     return false;
   }
+  var confirmed = false;
+  await modulo(
+      titolo: translate('Install in this folder?'),
+      spiega: translate(_nonemptyDirectoryWarning),
+      altro: (_, __) => [dove],
+      rosso: true,
+      pulsante: translate('Install here'),
+      fai: (_) async {
+        confirmed = true;
+        return null;
+      });
+  return confirmed;
 }
+
+/// Il motivo come lo dice il sistema, che parla la lingua di chi lo usa.
+String _motivo(Object? error) =>
+    error is FileSystemException && error.osError != null
+        ? error.osError!.message
+        : '$error';
 
 Future<bool> _needsDirectoryWarning(String directoryPath) async {
   if (bind.mainIsInstalled() &&
@@ -34,27 +55,7 @@ Future<bool> _needsDirectoryWarning(String directoryPath) async {
       !await directory.list(followLinks: false).isEmpty;
 }
 
-Future<bool> _showDirectoryDialog(BuildContext context, String message,
-    {bool isError = false}) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      scrollable: true,
-      title: Text(translate(isError ? 'Error' : 'Warning')),
-      content: SelectableText(message),
-      actions: [
-        dialogButton(isError ? 'OK' : 'Cancel',
-            isOutline: !isError,
-            onPressed: () => Navigator.of(dialogContext).pop(false)),
-        if (!isError)
-          dialogButton('Continue',
-              onPressed: () => Navigator.of(dialogContext).pop(true)),
-      ],
-    ),
-  );
-  return confirmed == true;
-}
-
+/// La stessa cosa detta subito, sotto la cartella scelta.
 class InstallDirectoryWarning extends StatefulWidget {
   InstallDirectoryWarning({required this.directoryPath})
       : super(key: ValueKey(directoryPath));
@@ -67,12 +68,12 @@ class InstallDirectoryWarning extends StatefulWidget {
 }
 
 class _InstallDirectoryWarningState extends State<InstallDirectoryWarning> {
-  static const _spacing = 8.0;
   late final Future<bool> _needsWarning =
       _needsDirectoryWarning(widget.directoryPath);
 
   @override
   Widget build(BuildContext context) {
+    final c = Colori.di(context);
     return FutureBuilder<bool>(
       future: _needsWarning,
       builder: (context, snapshot) {
@@ -80,15 +81,15 @@ class _InstallDirectoryWarningState extends State<InstallDirectoryWarning> {
           return const SizedBox.shrink();
         }
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: _spacing),
-          child: Text(
-              snapshot.hasError
-                  ? '${translate('Error')}: ${snapshot.error}'
-                  : translate(_nonemptyDirectoryWarning),
-              style: TextStyle(
-                  color: snapshot.hasError
-                      ? Theme.of(context).colorScheme.error
-                      : Colors.orange.shade700)),
+          padding: const EdgeInsets.only(top: 6),
+          child: Semantics(
+              liveRegion: true,
+              child: Text(
+                  snapshot.hasError
+                      ? '${translate('The folder cannot be read')}. ${_motivo(snapshot.error)}'
+                      : translate(_nonemptyDirectoryWarning),
+                  style:
+                      inter(13, colore: snapshot.hasError ? c.rosso : c.ambra))),
         );
       },
     );

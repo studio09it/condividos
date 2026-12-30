@@ -70,6 +70,8 @@ class AbModel {
   var _timerCounter = 0;
   var _cacheLoadOnceFlag = false;
   var _pulledOnce = false;
+  // CondividOS: being loaded, or never loaded yet
+  bool get loading => current.abLoading.value || _pulling || !_pulledOnce;
   var listInitialized = false;
   var _maxPeerOneAb = 0;
 
@@ -103,6 +105,8 @@ class AbModel {
     _pulledOnce = false;
     await bind.mainClearAb();
     listInitialized = false;
+    _callbackPeerUpdate();
+    _refreshTab();
   }
 
   void clearPullErrors() {
@@ -413,6 +417,7 @@ class AbModel {
     }
     _syncAllFromRecent = true;
     _saveCache();
+    _callbackPeerUpdate();
     return errMsg;
   }
 
@@ -429,6 +434,7 @@ class AbModel {
     await pullNonLegacyAfterChange();
     currentAbPeers.refresh();
     _saveCache();
+    _callbackPeerUpdate();
     return res;
   }
 
@@ -436,6 +442,7 @@ class AbModel {
     bool res = await current.changeNote(id: id, note: note);
     await pullNonLegacyAfterChange();
     currentAbPeers.refresh();
+    _callbackPeerUpdate();
     // no need to save cache
     return res;
   }
@@ -466,8 +473,10 @@ class AbModel {
   }
 
   Future<bool> deletePeers(List<String> ids) async {
+    // meanwhile the current address book may change: reload the one changed here
+    final name = _currentName.value;
     final ret = await current.deletePeers(ids);
-    await pullNonLegacyAfterChange();
+    await pullNonLegacyAfterChange(name: name);
     currentAbPeers.refresh();
     _refreshTab();
     _saveCache();
@@ -507,14 +516,17 @@ class AbModel {
 
   Future<bool> renameTag(String oldTag, String newTag) async {
     final ret = await current.renameTag(oldTag, newTag);
+    // CondividOS: before the reload, which drops the selected tags that are gone
+    if (ret) {
+      selectedTags.value = selectedTags.map((e) {
+        if (e == oldTag) {
+          return newTag;
+        } else {
+          return e;
+        }
+      }).toList();
+    }
     await pullNonLegacyAfterChange();
-    selectedTags.value = selectedTags.map((e) {
-      if (e == oldTag) {
-        return newTag;
-      } else {
-        return e;
-      }
-    }).toList();
     _saveCache();
     return ret;
   }
@@ -764,7 +776,10 @@ class AbModel {
       }
     }
     if (!current.initialized) {
+      // CondividOS: meanwhile do not keep showing the previous address book
+      _refreshTab();
       await current.pullAb(quiet: false);
+      _callbackPeerUpdate();
     }
     _refreshTab();
     if (oldName != _currentName.value) {
@@ -1411,21 +1426,34 @@ class Ab extends BaseAb {
   @override
   Future<bool> pullAbImpl({quiet = false}) async {
     bool ret = true;
+    // CondividOS: when a reload fails, what is already here stays
     List<Peer> tmpPeers = [];
-    if (!await _fetchPeers(tmpPeers, quiet: quiet)) {
+    if (await _fetchPeers(tmpPeers, quiet: quiet)) {
+      // restore online
+      final onlineIDs = {
+        for (final p in peers)
+          if (p.online) p.id
+      };
+      for (final p in tmpPeers) {
+        p.online = onlineIDs.contains(p.id);
+      }
+      peers.value = tmpPeers;
+    } else {
       ret = false;
     }
-    peers.value = tmpPeers;
     List<AbTag> tmpTags = [];
-    if (!await _fetchTags(tmpTags, quiet: quiet)) {
+    if (await _fetchTags(tmpTags, quiet: quiet)) {
+      tags.value = tmpTags.map((e) => e.name).toList();
+      // or the list stays filtered by a tag that no peer has
+      selectedTags.removeWhere((t) => t != kUntagged && !tags.contains(t));
+      Map<String, int> tmpTagColors = {};
+      for (var t in tmpTags) {
+        tmpTagColors[t.name] = t.color;
+      }
+      tagColors.value = tmpTagColors;
+    } else {
       ret = false;
     }
-    tags.value = tmpTags.map((e) => e.name).toList();
-    Map<String, int> tmpTagColors = {};
-    for (var t in tmpTags) {
-      tmpTagColors[t.name] = t.color;
-    }
-    tagColors.value = tmpTagColors;
     return ret;
   }
 

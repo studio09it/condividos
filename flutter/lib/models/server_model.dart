@@ -12,6 +12,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../common.dart';
 import '../common/formatter/id_formatter.dart';
+import '../desktop/casa/finestra_entrata.dart';
 import '../desktop/pages/server_page.dart' as desktop;
 import '../desktop/widgets/tabbar_widget.dart';
 import '../mobile/pages/server_page.dart';
@@ -50,7 +51,9 @@ class ServerModel with ChangeNotifier {
 
   final List<Client> _clients = [];
 
-  Timer? cmHiddenTimer;
+  /// CondividOS: l'ultimo che se n'è andato, finché non arriva qualcun altro: la
+  /// finestra di chi riceve lo dice, prima di chiudersi.
+  Client? ultimo;
 
   final _wakelockKey = UniqueKey();
 
@@ -165,7 +168,7 @@ class ServerModel with ChangeNotifier {
           updateClientState(res);
         } else {
           if (_clients.isEmpty) {
-            hideCmWindow();
+            if (ultimo == null) hideCmWindow();
             if (_zeroClientLengthCounter++ == 12) {
               // 6 second
               windowManager.close();
@@ -507,24 +510,36 @@ class ServerModel with ChangeNotifier {
     }
 
     final oldClientLenght = _clients.length;
+    // CondividOS: chi c'era già resta com'è. Il nucleo ricorda i permessi con cui
+    // è entrato, non quelli cambiati poi da questa finestra.
+    final prima = {
+      if (desktopType == DesktopType.cm)
+        for (final c in _clients) c.id: c
+    };
+    var inVista = davanti?.id;
+    if (prima.isNotEmpty && clientsJson.isEmpty) _seNeVa(_clients.last);
     _clients.clear();
     tabController.state.value.tabs.clear();
 
     for (var clientJson in clientsJson) {
       try {
-        final client = Client.fromJson(clientJson);
+        final nuovo = Client.fromJson(clientJson);
+        final client = (prima[nuovo.id]?..aggiorna(nuovo)) ?? nuovo;
+        final arrivato = !prima.containsKey(client.id);
+        if (arrivato) inVista = client.id;
         _clients.add(client);
-        _addTab(client);
+        _addTab(client, arrivato: arrivato);
       } catch (e) {
         debugPrint("Failed to decode clientJson '$clientJson', error $e");
       }
     }
     if (desktopType == DesktopType.cm) {
       if (_clients.isEmpty) {
-        hideCmWindow();
+        if (ultimo == null) hideCmWindow();
       } else if (!hideCm) {
         showCmWindow();
       }
+      if (inVista != null) tabController.jumpToByKey('$inVista');
     }
     if (_clients.length != oldClientLenght) {
       notifyListeners();
@@ -578,22 +593,24 @@ class ServerModel with ChangeNotifier {
     }
   }
 
-  void _addTab(Client client) {
+  /// CondividOS: [arrivato] adesso, e non già presente nella finestra.
+  void _addTab(Client client, {bool arrivato = true}) {
+    ultimo = null;
     tabController.add(TabInfo(
         key: client.id.toString(),
         label: client.name,
         closable: false,
         onTap: () {},
         page: desktop.buildConnectionCard(client)));
-    Future.delayed(Duration.zero, () async {
-      if (!hideCm) windowOnTop(null);
-    });
-    // Only do the hidden task when on Desktop.
-    if (client.authorized && isDesktop) {
-      cmHiddenTimer = Timer(const Duration(seconds: 3), () {
-        if (!hideCm) windowManager.minimize();
-        cmHiddenTimer = null;
+    if (arrivato) {
+      Future.delayed(Duration.zero, () async {
+        if (hideCm) return;
+        cmAllarga(daSola: true);
+        windowOnTop(null);
       });
+      // CondividOS: è entrato con la password: qui non c'è niente da rispondere,
+      // quindi appena nessuno la usa la finestra si riduce a una striscia.
+      if (client.authorized) cmRiposa = true;
     }
     parent.target?.chatModel
         .updateConnIdOfKey(MessageKey(client.peerId, client.id));
@@ -711,7 +728,8 @@ class ServerModel with ChangeNotifier {
         final index = _clients.indexWhere((client) => client.id == id);
         if (index >= 0) {
           if (close) {
-            _clients.removeAt(index);
+            final client = _clients.removeAt(index);
+            if (_clients.isEmpty) _seNeVa(client);
             tabController.remove(index);
           } else {
             _clients[index].disconnected = true;
@@ -720,7 +738,9 @@ class ServerModel with ChangeNotifier {
         parent.target?.dialogManager.dismissByTag(getLoginDialogTag(id));
         parent.target?.invokeMethod("cancel_notification", id);
       }
-      if (desktopType == DesktopType.cm && _clients.isEmpty) {
+      if (desktopType == DesktopType.cm &&
+          _clients.isEmpty &&
+          ultimo == null) {
         hideCmWindow();
       }
       if (isAndroid) androidUpdatekeepScreenOn();
@@ -742,8 +762,32 @@ class ServerModel with ChangeNotifier {
     if (isAndroid) androidUpdatekeepScreenOn();
   }
 
+  /// CondividOS: non resta più nessuno. Con la finestra nascosta non lo si dice.
+  void _seNeVa(Client client) {
+    if (desktopType != DesktopType.cm || hideCm) return;
+    ultimo = client..disconnected = true;
+  }
+
+  /// CondividOS: chi è davanti nella finestra di chi riceve.
+  Client? get davanti {
+    final stato = tabController.state.value;
+    if (stato.selected < 0 || stato.selected >= stato.tabs.length) return null;
+    return _clients
+        .firstWhereOrNull((c) => '${c.id}' == stato.selectedTabInfo.key);
+  }
+
+  /// CondividOS: davanti c'è chi chiede di entrare: prima si risponde a lui.
+  bool get chiedeDavanti {
+    final c = davanti;
+    return c != null && !c.authorized && !c.disconnected;
+  }
+
   void jumpTo(int id) {
     final index = _clients.indexWhere((client) => client.id == id);
+    if (chiedeDavanti && davanti?.id != id) {
+      if (index >= 0) _clients[index].unreadChatMessageCount.value += 1;
+      return;
+    }
     tabController.jumpTo(index);
   }
 
@@ -767,6 +811,9 @@ class ServerModel with ChangeNotifier {
           } else {
             // Has incoming phone call, let's set the window on top.
             Future.delayed(Duration.zero, () {
+              // CondividOS: e davanti c'è chi chiama
+              if (!chiedeDavanti) tabController.jumpToByKey('${client.id}');
+              cmAllarga(daSola: true);
               windowOnTop(null);
             });
           }
@@ -831,6 +878,10 @@ class Client {
 
   RxInt unreadChatMessageCount = 0.obs;
 
+  /// CondividOS: da quanti secondi è collegato, e se gli si è detto di no.
+  final secondi = 0.obs;
+  bool rifiutato = false;
+
   Client(this.id, this.authorized, this.isFileTransfer, this.isViewCamera,
       this.name, this.peerId, this.keyboard, this.clipboard, this.audio);
 
@@ -857,6 +908,15 @@ class Client {
     fromSwitch = json['from_switch'];
     inVoiceCall = json['in_voice_call'];
     incomingVoiceCall = json['incoming_voice_call'];
+  }
+
+  /// CondividOS: quello che del collegamento sa il nucleo e non questa finestra.
+  void aggiorna(Client c) {
+    authorized = c.authorized;
+    disconnected = c.disconnected;
+    fromSwitch = c.fromSwitch;
+    inVoiceCall = c.inVoiceCall;
+    incomingVoiceCall = c.incomingVoiceCall;
   }
 
   Map<String, dynamic> toJson() {

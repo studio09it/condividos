@@ -8,6 +8,11 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/state_model.dart';
+import 'package:flutter_hbb/desktop/casa/menu.dart' show Voce, dici;
+import 'package:flutter_hbb/desktop/casa/schede.dart';
+import 'package:flutter_hbb/desktop/casa/scorciatoie.dart' show scriviTasti;
+import 'package:flutter_hbb/desktop/casa/stile.dart';
+import 'package:flutter_hbb/desktop/casa/terminale.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/utils/multi_window_manager.dart';
 import 'package:flutter_hbb/models/model.dart';
@@ -18,9 +23,6 @@ import 'package:get/get.dart';
 import '../../models/platform_model.dart';
 import 'terminal_page.dart';
 import 'terminal_connection_manager.dart';
-import '../widgets/material_mod_popup_menu.dart' as mod_menu;
-import '../widgets/popup_menu.dart';
-import 'package:bot_toast/bot_toast.dart';
 
 typedef _TerminalClipboardSource = ({
   String peerId,
@@ -59,7 +61,6 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
   final Set<String> _closingTabs = {};
   // When true, all session cleanup should persist (window-level close in progress)
   bool _windowClosing = false;
-  CancelFunc? _terminalClipboardNoticeCancel;
   final _terminalClipboardNotice =
       TerminalClipboardNoticeCoordinator<_TerminalClipboardSource>();
 
@@ -68,6 +69,8 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
     tabController.onSelected = (id) {
       WindowController.fromWindowId(windowId())
           .setTitle(getWindowNameWithId(id));
+      // la pagina lo chiama appena nata: ora c'è il collegamento per la riga
+      if (mounted) setState(() {});
     };
     tabController.onRemoved = (_, id) {
       _closeTerminalClipboardNoticeForTab(id);
@@ -96,6 +99,7 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
     String? connToken,
   }) {
     final tabKey = '${peerId}_$terminalId';
+    apreProtezione(peerId);
     final alias = bind.mainGetPeerOptionSync(id: peerId, key: 'alias');
     final tabLabel =
         alias.isNotEmpty ? '$alias #$terminalId' : '$peerId #$terminalId';
@@ -148,39 +152,7 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
       option: option,
       canWrite: _canWriteTerminalClipboard,
     );
-    if (request != null) _showTerminalClipboardNotice(request);
-  }
-
-  void _showTerminalClipboardNotice(
-    TerminalClipboardNoticeRequest<_TerminalClipboardSource> request,
-  ) {
-    _terminalClipboardNoticeCancel = BotToast.showCustomNotification(
-      duration: null,
-      enableSlideOff: false,
-      onlyOne: true,
-      onClose: _handleTerminalClipboardNoticeClosed,
-      toastBuilder: (_) => AnimatedBuilder(
-        animation: _terminalClipboardNotice,
-        builder: (_, __) => MaterialBanner(
-          leading: const Icon(Icons.content_copy_outlined),
-          content: Text(translate(kTerminalClipboardNoticeMessageKey)),
-          actions: [
-            TextButton(
-              onPressed: _terminalClipboardNotice.canClaimAction
-                  ? _handleTerminalClipboardNegativeAction
-                  : null,
-              child: Text(translate(request.negativeActionKey)),
-            ),
-            TextButton(
-              onPressed: _terminalClipboardNotice.canClaimAction
-                  ? _handleTerminalClipboardPositiveAction
-                  : null,
-              child: Text(translate(request.actionKey)),
-            ),
-          ],
-        ),
-      ),
-    );
+    if (request != null) setState(() {});
   }
 
   void _handleTerminalClipboardNegativeAction() {
@@ -197,11 +169,6 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
     final request = _terminalClipboardNotice.claimCurrentAction();
     if (request == null) return;
     unawaited(_completeTerminalClipboardWrite(request));
-  }
-
-  void _handleTerminalClipboardNoticeClosed() {
-    _terminalClipboardNoticeCancel = null;
-    _terminalClipboardNotice.noticeClosed();
   }
 
   bool _canWriteTerminalClipboard(
@@ -265,6 +232,8 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
     }
     if (!completed) return;
     _closeTerminalClipboardNotice();
+    dici(translate(
+        request.persistAllowed ? 'Programs can copy from now on' : 'Copied'));
   }
 
   void _closeTerminalClipboardNoticeForTab(String tabKey) {
@@ -274,14 +243,8 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
   }
 
   void _closeTerminalClipboardNotice() {
-    if (!_terminalClipboardNotice.beginClose()) return;
-    final cancel = _terminalClipboardNoticeCancel;
-    if (cancel == null) {
-      debugPrint('[TerminalTabPage] Clipboard notice controller is missing');
-      _terminalClipboardNotice.noticeClosed();
-      return;
-    }
-    cancel();
+    _terminalClipboardNotice.clear();
+    if (mounted) setState(() {});
   }
 
   /// Unified tab close handler for all close paths (button, shortcut, programmatic).
@@ -342,7 +305,6 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
     // Keep the cleanup target lookup below synchronous before its first await:
     // it relies on the current frame still retaining each TerminalPage's FFI/model.
     _terminalClipboardNotice.clear();
-    _terminalClipboardNoticeCancel?.call();
     tabController.clear();
     // Run session cleanup in parallel with bounded timeout (closeTerminal() has internal 3s timeout).
     // Skip tabs already being closed by a concurrent _closeTab() to avoid duplicate FFI calls.
@@ -441,61 +403,66 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
     return (peerId, terminalId);
   }
 
-  Widget _tabMenuBuilder(String peerId, CancelFunc cancelFunc) {
-    final List<MenuEntryBase<String>> menu = [];
-    const EdgeInsets padding = EdgeInsets.only(left: 8.0, right: 5.0);
-
-    // New tab menu item
-    menu.add(MenuEntryButton<String>(
-      childBuilder: (TextStyle? style) => Text(
-        translate('New tab'),
-        style: style,
-      ),
-      proc: () {
-        _addNewTerminal(peerId);
-        cancelFunc();
-        // Also try to close any BotToast overlays
-        BotToast.cleanAll();
-      },
-      padding: padding,
-    ));
-
-    menu.add(MenuEntryDivider());
-
-    menu.add(MenuEntrySwitch<String>(
-      switchType: SwitchType.scheckbox,
-      text: translate('Keep terminal sessions on disconnect'),
-      getter: () async {
-        final ffi = Get.find<FFI>(tag: 'terminal_$peerId');
-        return bind.sessionGetToggleOptionSync(
-          sessionId: ffi.sessionId,
-          arg: kOptionTerminalPersistent,
-        );
-      },
-      setter: (bool v) async {
-        final ffi = Get.find<FFI>(tag: 'terminal_$peerId');
-        await bind.sessionToggleOption(
-          sessionId: ffi.sessionId,
-          value: kOptionTerminalPersistent,
-        );
-      },
-      padding: padding,
-    ));
-
-    return mod_menu.PopupMenu<String>(
-      items: menu
-          .map((e) => e.build(
-                context,
-                const MenuConfig(
-                  commonColor: CustomPopupMenuTheme.commonColor,
-                  height: CustomPopupMenuTheme.height,
-                  dividerHeight: CustomPopupMenuTheme.dividerHeight,
-                ),
-              ))
-          .expand((i) => i)
-          .toList(),
-    );
+  // CondividOS: il tasto destro su una scheda.
+  List<Voce> _voci(String tabKey) {
+    final peerId = _parseTabKey(tabKey)?.$1;
+    final ffi = peerId == null ? null : collegamento('terminal_$peerId');
+    if (peerId == null || ffi == null) return [];
+    // vedi _handleKeyEvent
+    tasti(String t) => scriviTasti(['primary', if (!isMacOS) 'shift'], t);
+    return [
+      Voce(translate('New tab'),
+          icona: 'piu', fine: tasti('t'), vai: () => _addNewTerminal(peerId)),
+      Voce(translate('Keep terminal sessions on disconnect'),
+          acceso: _resta(ffi), vai: () => _cambiaResta(ffi)),
+      Voce.linea,
+      Voce(translate('Close'),
+          icona: 'x',
+          // con una sola scheda la scorciatoia non fa niente
+          fine: tabController.length > 1 ? tasti('w') : null,
+          rosso: true,
+          vai: () => _closeTab(tabKey))
+    ];
   }
+
+  bool _resta(FFI ffi) => bind.sessionGetToggleOptionSync(
+      sessionId: ffi.sessionId, arg: kOptionTerminalPersistent);
+
+  Future<void> _cambiaResta(FFI ffi) async {
+    await bind.sessionToggleOption(
+        sessionId: ffi.sessionId, value: kOptionTerminalPersistent);
+    if (mounted) setState(() {});
+  }
+
+  // CondividOS: sopra i terminali l'avviso degli appunti, sotto la riga per
+  // tenerli aperti; in una finestra bassa quella resta solo nel tasto destro.
+  Widget _intorno(Widget terminali) => Column(children: [
+        AnimatedBuilder(
+            animation: _terminalClipboardNotice,
+            builder: (_, __) {
+              final richiesta = _terminalClipboardNotice.current;
+              if (richiesta == null) return const SizedBox();
+              final libero = _terminalClipboardNotice.canClaimAction;
+              return AvvisoAppunti(
+                  sempre: richiesta.persistAllowed,
+                  si: libero ? _handleTerminalClipboardPositiveAction : null,
+                  no: libero ? _handleTerminalClipboardNegativeAction : null);
+            }),
+        Expanded(
+            child: Semantics(
+                container: true,
+                label: translate('Terminal'),
+                child: terminali)),
+        if (MediaQuery.of(context).size.height >= 600)
+          Obx(() {
+            final stato = tabController.state.value;
+            if (stato.selected >= stato.tabs.length) return const SizedBox();
+            final id = _parseTabKey(stato.selectedTabInfo.key)?.$1;
+            final ffi = collegamento('terminal_$id');
+            return TieniAperto(ffi != null && _resta(ffi),
+                vai: ffi == null ? null : () => _cambiaResta(ffi));
+          })
+      ]);
 
   @override
   void initState() {
@@ -555,7 +522,6 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     _terminalClipboardNotice.clear();
-    _terminalClipboardNoticeCancel?.call();
     super.dispose();
   }
 
@@ -736,19 +702,21 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
   @override
   Widget build(BuildContext context) {
     final child = Scaffold(
-        backgroundColor: Theme.of(context).cardColor,
+        backgroundColor: Colori.di(context).bg,
         body: DesktopTab(
           controller: tabController,
           onWindowCloseButton: handleWindowCloseButton,
-          tail: _buildAddButton(),
-          selectedBorderColor: MyTheme.accent,
-          labelGetter: DesktopTab.tablabelGetter,
-          tabMenuBuilder: (key) {
-            final parsed = _parseTabKey(key);
-            if (parsed == null) return Container();
-            final (peerId, _) = parsed;
-            return _tabMenuBuilder(peerId, () {});
-          },
+          pageViewBuilder: _intorno,
+          barra: Schede(tabController,
+              chiudi: handleWindowCloseButton,
+              pc: (key) => _parseTabKey(key)?.$1 ?? key,
+              nome: (key) {
+                final (id, n) = _parseTabKey(key) ?? (key, 1);
+                return '${nomeScheda(id, collegamento('terminal_$id'))} #$n';
+              },
+              ffi: (key) => collegamento('terminal_${_parseTabKey(key)?.$1}'),
+              voci: _voci,
+              nuova: (translate('New tab'), _addNewTerminalForCurrentPeer)),
         ));
     final tabWidget = isLinux
         ? buildVirtualWindowFrame(context, child)
@@ -770,6 +738,12 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
   }
 
   void onRemoveId(String id) {
+    final peerId = _parseTabKey(id)?.$1;
+    if (peerId != null &&
+        !tabController.state.value.tabs
+            .any((t) => _parseTabKey(t.key)?.$1 == peerId)) {
+      chiudeProtezione(peerId);
+    }
     if (tabController.state.value.tabs.isEmpty) {
       WindowController.fromWindowId(windowId()).close();
     }
@@ -782,17 +756,6 @@ class _TerminalTabPageState extends State<TerminalTabPage> {
 
   int windowId() {
     return widget.params["windowId"];
-  }
-
-  Widget _buildAddButton() {
-    return ActionIcon(
-      message: 'New tab',
-      icon: IconFont.add,
-      onTap: () {
-        _addNewTerminalForCurrentPeer();
-      },
-      isClose: false,
-    );
   }
 
   Future<bool> handleWindowCloseButton() async {

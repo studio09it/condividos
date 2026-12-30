@@ -26,6 +26,11 @@ class ListSearchActionListener extends StatelessWidget {
           if (ch == null || LogicalKeyboardKey.isControlCharacter(ch)) {
             return;
           }
+          // Ctrl/Cmd+A e simili sono comandi, non lettere; con AltGr si scrive
+          final k = HardwareKeyboard.instance;
+          if ((k.isControlPressed || k.isMetaPressed) && !k.isAltPressed) {
+            return;
+          }
           final action = buffer.input(ch);
           switch (action) {
             case ListSearchAction.search:

@@ -293,9 +293,15 @@ class ToolbarState {
   }
 
   switchCollapse(SessionID sessionId) async {
-    bind.sessionToggleOption(
-        sessionId: sessionId, value: kOptionCollapseToolbar);
     collapse.value = !collapse.value;
+    // CondividOS: chiudendosi da sola la barra non tocca l'opzione salvata; qui
+    // si riallinea, se no al prossimo collegamento parte al contrario
+    if (bind.sessionGetToggleOptionSync(
+            sessionId: sessionId, arg: kOptionCollapseToolbar) !=
+        collapse.value) {
+      bind.sessionToggleOption(
+          sessionId: sessionId, value: kOptionCollapseToolbar);
+    }
   }
 
   // Switch hide state for entire toolbar visibility

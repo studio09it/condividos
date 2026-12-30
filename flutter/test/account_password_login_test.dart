@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/widgets/login.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/casa/stile.dart';
 import 'package:flutter_hbb/generated_bridge.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,9 @@ class _Binding extends Fake implements RustdeskImpl {
   @override
   String mainGetBuildinOption({required String key, dynamic hint}) =>
       key == kOptionHideAccountPasswordLogin ? hidePasswordLogin : '';
+
+  @override
+  String mainGetOptionSync({required String key, dynamic hint}) => '';
 
   @override
   String mainGetLocalOption({required String key, dynamic hint}) =>
@@ -99,7 +103,7 @@ void main() {
       await openLogin(tester);
       final hidden = option == 'Y';
       expect(find.byType(TextField), hidden ? findsNothing : findsNWidgets(2));
-      expect(find.widgetWithText(ElevatedButton, 'Login'),
+      expect(find.widgetWithText(Pulsante, 'Login'),
           hidden ? findsNothing : findsOneWidget);
       expect(find.text('or'), hidden ? findsNothing : findsOneWidget);
       expect(find.text('Continue with Microsoft'), findsOneWidget);

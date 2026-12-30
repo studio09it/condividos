@@ -21,6 +21,7 @@ class TerminalMouseInteraction extends StatefulWidget {
     required this.controller,
     this.focusNode,
     this.autofocus = false,
+    this.theme = TerminalThemes.defaultTheme,
     this.textStyle = const TerminalStyle(),
     this.deleteDetection = false,
     this.reportTouchInput = false,
@@ -35,6 +36,7 @@ class TerminalMouseInteraction extends StatefulWidget {
   final TerminalController controller;
   final FocusNode? focusNode;
   final bool autofocus;
+  final TerminalTheme theme;
   final TerminalStyle textStyle;
   final bool deleteDetection;
   final bool reportTouchInput;
@@ -281,6 +283,7 @@ class _TerminalMouseInteractionState extends State<TerminalMouseInteraction> {
         scrollController: _scrollController,
         focusNode: widget.focusNode,
         autofocus: widget.autofocus,
+        theme: widget.theme,
         textStyle: widget.textStyle,
         deleteDetection: widget.deleteDetection,
         backgroundOpacity: widget.backgroundOpacity,

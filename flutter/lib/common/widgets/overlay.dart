@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
 import '../../consts.dart';
+import '../../desktop/casa/intorno_sessione.dart' show TastiAndroid;
 import '../../desktop/widgets/tabbar_widget.dart';
 import '../../models/chat_model.dart';
 import '../../models/model.dart';
@@ -179,8 +180,10 @@ class DraggableMobileActions extends StatelessWidget {
       required this.position,
       required this.width,
       required this.height,
-      required this.scale});
+      required this.scale,
+      this.ffi});
 
+  final FFI? ffi;
   final double scale;
   final DraggableKeyPosition position;
   final double width;
@@ -192,6 +195,7 @@ class DraggableMobileActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isDesktop) return TastiAndroid(this);
     return Draggable(
         position: position,
         width: scale * width,
@@ -324,10 +328,16 @@ class DraggablePositions {
   final mobileActions = DraggableKeyPosition(kMobileActions);
   final iOSDraggable = DraggableKeyPosition(kIOSDraggable);
 
+  // CondividOS: sui computer il posto è in proporzione, non in punti
+  final chat = DraggableKeyPosition('postoChat');
+  final tastiAndroid = DraggableKeyPosition('postoTastiAndroid');
+
   load() {
     chatWindow.load();
     mobileActions.load();
     iOSDraggable.load();
+    chat.load();
+    tastiAndroid.load();
   }
 }
 

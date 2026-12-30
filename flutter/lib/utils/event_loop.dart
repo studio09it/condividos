@@ -28,10 +28,21 @@ abstract class BaseEvent<EventType, Data> {
 abstract class BaseEventLoop<EventType, Data> {
   final List<BaseEvent<EventType, Data>> _evts = [];
   Timer? _timer;
+  bool _closed = false;
+  bool _consuming = false;
 
   List<BaseEvent<EventType, Data>> get evts => _evts;
 
   Future<void> onReady() async {
+    _closed = false;
+    _start();
+  }
+
+  void _start() {
+    // onReady runs again after a reconnection: two loops would ask two things
+    // at once.
+    _timer?.cancel();
+    if (_closed || _consuming) return;
     // Poll every 100ms.
     _timer = Timer.periodic(Duration(milliseconds: 100), _handleTimer);
   }
@@ -51,22 +62,29 @@ abstract class BaseEventLoop<EventType, Data> {
       }
       timer.cancel();
       _timer = null;
-      // Handle the logic.
-      await onEventsStartConsuming();
-      while (_evts.isNotEmpty) {
-        final evt = _evts.first;
-        _evts.remove(evt);
-        await onPreConsume(evt);
-        await evt.consume();
-        await onPostConsume(evt);
+      _consuming = true;
+      try {
+        // Handle the logic.
+        await onEventsStartConsuming();
+        while (_evts.isNotEmpty) {
+          final evt = _evts.first;
+          _evts.remove(evt);
+          await onPreConsume(evt);
+          await evt.consume();
+          await onPostConsume(evt);
+        }
+        await onEventsClear();
+      } finally {
+        // Now events are all processed.
+        _consuming = false;
+        _start();
       }
-      await onEventsClear();
-      // Now events are all processed.
-      _timer = Timer.periodic(Duration(milliseconds: 100), _handleTimer);
   }
 
   Future<void> close() async {
+    _closed = true;
     _timer?.cancel();
+    clear();
   }
 
   void pushEvent(BaseEvent<EventType, Data> evt) {

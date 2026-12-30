@@ -1532,13 +1532,26 @@ pub fn remove_all_empty_dir(path: &Path) -> ResultType<()> {
                 remove_all_empty_dir(&path.join(&entry.name)).ok();
             }
             Ok(FileType::DirLink) | Ok(FileType::FileLink) => {
-                std::fs::remove_file(path.join(&entry.name)).ok();
+                remove_file_or_link(&path.join(&entry.name)).ok();
             }
             _ => {}
         }
     }
     std::fs::remove_dir(path).ok();
     Ok(())
+}
+
+/// CondividOS: on Windows a link to a folder only goes away with `remove_dir`,
+/// which leaves alone the folder it points to.
+fn remove_file_or_link(path: &Path) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::FileTypeExt;
+        if std::fs::symlink_metadata(path)?.file_type().is_symlink_dir() {
+            return std::fs::remove_dir(path);
+        }
+    }
+    std::fs::remove_file(path)
 }
 
 #[inline]
@@ -1548,7 +1561,7 @@ pub fn remove_file(file: &str) -> ResultType<()> {
         return android::remove_file(file);
     }
     validate_fs_path_argument(file, "file path")?;
-    std::fs::remove_file(get_path(file))?;
+    remove_file_or_link(&get_path(file))?;
     Ok(())
 }
 

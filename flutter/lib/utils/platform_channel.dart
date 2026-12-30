@@ -37,6 +37,13 @@ class RdPlatformChannel {
         .invokeMethod("setWindowTheme", {"themeName": theme.name});
   }
 
+  /// CondividOS: porta i semafori al centro della barra alta della finestra
+  /// principale (lib/desktop/casa/barra.dart).
+  Future<void> centerTrafficLights() {
+    assert(isMacOS);
+    return _hostMethodChannel.invokeMethod("centerTrafficLights");
+  }
+
   /// Terminate .app manually.
   Future<void> terminate() {
     assert(isMacOS);

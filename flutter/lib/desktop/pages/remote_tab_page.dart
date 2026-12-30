@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
@@ -9,26 +8,16 @@ import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/input_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
+import 'package:flutter_hbb/desktop/casa/menu.dart' show Voce;
+import 'package:flutter_hbb/desktop/casa/schede.dart';
 import 'package:flutter_hbb/desktop/pages/remote_page.dart';
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
-import 'package:flutter_hbb/desktop/widgets/material_mod_popup_menu.dart'
-    as mod_menu;
-import 'package:flutter_hbb/desktop/widgets/popup_menu.dart';
 import 'package:flutter_hbb/utils/multi_window_manager.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
-import 'package:bot_toast/bot_toast.dart';
 
 import '../../common/widgets/dialog.dart';
 import '../../models/platform_model.dart';
-
-class _MenuTheme {
-  static const Color blueColor = MyTheme.button;
-  // kMinInteractiveDimension
-  static const double height = 20.0;
-  static const double dividerHeight = 12.0;
-}
 
 class ConnectionTabPage extends StatefulWidget {
   final Map<String, dynamic> params;
@@ -66,29 +55,20 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
     if (peerId != null) {
       ConnectionTypeState.init(peerId!);
       tabController.onSelected = (id) {
-        final remotePage = tabController.widget(id);
-        if (remotePage is RemotePage) {
-          final ffi = remotePage.ffi;
-          bind.setCurSessionId(sessionId: ffi.sessionId);
-        }
+        // CondividOS: una scheda mai aperta non è ancora partita; quando parte
+        // passa di qui da sé
+        final ffi = collegamento(id);
+        if (ffi != null) bind.setCurSessionId(sessionId: ffi.sessionId);
         WindowController.fromWindowId(params['windowId'])
             .setTitle(getWindowNameWithId(id));
-        UnreadChatCountState.find(id).value = 0;
+        messaggiDi(id)?.value = 0;
       };
       tabController.add(TabInfo(
         key: peerId!,
         label: peerId!,
         selectedIcon: selectedIcon,
         unselectedIcon: unselectedIcon,
-        onTabCloseButton: () async {
-          if (await desktopTryShowTabAuditDialogCloseCancelled(
-            id: peerId!,
-            tabController: tabController,
-          )) {
-            return;
-          }
-          tabController.closeBy(peerId!);
-        },
+        onTabCloseButton: () => _scollega(peerId!),
         page: RemotePage(
           key: ValueKey(peerId),
           id: peerId!,
@@ -136,85 +116,13 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
       body: DesktopTab(
         controller: tabController,
         onWindowCloseButton: handleWindowCloseButton,
-        tail: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _RelativeMouseModeHint(tabController: tabController),
-            const AddButton(),
-          ],
-        ),
-        selectedBorderColor: MyTheme.accent,
+        barra: Schede(tabController,
+            chiudi: handleWindowCloseButton,
+            messaggi: messaggiDi,
+            ffi: collegamento,
+            voci: _voci,
+            avviso: _comeUscire),
         pageViewBuilder: (pageView) => pageView,
-        labelGetter: DesktopTab.tablabelGetter,
-        tabBuilder: (key, icon, label, themeConf) => Obx(() {
-          final connectionType = ConnectionTypeState.find(key);
-          if (!connectionType.isValid()) {
-            return Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                icon,
-                label,
-              ],
-            );
-          } else {
-            bool secure =
-                connectionType.secure.value == ConnectionType.strSecure;
-            bool direct =
-                connectionType.direct.value == ConnectionType.strDirect;
-            String msgConn = getConnectionText(
-                secure, direct, connectionType.stream_type.value);
-            var msgFingerprint = '${translate('Fingerprint')}:\n';
-            var fingerprint = FingerprintState.find(key).value;
-            if (fingerprint.isEmpty) {
-              fingerprint = 'N/A';
-            }
-            if (fingerprint.length > 5 * 8) {
-              var first = fingerprint.substring(0, 39);
-              var second = fingerprint.substring(40);
-              msgFingerprint += '$first\n$second';
-            } else {
-              msgFingerprint += fingerprint;
-            }
-
-            final tab = Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                icon,
-                Tooltip(
-                  message: '$msgConn\n$msgFingerprint',
-                  child: SvgPicture.asset(
-                    'assets/${connectionType.secure.value}${connectionType.direct.value}.svg',
-                    width: themeConf.iconSize,
-                    height: themeConf.iconSize,
-                  ).paddingOnly(right: 5),
-                ),
-                label,
-                unreadMessageCountBuilder(UnreadChatCountState.find(key))
-                    .marginOnly(left: 4),
-              ],
-            );
-
-            return Listener(
-              onPointerDown: (e) {
-                if (e.kind != ui.PointerDeviceKind.mouse) {
-                  return;
-                }
-                final remotePage = tabController.state.value.tabs
-                    .firstWhere((tab) => tab.key == key)
-                    .page as RemotePage;
-                if (remotePage.ffi.ffiModel.pi.isSet.isTrue && e.buttons == 2) {
-                  showRightMenu(
-                    (CancelFunc cancelFunc) {
-                      return _tabMenuBuilder(key, cancelFunc);
-                    },
-                    target: e.position,
-                  );
-                }
-              },
-              child: tab,
-            );
-          }
-        }),
       ),
     );
     final tabWidget = isLinux
@@ -242,121 +150,57 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
             ));
   }
 
-  // Note: Some dup code to ../widgets/remote_toolbar
-  Widget _tabMenuBuilder(String key, CancelFunc cancelFunc) {
-    final List<MenuEntryBase<String>> menu = [];
-    const EdgeInsets padding = EdgeInsets.only(left: 8.0, right: 5.0);
-    final remotePage = tabController.state.value.tabs
-        .firstWhere((tab) => tab.key == key)
-        .page as RemotePage;
-    final ffi = remotePage.ffi;
-    final pi = ffi.ffiModel.pi;
-    final perms = ffi.ffiModel.permissions;
-    final sessionId = ffi.sessionId;
-    final toolbarState = remotePage.toolbarState;
-    menu.addAll([
-      MenuEntryButton<String>(
-        childBuilder: (TextStyle? style) => Obx(() => Text(
-              translate(
-                  toolbarState.hide.isTrue ? 'Show Toolbar' : 'Hide Toolbar'),
-              style: style,
-            )),
-        proc: () {
-          toolbarState.switchHide(sessionId);
-          cancelFunc();
-        },
-        padding: padding,
-      ),
-    ]);
+  RemotePage? _pagina(String key) {
+    final p = tabController.widget(key);
+    return p is RemotePage ? p : null;
+  }
 
-    if (tabController.state.value.tabs.length > 1) {
-      final splitAction = MenuEntryButton<String>(
-        childBuilder: (TextStyle? style) => Text(
-          translate('Move tab to new window'),
-          style: style,
-        ),
-        proc: () async {
-          await DesktopMultiWindow.invokeMethod(
-              kMainWindowId,
-              kWindowEventMoveTabToNewWindow,
-              '${windowId()},$key,$sessionId,RemoteDesktop');
-          cancelFunc();
-        },
-        padding: padding,
-      );
-      menu.insert(1, splitAction);
+  // CondividOS: il tasto destro su una scheda. Gli altri comandi stanno nella
+  // barra della sessione.
+  List<Voce> _voci(String key) {
+    final pagina = _pagina(key);
+    if (pagina == null || pagina.ffi.ffiModel.pi.isSet.isFalse) return [];
+    final sessionId = pagina.ffi.sessionId, barra = pagina.toolbarState;
+    return [
+      if (tabController.length > 1)
+        Voce(translate('Move tab to new window'),
+            icona: 'fuori',
+            vai: () => DesktopMultiWindow.invokeMethod(
+                kMainWindowId,
+                kWindowEventMoveTabToNewWindow,
+                '${windowId()},$key,$sessionId,RemoteDesktop')),
+      Voce(translate(barra.hide.isTrue ? 'Show Toolbar' : 'Hide Toolbar'),
+          icona: barra.hide.isTrue ? 'giu' : 'su',
+          vai: () => barra.switchHide(sessionId)),
+      if (FingerprintState.find(key).value.isNotEmpty)
+        Voce(translate('Copy Fingerprint'),
+            icona: 'copia',
+            vai: () => onCopyFingerprint(FingerprintState.find(key).value)),
+      Voce.linea,
+      Voce(translate('Disconnect'),
+          icona: 'x', rosso: true, vai: () => _scollega(key))
+    ];
+  }
+
+  Future<void> _scollega(String key) async {
+    if (await desktopTryShowTabAuditDialogCloseCancelled(
+      id: key,
+      tabController: tabController,
+    )) {
+      return;
     }
+    tabController.closeBy(key);
+  }
 
-    if (perms['restart'] != false &&
-        (pi.platform == kPeerPlatformLinux ||
-            pi.platform == kPeerPlatformWindows ||
-            pi.platform == kPeerPlatformMacOS)) {
-      menu.add(MenuEntryButton<String>(
-        childBuilder: (TextStyle? style) => Text(
-          translate('Restart remote device'),
-          style: style,
-        ),
-        proc: () => showRestartRemoteDevice(
-            pi, peerId ?? '', sessionId, ffi.dialogManager),
-        padding: padding,
-        dismissOnClicked: true,
-        dismissCallback: cancelFunc,
-      ));
-    }
-
-    if (perms['keyboard'] != false && !ffi.ffiModel.viewOnly) {
-      menu.add(RemoteMenuEntry.insertLock(sessionId, padding,
-          dismissFunc: cancelFunc));
-
-      if (pi.platform == kPeerPlatformLinux || pi.sasEnabled) {
-        menu.add(RemoteMenuEntry.insertCtrlAltDel(sessionId, padding,
-            dismissFunc: cancelFunc));
-      }
-    }
-
-    menu.addAll([
-      MenuEntryDivider<String>(),
-      MenuEntryButton<String>(
-        childBuilder: (TextStyle? style) => Text(
-          translate('Copy Fingerprint'),
-          style: style,
-        ),
-        proc: () => onCopyFingerprint(FingerprintState.find(key).value),
-        padding: padding,
-        dismissOnClicked: true,
-        dismissCallback: cancelFunc,
-      ),
-      MenuEntryButton<String>(
-        childBuilder: (TextStyle? style) => Text(
-          translate('Close'),
-          style: style,
-        ),
-        proc: () async {
-          if (await desktopTryShowTabAuditDialogCloseCancelled(
-            id: key,
-            tabController: tabController,
-          )) {
-            return;
-          }
-          tabController.closeBy(key);
-          cancelFunc();
-        },
-        padding: padding,
-      )
-    ]);
-
-    return mod_menu.PopupMenu<String>(
-      items: menu
-          .map((entry) => entry.build(
-              context,
-              const MenuConfig(
-                commonColor: _MenuTheme.blueColor,
-                height: _MenuTheme.height,
-                dividerHeight: _MenuTheme.dividerHeight,
-              )))
-          .expand((i) => i)
-          .toList(),
-    );
+  /// Con il mouse chiuso nella finestra (per giochi e 3D) i comandi non si
+  /// raggiungono: si dice sempre come uscirne.
+  String _comeUscire() {
+    final stato = tabController.state.value;
+    if (stato.selected >= stato.tabs.length) return '';
+    return stateGlobal.relativeMouseModeState[stato.tabs[stato.selected].key] ==
+            true
+        ? translate('rel-mouse-exit-{${isMacOS ? "Cmd+G" : "Ctrl+Alt"}}-tip')
+        : '';
   }
 
   void onRemoveId(String id) async {
@@ -454,15 +298,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
         label: id,
         selectedIcon: selectedIcon,
         unselectedIcon: unselectedIcon,
-        onTabCloseButton: () async {
-          if (await desktopTryShowTabAuditDialogCloseCancelled(
-            id: id,
-            tabController: tabController,
-          )) {
-            return;
-          }
-          tabController.closeBy(id);
-        },
+        onTabCloseButton: () => _scollega(id),
         page: RemotePage(
           key: ValueKey(id),
           id: id,
@@ -558,71 +394,5 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
     }
     _update_remote_count();
     return returnValue;
-  }
-}
-
-/// A widget that displays a hint in the tab bar when relative mouse mode is active.
-/// This helps users remember how to exit relative mouse mode.
-class _RelativeMouseModeHint extends StatelessWidget {
-  final DesktopTabController tabController;
-
-  const _RelativeMouseModeHint({Key? key, required this.tabController})
-      : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      // Check if there are any tabs
-      if (tabController.state.value.tabs.isEmpty) {
-        return const SizedBox.shrink();
-      }
-
-      // Get current selected tab's RemotePage
-      final selectedTabInfo = tabController.state.value.selectedTabInfo;
-      if (selectedTabInfo.page is! RemotePage) {
-        return const SizedBox.shrink();
-      }
-
-      final remotePage = selectedTabInfo.page as RemotePage;
-      final String peerId = remotePage.id;
-
-      // Use global state to check relative mouse mode (synced from InputModel).
-      // This avoids timing issues with FFI registration.
-      final isRelativeMouseMode =
-          stateGlobal.relativeMouseModeState[peerId] ?? false;
-
-      if (!isRelativeMouseMode) {
-        return const SizedBox.shrink();
-      }
-
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        margin: const EdgeInsets.only(right: 8),
-        decoration: BoxDecoration(
-          color: Colors.orange.withOpacity(0.2),
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: Colors.orange.withOpacity(0.5)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.mouse,
-              size: 14,
-              color: Colors.orange[700],
-            ),
-            const SizedBox(width: 4),
-            Text(
-              translate(
-                  'rel-mouse-exit-{${isMacOS ? "Cmd+G" : "Ctrl+Alt"}}-tip'),
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.orange[700],
-              ),
-            ),
-          ],
-        ),
-      );
-    });
   }
 }

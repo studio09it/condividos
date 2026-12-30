@@ -23,7 +23,9 @@ class ShortcutDisplay {
     _cachedParsed = null;
   }
 
-  static String? formatFor(String actionId, {bool requireEnabled = true}) {
+  static String? formatFor(String actionId,
+      {bool requireEnabled = true,
+      String Function(List<String> mods, String key)? scrivi}) {
     final raw = bind.mainGetLocalOption(key: kShortcutLocalConfigKey);
     if (raw.isEmpty) return null;
     Map<String, dynamic>? parsed;
@@ -65,6 +67,7 @@ class ShortcutDisplay {
     final mods = modsRaw is List
         ? modsRaw.whereType<String>().toList()
         : const <String>[];
+    if (scrivi != null) return scrivi(mods, keyValue); // CondividOS
     // Plain-text labels (Cmd / Ctrl / Alt / Shift) instead of Unicode glyphs
     // (⌘ ⌃ ⌥ ⇧). Flutter Web's CanvasKit bundled fonts don't always carry the
     // macOS modifier symbols, which renders as garbled boxes on Mac browsers;

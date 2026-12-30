@@ -47,11 +47,11 @@ void main() async {
       supportedLocales: supportedLocales,
       home: const DesktopServerPage()));
   WindowOptions windowOptions = getHiddenTitleBarWindowOptions(
-      size: kConnectionManagerWindowSizeClosedChat);
+      size: kConnectionManagerWindowSize);
   windowManager.waitUntilReadyToShow(windowOptions, () async {
     await windowManager.show();
     // ensure initial window size to be changed
-    await windowManager.setSize(kConnectionManagerWindowSizeClosedChat);
+    await windowManager.setSize(kConnectionManagerWindowSize);
     await Future.wait([
       windowManager.setAlignment(Alignment.topRight),
       windowManager.focus(),

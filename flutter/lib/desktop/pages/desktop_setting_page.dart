@@ -9,6 +9,9 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/widgets/audio_input.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/casa/barra.dart' show finestraNuova;
+import 'package:flutter_hbb/desktop/casa/impostazioni.dart';
+import 'package:flutter_hbb/desktop/casa/pagine.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/common/widgets/keyboard_shortcuts/page_body.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_keyboard_shortcuts_page.dart';
@@ -85,11 +88,18 @@ class DesktopSettingPage extends StatefulWidget {
 
   DesktopSettingPage({Key? key, required this.initialTabkey}) : super(key: key);
 
+  // CondividOS: con la finestra nuova anche le impostazioni sono quelle nuove
   @override
-  State<DesktopSettingPage> createState() =>
-      _DesktopSettingPageState(initialTabkey);
+  State<DesktopSettingPage> createState() => finestraNuova
+      ? _ImpostazioniNuove()
+      : _DesktopSettingPageState(initialTabkey);
 
   static void switch2page(SettingsTabKey page) {
+    if (finestraNuova) {
+      DesktopTabPage.onAddSetting(initialPage: page);
+      paginaChiesta.value = page;
+      return;
+    }
     try {
       int index = tabKeys.indexOf(page);
       if (index == -1) {
@@ -110,6 +120,18 @@ class DesktopSettingPage extends StatefulWidget {
     } catch (e) {
       debugPrintStack(label: '$e');
     }
+  }
+}
+
+class _ImpostazioniNuove extends State<DesktopSettingPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return Impostazioni(pagineImpostazioni, prima: widget.initialTabkey);
   }
 }
 
