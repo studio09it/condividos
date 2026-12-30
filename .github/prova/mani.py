@@ -84,9 +84,9 @@ if WIN:
     VK = dict(Return=13, Escape=27, Tab=9, BackSpace=8, Delete=46, Down=40, Up=38, Left=37, Right=39, ctrl=17, shift=16, alt=18, F2=113)
     def tasto(nome):
         k = [VK.get(p) or ord(p.upper()) for p in nome.split("+")]  # Flutter riconosce il tasto dal codice di scansione, e le frecce solo se «estese»
-        for v in k: _tasto(v, u.MapVirtualKeyW(v, 0), int(v in range(33, 47)))
-        for v in reversed(k): _tasto(v, u.MapVirtualKeyW(v, 0), 2 + int(v in range(33, 47)))
-        time.sleep(.4)
+        for v in k: _tasto(v, u.MapVirtualKeyW(v, 0), int(v in range(33, 47))); time.sleep(.06)  # tutti insieme no: quando Flutter guarda, Ctrl sarebbe già su
+        for v in reversed(k): _tasto(v, u.MapVirtualKeyW(v, 0), 2 + int(v in range(33, 47))); time.sleep(.06)
+        time.sleep(.3)
     def misura(fin, x, y, larga, alta): u.SetWindowPos(fin["id"], 0, x, y, larga, alta, 0x14); time.sleep(1.2)
     def davanti(fin): u.keybd_event(0x12, 0, 0, 0); u.keybd_event(0x12, 0, 2, 0); u.SetForegroundWindow(fin["id"]); time.sleep(.6)
     def chiudi(fin): u.PostMessageW(fin["id"], 0x10, 0, 0); time.sleep(1.5)
@@ -156,7 +156,7 @@ elif MAC:
     def scrivi(t):
         for c in t:
             for giu in (True, False):
-                e = Q.CGEventCreateKeyboardEvent(None, 0, giu); Q.CGEventKeyboardSetUnicodeString(e, len(c), c); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.015)
+                e = Q.CGEventCreateKeyboardEvent(None, 0, giu); Q.CGEventSetFlags(e, 0); Q.CGEventKeyboardSetUnicodeString(e, len(c), c); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.015)
         time.sleep(.3)
     TASTI = dict(Return=36, Escape=53, Tab=48, BackSpace=51, Delete=117, Down=125, Up=126, Left=123, Right=124, F2=120, **dict(zip("asdfhgzxcvbqweryt1234650978ouipljknm,.", (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 29, 25, 26, 28, 31, 32, 34, 35, 37, 38, 40, 45, 46, 43, 47))))
     def tasto(nome):

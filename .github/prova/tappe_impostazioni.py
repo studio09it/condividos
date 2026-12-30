@@ -86,8 +86,8 @@ def combina(lettera):
     """Ctrl (⌘) + Alt + Maiusc + lettera come da una tastiera vera: Flutter su Windows vuole anche i codici di scansione, sul Mac i segni dei modificatori di sinistra."""
     if WIN:
         k = [(v, mani.u.MapVirtualKeyW(v, 0)) for v in (mani.VK["ctrl"], mani.VK["alt"], mani.VK["shift"], ord(lettera.upper()))]
-        for v, s in k: mani._tasto(v, s, 0)
-        for v, s in reversed(k): mani._tasto(v, s, 2)
+        for v, s in k: mani._tasto(v, s, 0); time.sleep(.06)
+        for v, s in reversed(k): mani._tasto(v, s, 2); time.sleep(.06)
     elif MAC:
         Q = mani.Q; modi = Q.kCGEventFlagMaskCommand | Q.kCGEventFlagMaskAlternate | Q.kCGEventFlagMaskShift | 0x8 | 0x20 | 0x2
         for giu in (True, False):

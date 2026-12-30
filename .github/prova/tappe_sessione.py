@@ -209,6 +209,7 @@ def chat(p, s):
     base.la.ritrai("sessione-11-chat-di-la", c); esito("sessione: il messaggio della chat arriva a chi riceve", va, c and (c["w"], c["h"]))
     base.la.premi(c, "Invia", dx=-60); base.la.scrivi("ciao da là"); base.la.premi(c, "Invia"); qui.davanti(s)
     va = qui.aspetta_nome(s, "ciao da là", 15, parte=True); qui.ritrai("sessione-12-chat", s); esito("sessione: la risposta arriva qui", va)
+    if not DUE: qui.misura(s, 40, 86, s["w"], s["h"])  # se no la finestra di chi riceve, che sta sopra a tutte, copre la ×
     qui.premi(s, "Chiudi la chat"); esito("sessione: la chat si chiude", aspetta(lambda: "Invia" not in nomi(s), 5))
 
 
