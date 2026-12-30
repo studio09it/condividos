@@ -380,7 +380,7 @@ class _RigaPassword {
     this.vai = d.rete != Rete.spento && senzaId(m) ? null : vai;
   }
 
-  static final _scritta = inter(14, peso: w600);
+  static TextStyle get _scritta => inter(14, peso: w600);
   static double _largo(String t, double agio) =>
       (larghezza(t, _scritta) + agio).ceilToDouble();
   double get _lungo => _largo(lungo, 54);

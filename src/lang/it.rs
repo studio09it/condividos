@@ -781,12 +781,12 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Browser didn't open? Use the url below to sign in.", "Il browser non si è aperto? Usa l'URL qui sotto per accedere."),
         ("Lock canvas", "Blocca tela"),
         ("Sync clipboard between sessions", "Appunti uguali in ogni collegamento"),
-        ("sync-clipboard-between-sessions-tip", "Il testo o le immagini copiati in una sessione remota vengono inviati anche agli appunti delle altre sessioni connesse."),
+        ("sync-clipboard-between-sessions-tip", "Quello che copi in un collegamento si incolla anche negli altri."),
         ("terminal-clipboard-write-tip", "Un'app nel terminale vuole copiare il testo negli appunti di questo dispositivo. Se concessa, questa autorizzazione si applica alle app terminali in tutte le connessioni finché non la disattivi in Impostazioni. Le operazioni di copia e incolla manuali non sono interessate."),
         ("Allow terminal apps to copy to clipboard", "I programmi possono copiare negli appunti"),
         ("Enable", "Abilita"),
         ("Reuse one connection for port forwarding", "Un solo collegamento per ogni tunnel"),
-        ("port-forward-mux-tip", "Fa passare tutte le connessioni di un inoltro porte in un'unica connessione verso il dispositivo remoto, invece di connettersi e autenticarsi di nuovo per ognuna."),
+        ("port-forward-mux-tip", "Tutto quello che passa dal tunnel usa un collegamento solo."),
         ("Enable WebRTC P2P connection", "Abilita connessione P2P WebRTC"),
         ("Enable TCP hole punching", "Abilita hole punching TCP"),
         ("The screen sharing request was declined on the remote device", "La richiesta di condivisione dello schermo nel dispositivo remoto è stata rifiutata"),
@@ -1387,7 +1387,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Delete {}?", "Eliminare {}?"),
         ("Delete {} from #?", "Eliminare {} da #?"),
         ("Delete the {} chosen items?", "Eliminare i {} elementi scelti?"),
-        ("Delete the {} chosen items from #?", "Eliminare i {} elementi scelti da #?"),
+        ("Delete the {} chosen items from #?", "Eliminare da # i {} elementi scelti?"),
         ("Looking at what is inside", "Guardo cosa c'è dentro"),
         ("There is nothing inside.", "Dentro non c'è niente."),
         ("There is one file inside: it is deleted too.", "Dentro c'è un file: si elimina anche quello."),
@@ -1739,5 +1739,10 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Update failed", "Aggiornamento non riuscito"),
         //
         ("{} does not answer: check that it is on, then try again.", "{} non risponde: controlla che sia acceso, poi riprova."),
+        //
+        // CondividOS: rifiniture della 1.6.1
+        ("A transfer is in progress: it stops, and you can resume it later.", "C'è un trasferimento in corso: si interrompe, potrai riprenderlo."),
+        ("No program answers on port {} of the other computer: start it, then try again.", "Sulla porta {} dell'altro computer non risponde nessun programma: avvialo, poi riprova."),
+        ("Drag it to Applications.", "Trascinalo in Applicazioni."),
     ].iter().cloned().collect();
 }

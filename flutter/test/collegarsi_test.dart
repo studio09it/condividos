@@ -317,6 +317,7 @@ final casi = <String, Caso>{
     ['Non riesco a collegarmi'],
     {'Chiudi': chiude, 'Riprova': riprova, 'Passa dal server': dalServer}
   ),
+  // su Windows, se l'altro chiude l'app, il nucleo consiglia il server
   'dal server, ma prima andava': (
     (t) async {
       await dentro(t);
@@ -324,8 +325,8 @@ final casi = <String, Caso>{
           titolo: 'Connection Error',
           testo: 'Connection reset by peer (os error 104)');
     },
-    ['Collegamento interrotto'],
-    {'Chiudi': chiude, 'Riprova': riprova, 'Passa dal server': dalServer}
+    ['Collegamento interrotto', 'Riprovo tra 1\u00a0s.'],
+    {'Chiudi': chiude, 'Riprova ora': riprova, 'Passa dal server': dalServer}
   ),
   'si riavvia': (
     (t) async {
@@ -1368,8 +1369,8 @@ void main() {
         '192.168.1.50:21118'
       ),
       (
-        'Failed to access remote [::1]:80. Please make sure it is reachable/open.',
-        '[::1]:80'
+        'Failed to access remote 192.168.1.9:80. Please make sure it is reachable/open.',
+        '192.168.1.9:80'
       ),
       (
         'Failed to access remote RDP. Please make sure it is reachable/open.',
@@ -1378,6 +1379,14 @@ void main() {
     ]) {
       expect(translateText(nucleo),
           '$chi non risponde: controlla che sia acceso, poi riprova.');
+    }
+    // l'altro computer è acceso: manca il suo programma
+    for (final qui in ['localhost', '127.0.0.1', '[::1]']) {
+      expect(
+          translateText(
+              'Failed to access remote $qui:80. Please make sure it is reachable/open.'),
+          "Sulla porta 80 dell'altro computer non risponde nessun programma: "
+          'avvialo, poi riprova.');
     }
     expect(translateText('relay_hint_tip Something'),
         '${translate('relay_hint_tip')} Something');

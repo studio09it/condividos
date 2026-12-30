@@ -323,6 +323,8 @@ class _BarraSessioneState extends State<BarraSessione> {
   List<Voce> _vociAltro() => [
         if (s.conModo && _livello >= 3)
           sceltaVoce('Mode', _modi, s.guarda, s.scegliGuarda, sopra: 4),
+        if (s.soloGuarda && _livello >= 3)
+          Voce(translate('Only watch'), icona: 'occhio', ferma: true),
         if (s.piuSchermi && _livello >= 4)
           sceltaVoce(_nomeSchermi, s.schermi, s.schermo, s.vaiASchermo),
         if (s.conModo)
@@ -377,7 +379,7 @@ class _BarraSessioneState extends State<BarraSessione> {
 
   // I pezzi della barra: quanto è largo e cos'è.
 
-  static final _stile = inter(13.5, peso: w600);
+  static TextStyle get _stile => inter(13.5, peso: w600);
   static final _cifre =
       _stile.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
@@ -435,6 +437,21 @@ class _BarraSessioneState extends State<BarraSessione> {
     );
   }
 
+  /// Una cosa da sapere, che non si preme.
+  static (double, Widget) _etichetta(
+          Colori c, String icona, String testo, double lati) =>
+      (
+        lati * 2 + 19 + 7 + _largo(testo),
+        Padding(
+            padding: EdgeInsets.symmetric(horizontal: lati),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icona(icona, lato: 19, colore: c.t2),
+              const SizedBox(width: 7),
+              Text(testo,
+                  maxLines: 1, softWrap: false, style: TextStyle(color: c.t2))
+            ]))
+      );
+
   static (double, Widget) _icona(String icona, String dire, VoidCallback vai,
           {bool? scelto, double grande = 19}) =>
       (
@@ -486,15 +503,21 @@ class _BarraSessioneState extends State<BarraSessione> {
               margin: EdgeInsets.symmetric(horizontal: margine))
         );
 
-    final modo = s.conModo && l < 3, schermi = s.piuSchermi && l < 4;
+    final (double, Widget)? modo = l >= 3
+        ? null
+        : s.conModo
+            ? _segmenti('Mode', _modi, s.guarda, s.scegliGuarda,
+                lati: l >= 1 ? 10 : 12)
+            : s.soloGuarda
+                ? _etichetta(c, 'occhio', translate('Only watch'), lati)
+                : null;
+    final schermi = s.piuSchermi && l < 4;
     final conti = _conti, registra = ffi.recordingModel.start;
     return [
       if (l < 6) (24, _maniglia(c)),
-      if (modo)
-        _segmenti('Mode', _modi, s.guarda, s.scegliGuarda,
-            lati: l >= 1 ? 10 : 12),
-      if (schermi) ..._schermi(modo ? 4 : 0),
-      if (modo || schermi) linea(5),
+      if (modo != null) modo,
+      if (schermi) ..._schermi(modo != null ? 4 : 0),
+      if (modo != null || schermi) linea(5),
       menu('Actions', 'fulmine', () => vociAzioni(s), colonne: s.normale),
       menu('Screen', 'vista', () => vociSchermo(s)),
       if (s.conModo && l < 1) menu('Keyboard', 'tasti', () => vociTastiera(s)),

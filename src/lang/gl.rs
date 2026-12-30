@@ -1722,5 +1722,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("The folder cannot be read", "Non se pode ler o cartafol"),
         ("Update failed", "Non se puido actualizar"),
         ("{} does not answer: check that it is on, then try again.", "{} non responde: comproba que estea acendido e téntao de novo."),
+        // CondividOS: rifiniture della 1.6.1
+        ("A transfer is in progress: it stops, and you can resume it later.", "Hai unha transferencia en curso: interrómpese e poderás continuala despois."),
+        ("No program answers on port {} of the other computer: start it, then try again.", "Ningún programa responde no porto {} do outro computador: ábreo e téntao de novo."),
+        ("Drag it to Applications.", "Arrástrao a Aplicacións (Applications)."),
     ].iter().cloned().collect();
 }

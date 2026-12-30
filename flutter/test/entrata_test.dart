@@ -176,7 +176,7 @@ void main() {
       await arriva(t, {...c, 'authorized': true});
       expect(_model.clients, hasLength(1));
       expect(find.text('Accetta'), findsNothing);
-      expect(_titolo('Marco sta usando il tuo computer'), findsOneWidget);
+      expect(_titolo('Marco è in collegamento'), findsOneWidget);
     });
 
     _prova('permessi di amministratore, se si possono dare', (t) async {

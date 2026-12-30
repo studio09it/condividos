@@ -19,7 +19,7 @@ import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart'
     show SettingsTabKey;
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/utils/multi_window_manager.dart' show WindowType;
-import 'package:flutter_test/flutter_test.dart' hide isMacOS;
+import 'package:flutter_test/flutter_test.dart' hide isMacOS, isWindows;
 import 'package:get/get.dart';
 
 import 'casa_test.dart' show tagliate;
@@ -173,6 +173,23 @@ void main() {
     UnreadChatCountState.find('905771320').value = 3;
     await gira(t, 2);
     expect(t.widget<Conta>(conta()).testo, '3');
+    // com'è protetto si legge anche nel menu; uno non è ancora collegato
+    await t.tap(altre, kind: PointerDeviceKind.mouse);
+    await gira(t);
+    expect([
+      for (final nome in ['Ufficio-Reception', 'MacBook-Laura'])
+        t
+            .widget<Icona>(find
+                .descendant(
+                    of: find.ancestor(
+                        of: find.text(nome), matching: find.byType(Tocco)),
+                    matching: find.byType(Icona))
+                .first)
+            .nome
+    ], [
+      'scudo',
+      'pc'
+    ]);
     expect(t.takeException(), isNull);
     await chiudiCollegata(t);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
@@ -452,6 +469,19 @@ void main() {
     finto.fissi.remove('mainIsInstalled');
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
+  });
+
+  test('il cinese su Windows ha un carattere solo', () {
+    addTearDown(() => finto.opzioni.remove('lang'));
+    for (final (lingua, suo) in [('it', false), ('zh-cn', isWindows)]) {
+      finto.opzioni['lang'] = lingua;
+      for (final stile in [inter(14), bricolage(14)]) {
+        expect(
+            stile.fontFamilyFallback?.contains('Microsoft YaHei UI') ?? false,
+            suo,
+            reason: '$lingua ${stile.fontFamily}');
+      }
+    }
   });
 
   testWidgets("quello che c'è già in un campo è scelto, e si riscrive",

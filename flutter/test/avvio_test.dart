@@ -13,6 +13,8 @@ import 'package:flutter_hbb/desktop/casa/installa.dart';
 import 'package:flutter_hbb/desktop/casa/pezzi.dart';
 import 'package:flutter_hbb/desktop/casa/primo_avvio.dart';
 import 'package:flutter_hbb/desktop/casa/stile.dart';
+import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart'
+    show versioneDi;
 import 'package:flutter_hbb/desktop/widgets/update_progress.dart';
 import 'package:flutter_test/flutter_test.dart' hide isMacOS, isWindows;
 
@@ -334,6 +336,55 @@ void main() {
       expect(servePrimoAvvio(), false);
     });
 
+    prova('dal .dmg dice di portarla in Applicazioni', (t) async {
+      for (final installata in [true, false]) {
+        azzera();
+        finto.fissi['mainIsInstalled'] = installata;
+        await t.pumpWidget(const SizedBox());
+        await primaVolta(t);
+        final come = installata ? findsNothing : findsOneWidget;
+        expect(
+            find.textContaining('CondividOS non è ancora installato.'), come);
+        expect(find.textContaining('Trascinalo in Applicazioni.'), come);
+      }
+    });
+
+    prova('dal .dmg aggiorna quella installata solo se è più vecchia',
+        (t) async {
+      final vera = versioneDi;
+      addTearDown(() => versioneDi = vera);
+      for (final (qui, la, si) in [
+        ('1.6.1', '1.6.0', true),
+        ('1.6.1', '1.6.1', false),
+        ('1.6.1', '1.6.2', false),
+        // di quella installata non si sa niente
+        ('1.6.1', '', true)
+      ]) {
+        versioneDi = (app) => app.startsWith('/Applications/') ? la : qui;
+        finto.fissi['mainIsInstalled'] = false;
+        // le due versioni si leggono una volta sola
+        await t.pumpWidget(const SizedBox());
+        await primaVolta(t, senza: []);
+        expect(find.text('Aggiorna'), si ? findsOneWidget : findsNothing,
+            reason: 'qui $qui, installata $la');
+      }
+    });
+
+    test("la versione di un'app si legge dal suo Info.plist", () {
+      final d = Directory.systemTemp.createTempSync('app');
+      addTearDown(() => d.deleteSync(recursive: true));
+      expect(versioneDi(d.path), '');
+      File('${d.path}/Contents/Info.plist')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('''<dict>
+\t<key>CFBundleShortVersionString</key>
+\t<string>1.6.0</string>
+\t<key>CFBundleVersion</key>
+\t<string>81</string>
+</dict>''');
+      expect(versioneDi(d.path), '1.6.0');
+    });
+
     prova('senza avvio automatico i passi sono tre', (t) async {
       finto.opzioni[kOptionStopService] = 'Y';
       await primaVolta(t);
@@ -356,11 +407,13 @@ void main() {
           Size(600, 560),
           Size(440, 520)
         ]) {
-          for (final senza in const [
-            [0, 1, 2, 3],
-            [1]
+          for (final (senza, installata) in const [
+            ([0, 1, 2, 3], true),
+            ([0, 1, 2, 3], false),
+            ([1], true)
           ]) {
             finto.fissi.addAll(fissi());
+            finto.fissi['mainIsInstalled'] = installata;
             await primaVolta(t,
                 misura: misura, senza: senza, chiaro: chiaro, daDestra: destra);
             expect(t.takeException(), null, reason: '$misura');

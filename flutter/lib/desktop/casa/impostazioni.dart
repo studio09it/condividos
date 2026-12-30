@@ -457,7 +457,10 @@ class _ImpostazioniState extends State<Impostazioni>
                 return Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SizedBox(width: w < 860 ? 220 : 244, child: _indice(c)),
+                      SizedBox(
+                          // in tedesco due nomi andrebbero a capo
+                          width: w < 860 ? 220 : (w < 1000 ? 244 : 276),
+                          child: _indice(c)),
                       Expanded(child: _voci(c, w, altri))
                     ]);
               })));
@@ -508,7 +511,18 @@ class _ImpostazioniState extends State<Impostazioni>
     final parti = <Widget>[];
     var daSbloccare = false;
     void sezione(SezioneImp s) {
-      final chiusa = _bloccate && s.protetta && !s.righe.every((r) => r.libera);
+      final chiusa = _bloccate && s.protetta && s.righe.any((r) => !r.libera);
+      if (chiusa && !altri && s.righe.any((r) => r.libera)) {
+        // sotto il lucchetto solo quello che è bloccato: le voci libere stanno
+        // in un riquadro loro, prima o dopo com'erano nella sezione
+        final prima = s.righe.first.libera;
+        for (final libere in [prima, !prima]) {
+          sezione(SezioneImp(
+              s.titolo, s.righe.where((r) => r.libera == libere).toList(),
+              protetta: !libere));
+        }
+        return;
+      }
       daSbloccare |= chiusa;
       parti.add(Padding(
           padding: const EdgeInsets.only(top: 26),
@@ -572,10 +586,14 @@ class _ImpostazioniState extends State<Impostazioni>
                         _avviso(
                             c,
                             translate('These settings are locked.'),
-                            translate(bind.mainGetUnlockPin().isEmpty ||
-                                    isUnlockPinDisabled()
-                                ? 'To change them you need the administrator password.'
-                                : 'To change them you need your PIN.'),
+                            bind.mainGetUnlockPin().isNotEmpty &&
+                                    !isUnlockPinDisabled()
+                                ? translate('To change them you need your PIN.')
+                                // Windows a un amministratore chiede solo un sì
+                                : isWindows
+                                    ? ''
+                                    : translate(
+                                        'To change them you need the administrator password.'),
                             sblocca: true),
                       ...parti,
                       if (cerca.isNotEmpty && parti.isEmpty)
@@ -670,7 +688,7 @@ final _semplici = {
 };
 
 /// Una sezione, con il lucchetto se va sbloccata: allora un clic su una riga
-/// che non è libera chiede di farlo.
+/// chiede di farlo.
 class RiquadroImp extends StatelessWidget {
   const RiquadroImp(this.sezione,
       {Key? key, this.ferma = false, this.lucchetto = false, this.sblocca})
@@ -720,9 +738,8 @@ class RiquadroImp extends StatelessWidget {
   }
 
   Widget _riga(BuildContext context, Imp r) {
-    final chiusa = ferma && !(lucchetto && r.libera);
-    final riga = r.pezzo?.call(context, chiusa) ?? _Riga(r, chiusa);
-    return chiusa && sblocca != null
+    final riga = r.pezzo?.call(context, ferma) ?? _Riga(r, ferma);
+    return ferma && sblocca != null
         ? GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: sblocca,

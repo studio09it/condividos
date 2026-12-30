@@ -12,6 +12,8 @@ import 'package:flutter_hbb/desktop/casa/file_coda.dart';
 import 'package:flutter_hbb/desktop/casa/file_pannello.dart';
 import 'package:flutter_hbb/desktop/casa/file_testi.dart';
 import 'package:flutter_hbb/desktop/casa/finestrelle.dart';
+import 'package:flutter_hbb/desktop/casa/finestrelle_sessione.dart'
+    show scollegaTutti;
 import 'package:flutter_hbb/desktop/casa/menu.dart';
 import 'package:flutter_hbb/desktop/casa/pezzi.dart';
 import 'package:flutter_hbb/desktop/casa/stile.dart';
@@ -849,6 +851,29 @@ void main() {
     expect(coda, isEmpty);
   });
 
+  prova('chiudere tutto con un trasferimento in corso: prima lo dice',
+      (t) async {
+    const avviso =
+        "C'è un trasferimento in corso: si interrompe, potrai riprenderlo.";
+    Future<void> chiede(Matcher come) async {
+      scollegaTutti();
+      await gira(t);
+      expect(find.text('Scollegare tutti?'), findsOneWidget);
+      expect(find.text(avviso), come);
+      await tasto(t, LogicalKeyboardKey.escape);
+    }
+
+    desktopType = DesktopType.fileTransfer;
+    addTearDown(() => desktopType = null);
+    await chiede(findsNothing);
+    await tocca(t, col('Scegli Foto vetrina.zip'));
+    await tocca(t, col('Invia, 1'));
+    await chiede(findsOneWidget);
+    manda(id, 'job_done', {'id': '${coda.single.id}', 'file_num': '0'});
+    await gira(t);
+    await chiede(findsNothing);
+  });
+
   prova("quello interrotto l'altra volta si riprende", (t) async {
     void ultimo(String da, String a, bool riceve) =>
         manda(id, 'load_last_job', {
@@ -1557,6 +1582,21 @@ void main() {
   if (suWindows) {
     prova('su Windows ci sono i dischi anche di qui', (t) async {
       await tocca(t, col('Cambia cartella, Documenti'));
+      String icona(String voce) => t
+          .widget<Icona>(find
+              .descendant(
+                  of: find.ancestor(
+                      of: find.text(voce), matching: find.byType(Tocco)),
+                  matching: find.byType(Icona))
+              .first)
+          .nome;
+      expect([
+        for (final v in ['Questo PC', 'D:', 'Users']) icona(v)
+      ], [
+        'pc',
+        'disco',
+        'cartella'
+      ]);
       await tocca(t, find.text('D:'));
       expect(mio.directory.value.path, r'D:\');
       await tocca(t, nel(0, col('Cambia cartella, ${r'D:\'}')));

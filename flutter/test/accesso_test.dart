@@ -1305,6 +1305,14 @@ void main() {
             w.dire
       };
       expect(attive, libere);
+      // sotto il lucchetto niente che si possa cambiare
+      for (final r in t.widgetList<RiquadroImp>(find.byType(RiquadroImp))) {
+        expect(r.lucchetto && r.sezione.righe.any((v) => v.libera), isFalse,
+            reason: r.sezione.titolo);
+      }
+      // Windows a un amministratore non chiede la password, solo un sì
+      expect(scritto('Per cambiarle serve la password di amministratore.'),
+          isWindows ? findsNothing : findsOneWidget);
       // un clic su una voce chiede di sbloccare, e non la cambia
       finto.fissi['mainCheckSuperUserPermission'] = Future<bool>.value(false);
       await premi(

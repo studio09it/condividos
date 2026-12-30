@@ -59,7 +59,8 @@ String quanti(int n, int massimo) =>
           icona: 'pc',
           tipo: translate('Screen'),
           vuole: '{} wants to see and use your computer',
-          sta: '{} is using your computer',
+          // magari guarda e basta: da qui non si può sapere
+          sta: '{} is connected',
           avviso: ''
         ),
       ClientType.file => (
@@ -212,22 +213,29 @@ class _Sfumato extends MaterialScrollBehavior {
           BuildContext context, Widget child, ScrollableDetails details) =>
       super.buildScrollbar(
           context,
-          ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (r) => LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: const [
-                        Colors.black,
-                        Colors.black,
-                        Colors.transparent
-                      ],
-                      stops: [
-                        0,
-                        max(0, 1 - 30 / max(1, r.height)),
-                        1
-                      ]).createShader(r),
-              child: child),
+          AnimatedBuilder(
+              animation: details.controller!,
+              builder: (_, __) => ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (r) {
+                    // solo quello che resta sotto: alla fine niente. Si chiede
+                    // qui, quando le misure ci sono già
+                    final resta = details.controller!.position.extentAfter;
+                    return LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black,
+                          Colors.black,
+                          resta > 0 ? Colors.transparent : Colors.black
+                        ],
+                        stops: [
+                          0,
+                          max(0, 1 - min(30, resta) / max(1, r.height)),
+                          1
+                        ]).createShader(r);
+                  },
+                  child: child)),
           details);
 }
 

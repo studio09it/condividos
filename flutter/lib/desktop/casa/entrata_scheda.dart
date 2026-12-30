@@ -419,14 +419,7 @@ class _DentroState extends State<_Dentro> with _AppenaComparsa {
             if (!(chat && bassa && piu)) ...[
               Padding(
                   padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                  child: _titolo(
-                      context,
-                      // senza mouse e tastiera guarda, non lo sta usando
-                      traduci(
-                          tipo == ClientType.remote && !chi.keyboard
-                              ? '{} is connected'
-                              : tipoDi(chi).sta,
-                          nomeDi(chi)),
+                  child: _titolo(context, traduci(tipoDi(chi).sta, nomeDi(chi)),
                       chat && bassa ? 19 : 25)),
               Padding(
                   padding: const EdgeInsets.fromLTRB(24, 7, 24, 10),
@@ -483,7 +476,7 @@ class _DentroState extends State<_Dentro> with _AppenaComparsa {
     if (tipo == ClientType.file) {
       return SizedBox.expand(child: Sfuma(Registro(chi)));
     }
-    const lati = EdgeInsets.fromLTRB(24, 0, 24, 22);
+    const lati = EdgeInsets.fromLTRB(24, 0, 24, 5);
     if (permessiDi(chi).isEmpty) {
       return SizedBox.expand(
           child: SingleChildScrollView(

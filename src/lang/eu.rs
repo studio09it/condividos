@@ -1722,5 +1722,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("The folder cannot be read", "Ezin da karpeta irakurri"),
         ("Update failed", "Eguneratzeak huts egin du"),
         ("{} does not answer: check that it is on, then try again.", "{} ez da erantzuten ari: egiaztatu piztuta dagoela, eta saiatu berriro."),
+        // CondividOS: rifiniture della 1.6.1
+        ("A transfer is in progress: it stops, and you can resume it later.", "Transferentzia bat abian da: geldituko da, eta geroago berrekin ahal izango diozu."),
+        ("No program answers on port {} of the other computer: start it, then try again.", "Beste ordenagailuko {} atakan ez du programa batek ere erantzuten: abiarazi, eta saiatu berriro."),
+        ("Drag it to Applications.", "Arrastatu Aplikazioak (Applications) karpetara."),
     ].iter().cloned().collect();
 }

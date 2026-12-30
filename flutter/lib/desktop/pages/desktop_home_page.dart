@@ -49,6 +49,20 @@ bool versionePiuAlta(String sito, String installata) {
       chiave(sito).compareTo(chiave(installata)) > 0;
 }
 
+/// CondividOS: la versione di un'app del Mac; vuota se non si può leggere.
+@visibleForTesting
+String Function(String app) versioneDi = (app) {
+  try {
+    final info = File('$app/Contents/Info.plist').readAsStringSync();
+    return RegExp(
+                r'<key>CFBundleShortVersionString</key>\s*<string>([^<]*)</string>')
+            .firstMatch(info)?[1] ??
+        '';
+  } catch (_) {
+    return '';
+  }
+};
+
 /// CondividOS: la versione sul sito, solo se è più alta di questa. La cerca la
 /// finestra principale una volta al giorno; si vede anche nelle Informazioni.
 final versioneNuova = ''.obs;
@@ -677,6 +691,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
+  /// CondividOS: sul Mac, se questa è più nuova di quella in Applicazioni.
+  late final _piuNuova = versionePiuAlta(
+      versioneDi(File(Platform.resolvedExecutable).parent.parent.parent.path),
+      versioneDi('/Applications/${bind.mainGetAppNameSync()}.app'));
+
   Widget buildHelpCards(String versioneNuova) {
     if (isWindows &&
         !bind.isDisableInstallation() &&
@@ -721,7 +740,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       final isOutgoingOnly = bind.isOutgoingOnly();
       // Aperta dal .dmg con il servizio già installato: trascinarla in Applicazioni fallisce
       // ("in uso"), quindi aggiorna lei la copia installata.
-      if (!bind.mainIsInstalled() && bind.mainIsInstalledDaemon(prompt: false)) {
+      if (!bind.mainIsInstalled() &&
+          bind.mainIsInstalledDaemon(prompt: false) &&
+          _piuNuova) {
         return buildInstallCard("Status", "Your installation is lower version.",
             "Click to upgrade", _aggiorna);
       }

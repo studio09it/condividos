@@ -247,6 +247,12 @@ void main() {
       expect(t.getRect(riprova).bottom, lessThan(alta - 16), reason: '$alta');
     }
     expect(find.byType(Spenti), findsOneWidget);
+    // nella finestra più piccola si legge almeno cosa succede
+    await apriFinestra(t, const Size(440, 520));
+    expect(find.byType(Spenti), findsNothing);
+    final spiega = find.text(
+        Finto.traduci('Check the Internet connection: I will keep trying.'));
+    expect(t.getRect(spiega).bottom, lessThan(520));
   });
 
   prova('dal campo ci si collega con un ID o con un nome', (t) async {

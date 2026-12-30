@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_hbb/desktop/casa/stile.dart';
 import 'package:flutter_hbb/desktop/casa/terminale.dart';
 import 'package:flutter_hbb/desktop/pages/terminal_page.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
+import 'package:flutter_hbb/models/rustdesk_terminal.dart';
 import 'package:flutter_test/flutter_test.dart'
     hide isLinux, isMacOS, isWindows;
 import 'package:get/get.dart';
@@ -298,6 +300,10 @@ void main() {
           t.widget<CampoTesto>(find.widgetWithText(CampoTesto, dove)).sbagliato,
           isTrue);
       expect(rosso.hitTestable(), findsOneWidget, reason: 'non si vede');
+      expect(t.getRect(rosso).top,
+          greaterThan(t.getRect(campo('Porta remota')).bottom));
+      expect(t.getRect(rosso).bottom,
+          lessThan(t.getRect(campo('Indirizzo remoto')).top));
     }
     await t.runAsync(() => occupata.close());
     expect(chiamate('sessionAddPortForward'), isEmpty);
@@ -356,6 +362,82 @@ void main() {
     expect(find.textContaining('In ascolto.'), findsOneWidget);
     await premi(t, 'Apri Desktop remoto');
     expect(chiamate('sessionNewRdp'), hasLength(1));
+  });
+
+  // Sulle macchine lente, scrivendo in fretta, "cd /tmp" diventava "ccd /ttmp".
+  testWidgets('le lettere scritte in fretta non si ripetono', (t) async {
+    var campo = '', atteso = '', uscito = '';
+    var cliente = 0;
+    // Quello che l'app ha chiesto al campo di testo del sistema e che non gli è ancora arrivato.
+    final inViaggio = <(MethodCall, Completer<Object?>)>[];
+    t.testTextInput.unregister();
+    addTearDown(t.testTextInput.register);
+    final m = t.binding.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(SystemChannels.textInput, (c) {
+      final risposta = Completer<Object?>();
+      inViaggio.add((c, risposta));
+      return risposta.future;
+    });
+    Future<void> arriva() async {
+      final (c, risposta) = inViaggio.removeAt(0);
+      if (c.method == 'TextInput.setClient') cliente = c.arguments[0];
+      if (c.method == 'TextInput.setEditingState') campo = c.arguments['text'];
+      risposta.complete(null);
+      await t.idle();
+      // Partono insieme, e fra l'una e l'altra il sistema non fa in tempo a leggere un tasto.
+      if (c.method == 'TextInput.setEditingState' && inViaggio.isNotEmpty) {
+        await arriva();
+      }
+    }
+
+    Future<void> scrivi(String testo) async {
+      campo += testo;
+      atteso += testo;
+      m.handlePlatformMessage(
+          SystemChannels.textInput.name,
+          SystemChannels.textInput.codec.encodeMethodCall(
+              MethodCall('TextInputClient.updateEditingState', [
+            cliente,
+            TextEditingValue(
+                    text: campo,
+                    selection: TextSelection.collapsed(offset: campo.length))
+                .toJSON()
+          ])),
+          (_) {});
+      await t.idle();
+    }
+
+    final terminale = RustDeskTerminal(
+        clipboardWritePermission: () => TerminalClipboardWritePermission.denied,
+        onClipboardWrite: (_) async => false)
+      ..onOutput = (x) => uscito += x;
+    final fuoco = FocusNode();
+    addTearDown(fuoco.dispose);
+    await t.pumpWidget(
+        MaterialApp(home: TerminalView(terminale, focusNode: fuoco)));
+    fuoco.requestFocus();
+    await t.pump();
+    while (inViaggio.isNotEmpty) {
+      await arriva();
+    }
+
+    final caso = Random(1);
+    for (var i = 0; i < 2000; i++) {
+      if (inViaggio.isNotEmpty && caso.nextBool()) {
+        await arriva();
+      } else {
+        await scrivi(
+            caso.nextInt(20) == 0 ? 'perché' : 'aab c'[caso.nextInt(5)]);
+      }
+    }
+    expect(uscito, atteso);
+
+    // I movimenti del mouse passano di lì anche loro, e uguali ci arrivano tutti.
+    uscito = '';
+    terminale.textInput('\x1b[M !!');
+    terminale.textInput('\x1b[M !!');
+    expect(uscito, '\x1b[M !!' * 2);
+    m.setMockMethodCallHandler(SystemChannels.textInput, null);
   });
 
   test('intorno al terminale avanza spazio, mai mezza riga', () {
@@ -476,7 +558,7 @@ void main() {
     expect(riga().acceso, isTrue);
 
     // dal menu della scheda, e la riga in fondo se ne accorge
-    await t.tap(find.text('Ufficio-Reception #1'), buttons: kSecondaryButton);
+    await t.tap(find.text('#1 Ufficio-Reception'), buttons: kSecondaryButton);
     await gira(t);
     // le scorciatoie: per chiudere, solo quando funziona
     final tasti = isMacOS ? '⌘ ' : 'Ctrl + Maiusc + ';
@@ -516,7 +598,7 @@ void main() {
   prova('più terminali: aprire, passare, chiudere', (t) async {
     await terminale(t, const Size(1000, 700));
     List<String> schede() => [
-          for (final e in find.textContaining('Ufficio-Reception #').evaluate())
+          for (final e in find.textContaining(' Ufficio-Reception').evaluate())
             (e.widget as Text).data!
         ];
     // Cmd sul Mac, altrove Ctrl; con Maiusc dove Ctrl serve al terminale
@@ -548,7 +630,7 @@ void main() {
     await aperto(t, 2);
     await cmd(LogicalKeyboardKey.keyT, maiusc: true);
     await aperto(t, 3);
-    expect(schede(), [for (var i = 1; i < 4; i++) 'Ufficio-Reception #$i']);
+    expect(schede(), [for (var i = 1; i < 4; i++) '#$i Ufficio-Reception']);
     // uno solo per computer si collega, gli altri si aprono e basta
     expect(chiamate('sessionStart').length + chiamate('sessionAddSync').length,
         lessThanOrEqualTo(2));
@@ -566,7 +648,7 @@ void main() {
       expect(davanti().buffer.getText().trim(), testo);
     }
 
-    await t.tap(find.text('Ufficio-Reception #2'), buttons: kSecondaryButton);
+    await t.tap(find.text('#2 Ufficio-Reception'), buttons: kSecondaryButton);
     await gira(t);
     expect(find.text(isMacOS ? '⌘ W' : 'Ctrl + Maiusc + W'), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -576,14 +658,14 @@ void main() {
     await chiede(t, 'testo', 2);
     expect(avviso(), findsOneWidget);
     await cmd(LogicalKeyboardKey.keyW, maiusc: true);
-    expect(schede(), ['Ufficio-Reception #1', 'Ufficio-Reception #3']);
+    expect(schede(), ['#1 Ufficio-Reception', '#3 Ufficio-Reception']);
     expect(avviso(), findsNothing);
 
     // l'altro ha scritto exit
     manda(pc, 'terminal_response',
         {'type': 'closed', 'terminal_id': 3, 'exit_code': 0});
     await gira(t);
-    expect(schede(), ['Ufficio-Reception #1']);
+    expect(schede(), ['#1 Ufficio-Reception']);
     expect(davanti().buffer.getText().trim(), 'terminale 1');
   });
 
@@ -626,7 +708,7 @@ void main() {
     await chiede(t, 'testo');
     await premi(t, 'Permetti');
     expect(fuoco.hasFocus, isTrue, reason: 'avviso');
-    await t.tap(find.text('Ufficio-Reception #1'), buttons: kSecondaryButton);
+    await t.tap(find.text('#1 Ufficio-Reception'), buttons: kSecondaryButton);
     await gira(t);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await gira(t);
@@ -673,7 +755,7 @@ void main() {
     }
     // con un menu aperto frecce e Invio restano al menu: di là rifarebbero
     // l'ultimo comando
-    await t.tap(find.text('Ufficio-Reception #1'), buttons: kSecondaryButton);
+    await t.tap(find.text('#1 Ufficio-Reception'), buttons: kSecondaryButton);
     await gira(t);
     await torna();
     expect(scrive(), isFalse);
@@ -698,7 +780,7 @@ void main() {
   prova('un altro computer nella stessa finestra', (t) async {
     await terminale(t);
     await daFuori(t, kWindowEventNewTerminal, {'id': altro});
-    expect(find.text('NAS-Archivio #2'), findsOneWidget);
+    expect(find.text('#2 NAS-Archivio'), findsOneWidget);
     // la riga in fondo è già di quello nuovo, che intanto si collega
     expect(t.widget<Interruttore>(find.byType(Interruttore)).vai, isNotNull);
     await collegato(t, altro, sistema: 'Linux');
@@ -745,11 +827,11 @@ void main() {
     });
     await gira(t);
     expect(doveVanno(), altro);
-    await t.tap(find.text('Ufficio-Reception #1'));
+    await t.tap(find.text('#1 Ufficio-Reception'));
     await gira(t);
     expect(t.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
         isTrue);
-    await t.tap(find.text('NAS-Archivio #2'));
+    await t.tap(find.text('#2 NAS-Archivio'));
     await gira(t);
     expect(doveVanno(), altro);
     // due dello stesso computer hanno la stessa domanda, che resta aperta
@@ -757,7 +839,7 @@ void main() {
     await daFuori(t, kWindowEventNewTerminal, {'id': pc});
     await aperto(t, 2);
     for (final n in [1, 3, 1]) {
-      await t.tap(find.text('Ufficio-Reception #$n'));
+      await t.tap(find.text('#$n Ufficio-Reception'));
       await gira(t);
       expect(
           t.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,

@@ -45,7 +45,7 @@ class Segmenti<T> extends StatelessWidget {
   final String Function(T)? esteso;
   final Color? fondo;
 
-  static final _stile = inter(13.5, peso: w600);
+  static TextStyle get _stile => inter(13.5, peso: w600);
   static double _largo(String testo) => larghezza(testo, _stile).ceilToDouble();
 
   /// Quanto è larga con questi testi, per decidere se va a capo.
@@ -145,7 +145,7 @@ class Tendina<T> extends StatelessWidget {
   final bool intera;
   final Color? fondo;
 
-  static final _stile = inter(14, peso: w600);
+  static TextStyle get _stile => inter(14, peso: w600);
 
   /// Quello che si legge da chiusa.
   String get testo => [
@@ -904,12 +904,22 @@ class Striscia extends StatelessWidget {
     final c = Colori.di(context);
     final colore = ambra ? c.ambra : c.t;
     final stile = inter(14, peso: w600);
+    // nel tema scuro il grigio dei pulsanti è quasi quello della striscia
+    final scuro = !ambra && c == Colori.scuri;
     final pulsanti = [
       if (pulsante.isNotEmpty)
         Pulsante(pulsante,
             alto: 36,
-            fondo: ambra ? c.ambra : null,
-            sopra: ambra ? Color.lerp(c.ambra, c.t, .25) : null,
+            fondo: ambra
+                ? c.ambra
+                : scuro
+                    ? Color.lerp(c.p3, c.t, .12)
+                    : null,
+            sopra: ambra
+                ? Color.lerp(c.ambra, c.t, .25)
+                : scuro
+                    ? Color.lerp(c.p3, c.t, .25)
+                    : null,
             colore: ambra ? c.ambrab : null,
             vai: vai),
       if (altro != null)

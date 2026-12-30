@@ -1722,5 +1722,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("The folder cannot be read", "A mappa nem olvasható"),
         ("Update failed", "A frissítés nem sikerült"),
         ("{} does not answer: check that it is on, then try again.", "{} nem válaszol: ellenőrizze, hogy be van-e kapcsolva, majd próbálja újra."),
+        // CondividOS: rifiniture della 1.6.1
+        ("A transfer is in progress: it stops, and you can resume it later.", "Átvitel van folyamatban: leáll, de később folytathatja."),
+        ("No program answers on port {} of the other computer: start it, then try again.", "A másik számítógépen egyetlen program sem válaszol ezen a porton: {}. Indítsa el, majd próbálja újra."),
+        ("Drag it to Applications.", "Húzza az Alkalmazások mappába."),
     ].iter().cloned().collect();
 }

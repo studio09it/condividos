@@ -2,14 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/model.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/printer_model.dart';
+import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'file_coda.dart' show Totale;
 import 'finestrelle.dart';
 import 'menu.dart';
 import 'pezzi.dart';
+import 'schede.dart' show collegamento;
 import 'stile.dart';
 
 // CondividOS: le finestrelle di un collegamento già aperto. Le aprono la barra e
@@ -147,12 +151,21 @@ Future<bool> ripensaScollega(FFI ffi, {bool conNota = true}) async {
 /// Prima di chiudere una finestra con più collegamenti. Vero se si chiude.
 Future<bool> scollegaTutti() async {
   var chiedi = true;
+  // quello che sta passando si ferma: va detto prima
+  final inCorso = desktopType == DesktopType.fileTransfer &&
+      Get.find<DesktopTabController>().state.value.tabs.any((s) {
+        final ffi = collegamento('ft_${s.key}');
+        return ffi != null &&
+            Totale(ffi.fileModel.jobController.jobTable).attivi > 0;
+      });
   final fatto = await modulo(
       da: gFFI.dialogManager,
       titolo: translate('Disconnect all devices?'),
       spiega: translate(desktopType == DesktopType.cm
           ? 'All the connections to this computer end at once.'
-          : 'The computers stay on: only this window closes.'),
+          : inCorso
+              ? 'A transfer is in progress: it stops, and you can resume it later.'
+              : 'The computers stay on: only this window closes.'),
       altro: (aggiorna, _) => [
             Casella(translate('Ask every time'), chiedi,
                 vai: (v) => aggiorna(() => chiedi = v))

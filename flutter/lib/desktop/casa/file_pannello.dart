@@ -360,14 +360,20 @@ class _PannelloState extends State<Pannello> {
               if (sopra.isNotEmpty) Voce.linea,
               for (final p in sopra)
                 Voce(chiuso(context, nomeDi(p, windows)),
-                    icona: windows && p == '/' ? 'pc' : 'cartella',
+                    icona: !windows
+                        ? 'cartella'
+                        : p == '/'
+                            ? 'pc'
+                            : RegExp(r'^\w:\\?$').hasMatch(p)
+                                ? 'disco'
+                                : 'cartella',
                     vai: () => _vai(p)),
               if (dischi.value.isNotEmpty) ...[
                 Voce.linea,
                 Voce(translate('Disks')),
                 for (final d in dischi.value)
                   Voce(chiuso(context, d.name),
-                      icona: 'cartella',
+                      icona: 'disco',
                       fineIcona: percorso
                               .toLowerCase()
                               .startsWith(d.name.toLowerCase())

@@ -76,6 +76,16 @@ void chiudeProtezione(String id) {
   FingerprintState.delete(id);
 }
 
+/// L'icona di [Scudo], com'è adesso.
+String iconaProtezione(String id) {
+  if (!Get.isRegistered<ConnectionType>(tag: ConnectionTypeState.tag(id))) {
+    return 'pc';
+  }
+  final tipo = ConnectionTypeState.find(id);
+  if (!tipo.isValid()) return 'pc';
+  return tipo.secure.value == ConnectionType.strSecure ? 'scudo' : 'avviso';
+}
+
 /// L'impronta di [id] com'è scritta; vuota se non c'è ancora.
 String improntaDi(String id) =>
     Get.isRegistered<RxString>(tag: FingerprintState.tag(id))
@@ -351,7 +361,7 @@ class _SchedeState extends State<Schede> with MultiWindowListener {
               () => [
                     for (final t in altre)
                       Voce(_nome(t.key),
-                          icona: 'pc',
+                          icona: iconaProtezione(_pc(t.key)),
                           coda: _messaggi(t.key),
                           vai: () => _vai(t))
                   ])));

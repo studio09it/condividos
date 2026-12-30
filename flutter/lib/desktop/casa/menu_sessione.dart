@@ -203,7 +203,7 @@ List<Voce> vociSchermo(ComandiSessione s) {
           terzo: kScaleCustomPivotPercent,
           vai: s.scegliScala),
     if (stile == kRemoteViewStyleOriginal && s.adattabile)
-      Voce(translate('Adjust Window'), vai: s.adattaFinestra),
+      Voce(translate('Adjust Window'), icona: 'vista', vai: s.adattaFinestra),
     Voce(translate('Quality')),
     sceltaVoce(
         'Quality',

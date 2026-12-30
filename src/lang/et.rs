@@ -1722,5 +1722,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("The folder cannot be read", "Kausta ei saa lugeda"),
         ("Update failed", "Uuendamine ebaõnnestus"),
         ("{} does not answer: check that it is on, then try again.", "{} ei vasta: kontrolli, kas see on sisse lülitatud, ja proovi uuesti."),
+        // CondividOS: rifiniture della 1.6.1
+        ("A transfer is in progress: it stops, and you can resume it later.", "Ülekanne on pooleli: see katkeb ja saad seda hiljem jätkata."),
+        ("No program answers on port {} of the other computer: start it, then try again.", "Teise arvuti pordil {} ei vasta ükski programm: käivita see ja proovi uuesti."),
+        ("Drag it to Applications.", "Lohista see kausta „Rakendused“ (Applications)."),
     ].iter().cloned().collect();
 }

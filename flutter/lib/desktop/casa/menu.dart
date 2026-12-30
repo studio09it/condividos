@@ -323,7 +323,7 @@ class _MenuState extends State<_Menu> {
                 style: TextStyle(
                     color: v.rosso
                         ? c.rosso
-                        : (spenta ? c.t.withOpacity(.5) : null)),
+                        : (spenta ? c.t.withOpacity(.78) : null)),
                 child: Row(children: [
                   if (v.scelta != null)
                     SizedBox(

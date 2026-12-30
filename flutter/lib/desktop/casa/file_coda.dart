@@ -6,6 +6,7 @@ import 'package:flutter_hbb/models/file_model.dart';
 import 'package:flutter_hbb/models/model.dart';
 import 'package:get/get.dart';
 
+import 'entrata_pezzi.dart' show Sfuma;
 import 'file_testi.dart';
 import 'menu.dart';
 import 'pezzi.dart';
@@ -320,11 +321,12 @@ class _CodaState extends State<Coda> {
       for (final j in lavori)
         if (j.type == JobType.transfer) j.isRemoteToLocal
     };
+    final viste = min(widget.bassa ? 2 : 4, lavori.length);
     return SizedBox(
         // righe intere: di una tagliata la × sembrerebbe un'altra cosa. Almeno
         // due: uno scatto di rotella su Windows ne salta altrettante
-        height: _altaRiga * min(widget.bassa ? 2 : 4, lavori.length),
-        child: ListView.builder(
+        height: _altaRiga * viste,
+        child: Sfuma(ListView.builder(
             itemExtent: _altaRiga,
             itemCount: lavori.length,
             itemBuilder: (context, i) {
@@ -345,7 +347,7 @@ class _CodaState extends State<Coda> {
                   lingua: l,
                   riprendi: () => _riprendi([j]),
                   togli: () => _togli((x) => identical(x, j)));
-            }));
+            })));
   }
 }
 

@@ -1722,5 +1722,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("The folder cannot be read", "கோப்புறையைப் படிக்க முடியவில்லை"),
         ("Update failed", "புதுப்பிக்க முடியவில்லை"),
         ("{} does not answer: check that it is on, then try again.", "{} பதிலளிக்கவில்லை: அது இயங்குகிறதா எனப் பார்த்து, பிறகு முயலவும்."),
+        // CondividOS: rifiniture della 1.6.1
+        ("A transfer is in progress: it stops, and you can resume it later.", "ஒரு பரிமாற்றம் நடக்கிறது: அது நிற்கும், பிறகு அதைத் தொடரலாம்."),
+        ("No program answers on port {} of the other computer: start it, then try again.", "மற்ற கணினியின் போர்ட் {}-இல் எந்த நிரலும் பதிலளிக்கவில்லை: அதை இயக்கி, பிறகு முயலவும்."),
+        ("Drag it to Applications.", "அதை Applications கோப்புறைக்கு இழுக்கவும்."),
     ].iter().cloned().collect();
 }

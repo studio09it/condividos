@@ -1722,5 +1722,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("The folder cannot be read", "Qovluğu oxumaq olmur"),
         ("Update failed", "Yeniləmə alınmadı"),
         ("{} does not answer: check that it is on, then try again.", "{} cavab vermir: işlədiyini yoxlayın, sonra yenidən cəhd edin."),
+        // CondividOS: rifiniture della 1.6.1
+        ("A transfer is in progress: it stops, and you can resume it later.", "Ötürülmə davam edir: o dayanacaq, sonra davam etdirə bilərsiniz."),
+        ("No program answers on port {} of the other computer: start it, then try again.", "Digər kompüterin {} portunda heç bir proqram cavab vermir: proqramı işə salın, sonra yenidən cəhd edin."),
+        ("Drag it to Applications.", "Onu «Proqramlar» (Applications) qovluğuna sürüşdürün."),
     ].iter().cloned().collect();
 }
