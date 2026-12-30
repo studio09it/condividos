@@ -716,6 +716,34 @@ void main() {
     await _mouse!.removePointer();
   });
 
+  // i conti li rifà flutter_test_config.dart: con due OverlayPortal qui dentro
+  // la finestra restava senza parole
+  testWidgets('due fumetti nello stesso pulsante, con un lettore di schermo',
+      (t) async {
+    await _monta(
+        t,
+        Center(
+            child: Tocco(
+                vai: () {},
+                figlio: (_, __, ___) =>
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Aiuto('Ufficio, 482 913 207', Text('Ufficio')),
+                      PulsanteIcona('x', dire: 'Scollega, Ufficio', vai: () {})
+                    ]))));
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    for (final (dove, parole) in [
+      (find.byType(PulsanteIcona), 'Scollega, Ufficio'),
+      (find.text('Ufficio'), 'Ufficio, 482 913 207')
+    ]) {
+      await mouse.moveTo(t.getCenter(dove));
+      await t.pump(const Duration(milliseconds: 700));
+      await gira(t);
+      expect(find.text(parole), findsOneWidget);
+    }
+    await mouse.removePointer();
+  });
+
   testWidgets('dove la linea non è uniforme le frecce non si fermano',
       (t) async {
     final voce = t.ensureSemantics();
