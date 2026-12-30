@@ -201,7 +201,7 @@ class _InstallaState extends State<Installa> with WindowListener {
                           Container(
                               height: 18,
                               width: min(300, largo),
-                              alignment: Alignment.bottomCenter,
+                              alignment: Alignment.center,
                               child: _guarda ? const Barretta(null) : null),
                           // sopra le opzioni: aperte la manderebbero fuori
                           _licenza(c),

@@ -195,17 +195,40 @@ class Sfuma extends StatelessWidget {
   final Widget figlio;
 
   @override
-  Widget build(BuildContext context) => ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (r) => LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: const [Colors.black, Colors.black, Colors.transparent],
-          stops: [0, max(0, 1 - 30 / max(1, r.height)), 1]).createShader(r),
+  Widget build(BuildContext context) => ScrollConfiguration(
+      behavior: const _Sfumato(),
       child: ScrollbarTheme(
           data: ScrollbarTheme.of(context)
               .copyWith(thumbVisibility: const MaterialStatePropertyAll(true)),
           child: figlio));
+}
+
+/// La maschera sta sotto la barra, che resta intera.
+class _Sfumato extends MaterialScrollBehavior {
+  const _Sfumato();
+
+  @override
+  Widget buildScrollbar(
+          BuildContext context, Widget child, ScrollableDetails details) =>
+      super.buildScrollbar(
+          context,
+          ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (r) => LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: const [
+                        Colors.black,
+                        Colors.black,
+                        Colors.transparent
+                      ],
+                      stops: [
+                        0,
+                        max(0, 1 - 30 / max(1, r.height)),
+                        1
+                      ]).createShader(r),
+              child: child),
+          details);
 }
 
 /// Icona, testo e qualcosa in fondo.

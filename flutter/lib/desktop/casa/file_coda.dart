@@ -320,8 +320,9 @@ class _CodaState extends State<Coda> {
         if (j.type == JobType.transfer) j.isRemoteToLocal
     };
     return SizedBox(
-        // righe intere: di una tagliata la × sembrerebbe un'altra cosa
-        height: _altaRiga * min(widget.bassa ? 2 : 4, lavori.length),
+        // righe intere: di una tagliata la × sembrerebbe un'altra cosa. Una sola
+        // nelle finestre basse, o all'elenco dei file non resta posto
+        height: _altaRiga * min(widget.bassa ? 1 : 3, lavori.length),
         child: ListView.builder(
             itemExtent: _altaRiga,
             itemCount: lavori.length,

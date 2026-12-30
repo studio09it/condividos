@@ -86,6 +86,9 @@ class MainFlutterWindow: NSWindow {
         setMethodHandler(registrar: registrar)
 
         RegisterGeneratedPlugins(registry: flutterViewController)
+        if CommandLine.arguments.contains("--cm") {
+            MainFlutterWindow.acceptFirstClick(in: flutterViewController.view)
+        }
 
         FlutterMultiWindowPlugin.setOnWindowCreatedCallback { controller in
             // Register the plugin which you want access from other isolate.
@@ -131,6 +134,18 @@ class MainFlutterWindow: NSWindow {
         }
         center.addObserver(forName: NSWindow.didExitFullScreenNotification, object: window, queue: .main) { _ in
             add()
+        }
+    }
+
+    /// CondividOS: la finestra di chi riceve sta sopra a quelle delle altre app,
+    /// e «Rifiuta» o «Scollega» devono rispondere al primo clic, non al secondo.
+    /// Flutter lo accetterebbe, ma desktop_drop lo copre con una vista che no.
+    private static func acceptFirstClick(in view: NSView) {
+        let name = #selector(NSView.acceptsFirstMouse(for:))
+        guard let method = class_getInstanceMethod(NSView.self, name) else { return }
+        let yes: @convention(block) (NSView, NSEvent?) -> Bool = { _, _ in true }
+        for cover in view.subviews {
+            class_addMethod(type(of: cover), name, imp_implementationWithBlock(yes), method_getTypeEncoding(method))
         }
     }
 

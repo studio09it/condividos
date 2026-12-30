@@ -536,6 +536,8 @@ void main() {
       'modalita privacy': "Oscura lo schermo dell'altro computer",
       'language': 'Lingua',
       'minuti': '@laura',
+      'login': '@laura',
+      'logout': '@laura',
       'registrazione': 'Cartella delle registrazioni',
       'monitor': 'Usa tutti i miei schermi',
       'impronta': 'Impronta',

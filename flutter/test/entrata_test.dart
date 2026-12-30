@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io' show Directory;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
@@ -817,6 +819,25 @@ void main() {
       await gira(t);
       expect(chiamate('cmClose'), isEmpty);
       expect(cmStretta.value, isTrue);
+    });
+
+    _prova('si legge il nome di chi è collegato, in ogni lingua', (t) async {
+      addTearDown(() => Finto.lingua = 'it');
+      for (final f in Directory('../src/lang').listSync()) {
+        final nome = f.uri.pathSegments.last;
+        if (!nome.endsWith('.rs') || nome == 'template.rs') continue;
+        Finto.lingua = nome.replaceFirst('.rs', '');
+        await apriRicevuta(t);
+        await arriva(
+            t, collegamento('schermo', nome: 'Marco Rossi', dentro: true));
+        cmRiduci();
+        await gira(t, 10);
+        final frase = Finto.traduci('{Marco Rossi} is connected');
+        final riga = t.renderObject<RenderParagraph>(find.descendant(
+            of: find.text(frase), matching: find.byType(RichText)));
+        expect(riga.didExceedMaxLines, isFalse,
+            reason: '${Finto.lingua}: $frase');
+      }
     });
 
     _prova('finché la finestra è alta non si vede la striscia', (t) async {

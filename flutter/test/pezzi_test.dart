@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/consts.dart';
-import 'package:flutter_hbb/desktop/casa/barra.dart' show primaMisura;
+import 'package:flutter_hbb/desktop/casa/barra.dart' show Comandi, primaMisura;
 import 'package:flutter_hbb/desktop/casa/finestrelle.dart';
 import 'package:flutter_hbb/desktop/casa/impostazioni.dart';
 import 'package:flutter_hbb/desktop/casa/menu.dart';
@@ -547,6 +548,45 @@ void main() {
     intero = false;
     await saveWindowPosition(WindowType.Main, flush: true);
     expect(salvate, isNotEmpty);
+  });
+
+  testWidgets('i lati di «Ingrandisci» sono uguali a ogni scala di Windows',
+      (t) async {
+    addTearDown(t.view.reset);
+    final foto = GlobalKey();
+    for (final scala in [1.0, 1.25, 1.5, 1.75, 2.0, 2.5]) {
+      t.view.devicePixelRatio = scala;
+      t.view.physicalSize = const Size(400, 200) * scala;
+      await t.pumpWidget(MaterialApp(
+          theme: MyTheme.lightTheme,
+          home: Align(
+              alignment: Alignment.topLeft,
+              child: RepaintBoundary(
+                  key: foto,
+                  child: ColoredBox(
+                      color: Colors.white, child: Comandi(chiudi: () {}))))));
+      final i = (await t.runAsync(() =>
+          (foto.currentContext!.findRenderObject() as RenderRepaintBoundary)
+              .toImage(pixelRatio: scala)))!;
+      final punti = (await t.runAsync(i.toByteData))!;
+      // dal centro del pulsante di mezzo verso un lato: quanti pixel scuri
+      int lato(int dx, int dy) {
+        var n = 0, x = (69 * scala).round(), y = (26 * scala).round();
+        for (var k = 0; k < 9 * scala; k++) {
+          x += dx;
+          y += dy;
+          if (punti.getUint8((y * i.width + x) * 4) < 200) n++;
+        }
+        return n;
+      }
+
+      expect([
+        lato(-1, 0),
+        lato(1, 0),
+        lato(0, -1),
+        lato(0, 1)
+      ], List.filled(4, scala.floor()), reason: 'a $scala');
+    }
   });
 
   testWidgets('la prima volta si apre in mezzo allo schermo', (t) async {

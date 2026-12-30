@@ -209,8 +209,8 @@ class _TerminalPageState extends State<TerminalPage>
             backgroundOpacity: 1.0,
             theme: temaTerminale,
             textStyle: caratteriTerminale,
-            padding: margineTerminale(
-                constraints.maxWidth, heightPx, _cellHeight),
+            padding: margineTerminale(MediaQuery.of(context).size.width,
+                heightPx, _cellHeight),
             onSecondaryTapDown: (details, offset) async {
               final selection = _terminalModel.terminalController.selection;
               if (selection != null) {
