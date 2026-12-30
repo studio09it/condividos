@@ -50,17 +50,17 @@ jobs:
           source .github/prova/cosa.env
           ORIGINE="${{ matrix.giro.origine }}"; [ -n "$ORIGINE" ] || source .github/prova/cosa.env
           if [ "$RUNNER_OS" = Windows ]; then
-            if [ "$ORIGINE" = nightly ]; then gh release download nightly -R "$GITHUB_REPOSITORY" -p "rustdesk-1.5.8-x86_64.exe"; else gh run download "$ORIGINE" -R "$GITHUB_REPOSITORY" -n prova-windows; fi
+            if [ "$ORIGINE" = nightly ]; then gh release download nightly -R "$GITHUB_REPOSITORY" -p "rustdesk-1.6.0-x86_64.exe"; else gh run download "$ORIGINE" -R "$GITHUB_REPOSITORY" -n prova-windows; fi
             mv rustdesk-*-x86_64.exe CondividOS-setup.exe; ls -la *.exe
             python -m pip install --quiet pillow comtypes
           elif [ "$RUNNER_OS" = macOS ]; then
             A=$([ "$(uname -m)" = arm64 ] && echo aarch64 || echo x86_64)
-            if [ "$ORIGINE" = nightly ]; then gh release download nightly -R "$GITHUB_REPOSITORY" -p "rustdesk-1.5.8-$A.dmg"; else gh run download "$ORIGINE" -R "$GITHUB_REPOSITORY" -n prova-mac-$A; fi
+            if [ "$ORIGINE" = nightly ]; then gh release download nightly -R "$GITHUB_REPOSITORY" -p "rustdesk-1.6.0-$A.dmg"; else gh run download "$ORIGINE" -R "$GITHUB_REPOSITORY" -n prova-mac-$A; fi
             ls -la *.dmg; hdiutil attach -quiet -nobrowse -mountpoint "$RUNNER_TEMP/dmg" rustdesk-*-$A.dmg; cp -R "$RUNNER_TEMP/dmg/CondividOS.app" /Applications/; hdiutil detach -quiet "$RUNNER_TEMP/dmg"
             codesign --verify --deep --strict /Applications/CondividOS.app && spctl -a -vv /Applications/CondividOS.app
             python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install --quiet pyobjc-framework-Quartz pyobjc-framework-ApplicationServices pillow
           else
-            if [ "$ORIGINE" = nightly ]; then gh release download nightly -R "$GITHUB_REPOSITORY" -p "rustdesk-1.5.8-x86_64.deb"; else gh run download "$ORIGINE" -R "$GITHUB_REPOSITORY" -p "rustdesk-*-x86_64.deb" -D pacco; find pacco -type f -name "*.deb" -exec mv {} . \;; fi
+            if [ "$ORIGINE" = nightly ]; then gh release download nightly -R "$GITHUB_REPOSITORY" -p "rustdesk-1.6.0-x86_64.deb"; else gh run download "$ORIGINE" -R "$GITHUB_REPOSITORY" -p "rustdesk-*-x86_64.deb" -D pacco; find pacco -type f -name "*.deb" -exec mv {} . \;; fi
             mv rustdesk-*-x86_64.deb condividos_amd64.deb; ls -la *.deb
             sudo apt-get update -qq
             sudo apt-get install -y -qq ./condividos_amd64.deb xvfb openbox $GESTORE xdotool wmctrl imagemagick python3-pil python3-gi gir1.2-atspi-2.0 at-spi2-core x11-xserver-utils xclip libgl1-mesa-dri dbus-x11 x11-utils xdg-utils xterm fonts-noto-core fonts-noto-cjk > apt.log 2>&1 || { tail -40 apt.log; exit 1; }

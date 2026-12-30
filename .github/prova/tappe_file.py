@@ -256,8 +256,13 @@ def gia_presente(fin):
 
 
 def fermato_a_meta(fin):
-    comincia_enorme(fin); avanza = aspetta(lambda: [v for v in scritte(fin) if re.match(r"[1-9]\d*%, [1-9]", v)], 8)  # la velocità è quella dei dati compressi: qui sono tutti zeri, e si legge bassa
+    comincia_enorme(fin); avanza = aspetta(lambda: [v for v in scritte(fin) if re.match(r"[1-9]\d*%, [1-9]", v)], 8)
     esito("file: la coda dice a che punto è e quanto va veloce", avanza, avanza); qui.ritrai("file-12-in-corso", fin)
+    def quanto():
+        v = next(v for v in scritte(fin) if re.match(r"\d+%, \d", v)); n, u = re.search(r"%, ([\d.,]+)\s*(\w+)/s", v).groups()
+        return time.time(), int(v.split("%")[0]) / 100 * (3 << 30), float(n.replace(",", ".")) * 1024 ** "BKMG".index(u[0].upper()), v
+    a = aspetta(quanto, 5); time.sleep(5); b = aspetta(quanto, 5); vera = a and b and (b[1] - a[1]) / (b[0] - a[0])
+    esito("file: la velocità torna con la percentuale", vera and .4 < (a[2] + b[2]) / 2 / vera < 2.5, (a and a[3], b and b[3], vera and f"{vera / (1 << 20):.0f} MB/s"))
     premi(fin, "Annulla"); esito("file: annullato a metà, lo dice", frase(fin, "Annullato", secondi=3))
     esito("file: annullato a metà, di là non ne resta niente", aspetta(lambda: not [n for n in disco("la") if n.startswith("enorme")], 10))
 
@@ -275,7 +280,7 @@ def cartelle_e_nomi(fin):
     esito("file: rinominando un file si cambia solo il nome, non l'estensione (di là)", aspetta(lambda: {"cambiami.txt", "cambiato.txt"} & set(disco("la")) == {"cambiato.txt"}, 8))
     tre = {"nuova", "cambiato.txt", "via.txt"}; scegli(fin, "la", *tre)
     premi(fin, "Elimina", "la"); premi(fin, "Annulla", alto=40); esito("file: Annulla non elimina niente", tre <= set(disco("la")))
-    elimina(fin, "la", "Eliminare i 3 elementi scelti da ", "Non passano dal cestino", foto="file-14-elimina-tre")
+    elimina(fin, "la", "Eliminare da ", "Non passano dal cestino", foto="file-14-elimina-tre")
     esito("file: elimina tre cose insieme (di là)", aspetta(lambda: not tre & set(disco("la")), 8))
 
 
@@ -326,7 +331,7 @@ def due_schede(fin):
     schede = lambda: sum(v.startswith("Scollega, ") for p in pezzi(fin) for v in voci(p))
     comincia_enorme(fin); lancia("--file-transfer", f"{IP}:21118", "--password", PW)
     va = aspetta(lambda: schede() == 2 and trova(fin, f"Cambia cartella, {DOVE['la'].parent.name}", "la"), 20); esito("file: un altro computer si apre in una seconda scheda", va, schede())
-    chiudi(fin); esito("file: con due schede e un invio in corso, prima di chiudere chiede", frase(fin, "Scollegare tutti?", "Scollega tutti")); qui.ritrai("file-22-due-schede", fin)
+    chiudi(fin); esito("file: con due schede e un invio in corso, prima di chiudere chiede", frase(fin, "Scollegare tutti?", "C'è un trasferimento in corso: si interrompe, potrai riprenderlo.", "Scollega tutti")); qui.ritrai("file-22-due-schede", fin)
     premi(fin, "Annulla", alto=40); a = passati(); esito("file: Annulla lascia le due schede, e l'invio va avanti", schede() == 2 and aspetta(lambda: passati() > a, 5), a)
     chiudi(fin); premi(fin, "Scollega tutti", alto=40); esito("file: Scollega tutti chiude la finestra", chiusa())
 

@@ -25,7 +25,7 @@ def prova():
     if not WIN: return di("   solo su Windows")
     ferma_copia(); chiudi_app(); resta = disinstalla(); esito("involucro: si parte senza niente di installato", not resta, resta)
     for d in (NUOVA, VECCHIA): shutil.rmtree(d, ignore_errors=True)
-    vecchia = scarica(os.environ["GITHUB_REPOSITORY"], ["nightly"], "rustdesk-1.5.8-x86_64.exe", "vecchia.exe")
+    vecchia = scarica(os.environ["GITHUB_REPOSITORY"], ["nightly"], "rustdesk-1.6.0-x86_64.exe", "vecchia.exe")
     avvia(vecchia); f = principale(90)
     if not esito("involucro: la copia del sito si apre dalla sua cartella", f and percorso(f) == VECCHIA / "rustdesk.exe", copie()): return
     time.sleep(8); prima = stato(VECCHIA); di_prima = nucleo(VECCHIA)

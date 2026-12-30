@@ -295,8 +295,8 @@ def orologio():
 def disco():
     chiudi_app(); f = next(pathlib.Path.cwd().glob("rustdesk-*.dmg"), None); f and comando("open", str(f)); app = f and aspetta(dal_disco, 40); time.sleep(3); qui.foto("mac-17-disco")
     if not esito("mac: il file .dmg si apre", app, app or f): return
-    f = con_open(app); va = qui.aspetta_nome(f, "Questa versione è più nuova di quella installata.", 15, parte=True); qui.ritrai("mac-18-dal-disco", f)
-    esito("mac: aperta dal disco, col servizio acceso, propone di aggiornare", va and qui.trova(f, "Aggiorna"))  # non si preme: chiede la password
+    f = con_open(app); c = qui.aspetta_nome(f, "Connetti", 15); time.sleep(4); qui.ritrai("mac-18-dal-disco", f); t = qui.testo(f)
+    esito("mac: aperta dal disco con la stessa versione già installata, non propone di aggiornare", c and "più nuova di quella installata" not in t, t[:200])  # con una di prima: tappe_aggiornamac.py
 
 
 def permessi():
@@ -306,9 +306,10 @@ def permessi():
     comando("tccutil", "reset", "All", PACCHETTO); comando("sudo", "killall", "tccd"); locali(theme="system"); app = dal_disco()
     if app:
         f = con_open(app); va = qui.aspetta_nome(f, "Prepara questo Mac", 15); qui.ritrai("mac-19-prima-volta-dal-disco", f); n = passi(f)
-        esito("mac: dal disco, la prima volta chiede tre permessi", va and len(n) == 3, n); preme(f, 0); aspetta(lambda: finito(f), 15); comando("hdiutil", "detach", str(app.parent))
+        esito("mac: dal disco, la prima volta chiede tre permessi", va and len(n) == 3, n)
+        t = qui.testo(f); esito("mac: dal disco dice di metterla in Applicazioni", "CondividOS non è ancora installato." in t and "Trascinalo in Applicazioni." in t, t[:300]); preme(f, 0); aspetta(lambda: finito(f), 15); comando("hdiutil", "detach", str(app.parent))
     f = con_open("/Applications/CondividOS.app"); va = qui.aspetta_nome(f, "Prepara questo Mac", 15); qui.ritrai("mac-20-prima-volta", f); n = passi(f)
-    esito("mac: installata, chiede anche l'avvio automatico", va and len(n) == 4 and "Attiva, Avvio automatico" in n, n)
+    esito("mac: installata, chiede anche l'avvio automatico", va and len(n) == 4 and "Attiva, Avvio automatico" in n, n); esito("mac: installata, non dice di metterla in Applicazioni", va and "Trascinalo" not in qui.testo(f))
     metti(f, 300, 150, 440, 554); qui.ritrai("mac-21-prima-volta-stretta", f); controlla("prima volta stretta", f)
     qui.premi(f, "Lo faccio dopo"); va = qui.aspetta_nome(f, "Manca il permesso Registrazione schermo.", 10, parte=True); qui.ritrai("mac-22-avviso", f)
     esito("mac: rimandando resta un avviso con quello che manca", va and qui.trova(f, "Attivalo"))

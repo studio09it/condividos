@@ -18,7 +18,7 @@ def due(): return len(in_funzione()) == 2 and porta(21118)
 def vecchia():
     """La versione del sito al posto di quella nuova, col servizio come lo mette lei."""
     servizio(False); chiudi_app(); a = "aarch64" if os.uname().machine == "arm64" else "x86_64"; d = pathlib.Path("vecchia").resolve()
-    if not d.exists(): subprocess.run(["gh", "release", "download", "nightly", "-R", os.environ["GITHUB_REPOSITORY"], "-p", f"rustdesk-1.5.8-{a}.dmg", "-D", str(d)], check=True, timeout=300)
+    if not d.exists(): subprocess.run(["gh", "release", "download", "nightly", "-R", os.environ["GITHUB_REPOSITORY"], "-p", f"rustdesk-1.6.0-{a}.dmg", "-D", str(d)], check=True, timeout=300)
     comando("hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", str(d / "disco"), str(next(d.glob("*.dmg"))), secondi=90)
     comando("sudo", "rm", "-rf", str(APP)); comando("sudo", "ditto", str(d / "disco/CondividOS.app"), str(APP), secondi=90); comando("hdiutil", "detach", "-quiet", str(d / "disco"))
     servizio(True); return aspetta(due, 60)

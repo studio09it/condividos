@@ -26,7 +26,7 @@ def prova():
     # il finto loginctl risponde a chi chiede: al servizio, che è root, direbbe che davanti allo schermo c'è root
     sh("sudo sed -i 's/^U=.*/U=runner; I=1001/' /usr/bin/loginctl"); di("   loginctl:", sh("sudo grep -n '^U=' /usr/bin/loginctl"), "| cartella:", sh("ls -la ~/.config/condividos | head -5"))
     sh("sudo apt-get install -y desktop-file-utils")  # sui computer veri c'è: è lui che dice al sistema chi apre gli inviti
-    subprocess.run(["gh", "release", "download", "nightly", "-R", os.environ["GITHUB_REPOSITORY"], "-p", "rustdesk-1.5.8-x86_64.deb", "-O", str(VECCHIO)], check=True, timeout=300)
+    subprocess.run(["gh", "release", "download", "nightly", "-R", os.environ["GITHUB_REPOSITORY"], "-p", "rustdesk-1.6.0-x86_64.deb", "-O", str(VECCHIO)], check=True, timeout=300)
     esito("aggiornalinux: c'è la versione del sito, col servizio acceso", installa(VECCHIO), (versione(), servizi())); di("   password:", sh("sudo -H /usr/bin/rustdesk --password Prova-1234")); id, prima = numero(), servizi(); esito("aggiornalinux: la vecchia ha una password fissa", aspetta(parola, 15), sh("sudo ls -la /root/.config/condividos ~/.config/condividos"))
     f = apri_app(); time.sleep(3); qui.ritrai("aggiornalinux-1-vecchia", f)
     esito("aggiornalinux: quella nuova si installa sopra con la finestra aperta", installa(NUOVO), (versione(), servizi()))

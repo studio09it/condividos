@@ -4,7 +4,7 @@ from base import *
 from tappe_installazione import EXE, SETUP, avvia, chiedi, davanti, disinstalla, ferma_copia, installa, installatore, percorso, principale, registro
 
 
-def vecchia(v="1.5.8"):
+def vecchia(v="1.6.0"):
     """Una versione di prima, installata. Rende la data con cui è stato costruita. Fino alla 1.5.6 il programma installato aveva il nome sbagliato."""
     ferma_copia(); chiudi_app(); resta = disinstalla(); esito("aggiorna: si parte da zero", not resta, resta)
     f = pathlib.Path(f"vecchia-{v}.exe").resolve()

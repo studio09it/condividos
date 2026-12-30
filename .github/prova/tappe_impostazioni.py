@@ -5,7 +5,7 @@ from PIL import Image, ImageStat
 
 SEGRETI, DEL_COMPUTER, LOCALI, DI_PARTENZA = (CONF / f"CondividOS{x}.toml" for x in ("", "2", "_local", "_default"))
 PIN = "2468"
-BLOCCATE = "Queste impostazioni sono bloccate. " + ("Per cambiarle serve la password di amministratore." if WIN else "Per cambiarle serve il tuo PIN.")
+BLOCCATE = "Queste impostazioni sono bloccate." + ("" if WIN else " Per cambiarle serve il tuo PIN.")
 SCATTI = 7 if WIN else 4 if MAC else 14  # della rotella, per scendere di circa 750 punti
 # ogni pagina con il suo ultimo comando
 PAGINE = {"Generali": "Lingua: Italiano", "Chi si collega a me": "Chi può collegarsi",

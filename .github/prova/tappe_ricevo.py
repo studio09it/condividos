@@ -192,11 +192,14 @@ def permessi():
     esito("ricevo: si leggono tutti i permessi", vede(la, r, *PERMESSI))
     va = permesso("Mouse e tastiera", True) and comandi(True); sistema()
     esito("ricevo: dando mouse e tastiera compaiono i loro comandi", va)
-    esito("ricevo: con mouse e tastiera si legge che lo sta usando", vede(la, r, f"{NOME} sta usando il tuo computer"))
+    esito("ricevo: con mouse e tastiera si legge chi è collegato", vede(la, r, f"{NOME} è in collegamento"))
+    dove = lambda: (quale(la, r, "Copia e incolla") or {}).get("y"); con = dove()
+    esito("ricevo: con mouse e tastiera la barra non dice «Solo guardare»", "Solo guardare" not in qui.testo(s))
     if DUE: esito("ricevo: con mouse e tastiera un comando arriva nel terminale di là", scrive())
     va = permesso("Mouse e tastiera", False) and comandi(False); la.ritrai("ricevo-12-senza-tastiera", r); qui.ritrai("ricevo-13-senza-tastiera-di-qua", s)
     esito("ricevo: togliendo mouse e tastiera i loro comandi spariscono", va)
-    esito("ricevo: senza mouse e tastiera non si legge più che lo sta usando", vede(la, r, f"{NOME} è in collegamento") and "sta usando il tuo computer" not in scritto(la, r))
+    esito("ricevo: togliendo mouse e tastiera l'elenco resta fermo", con and dove() == con, (con, dove()))
+    esito("ricevo: senza mouse e tastiera chi si collega legge «Solo guardare»", vede(qui, s, "Solo guardare"))
     if DUE: esito("ricevo: senza mouse e tastiera il comando non arriva", not scrive())
     esito("ricevo: ridando mouse e tastiera i loro comandi tornano", permesso("Mouse e tastiera", True) and comandi(True))
     if not DUE: return  # su un computer solo gli appunti sono gli stessi
@@ -228,12 +231,12 @@ def due():
         return va
     va = vede(la, r, "Collegamenti attivi", f"{NOME}, schermo", f"{NOME}, file", f"{NOME} sta usando i tuoi file", "Nessun trasferimento in corso"); la.ritrai("ricevo-16-due", r)
     esito("ricevo: si vedono due collegamenti, davanti l'ultimo arrivato", va)
-    la.premi(r, ", schermo", parte=True); va = vede(la, r, f"{NOME} sta usando il tuo computer", "Mouse e tastiera"); la.ritrai("ricevo-17-due-schermo", r)
+    la.premi(r, ", schermo", parte=True); va = vede(la, r, f"{NOME} è in collegamento", "Mouse e tastiera"); la.ritrai("ricevo-17-due-schermo", r)
     esito("ricevo: si passa all'altro collegamento", va)
     p, t = aspetta(lambda: quale(la, r, "Riduci a una striscia"), 5), la.trova(r, ", file", parte=True); x, meta = p["x"] + p["w"] // 2, t["w"] // 2
     la.muovi(x, p["y"] + p["h"] // 2); time.sleep(1.5); la.ritrai("ricevo-18-fumetto", r)
     esito("ricevo: un fumetto aperto non si prende il clic della scheda che copre", ai_file(min(max(x - t["x"] - meta, 8 - meta), meta - 8)))  # nel punto della scheda più vicino al pulsante: il centro può restare scoperto
-    la.premi(r, ", schermo", parte=True); vede(la, r, f"{NOME} sta usando il tuo computer")
+    la.premi(r, ", schermo", parte=True); vede(la, r, f"{NOME} è in collegamento")
 
     premi(la, r, "Riduci a una striscia"); al_posto("ricevo: ridotta a mano è una striscia", 480, 72, 44)
     va = vede(la, r, "Collegamenti attivi: 2", "Scollega tutti"); la.ritrai("ricevo-19-striscia-a-mano", r)
@@ -248,7 +251,7 @@ def due():
     else:
         va = vede(qui, f, "Chi è lì ha chiuso il collegamento"); f and qui.davanti(f); qui.ritrai("ricevo-20-file-scollegati", f)  # su Windows si era aperta dietro all'altra
         esito("ricevo: scollegati i file, chi si collega lo legge", va)
-    va = aspetta(lambda: "Collegamenti attivi" not in (t := scritto(la, r)) and f"{NOME} sta usando il tuo computer" in t and collegato(), 10)
+    va = aspetta(lambda: "Collegamenti attivi" not in (t := scritto(la, r)) and f"{NOME} è in collegamento" in t and collegato(), 10)
     esito("ricevo: scollegati i file, lo schermo resta collegato", va)
     qui.chiudi(f) if MAC else premi(qui, f, "Chiudi"); aspetta(lambda: not ora(f), 10)
 

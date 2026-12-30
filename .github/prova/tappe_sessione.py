@@ -243,7 +243,8 @@ def caduta(p, s):
     if MAC: return  # lì chi riceve è la stessa app che si collega
     servizio(False); esito("sessione: l'altro computer si è fermato", aspetta(lambda: not porta(21118), 20))
     va = qui.aspetta_nome(s, "Collegamento interrotto", 20); qui.ritrai("sessione-22-caduto", s); esito("sessione: si dice che il collegamento è caduto", va)
-    # su Linux riprova da sé finché torna, e «Riprova ora» serve a non aspettare; su Windows tocca a chi guarda
+    esito("sessione: e dice fra quanto riprova da solo", aspetta(lambda: "Riprovo tra" in qui.testo(s), 8, .2), qui.testo(s)[:300].replace("\n", " | "))
+    # riprova da sé, e «Riprova ora» serve a non aspettare
     bottone = lambda: next(iter({"Riprova ora", "Riprova"} & nomi(s)), None)
     time.sleep(6); va = aspetta(lambda: "Chiudi" in nomi(s) and bottone(), 40); qui.ritrai("sessione-23-da-riprovare", s)
     esito("sessione: poi si può riprovare o chiudere", va, " | ".join(sorted(nomi(s)))[:300])

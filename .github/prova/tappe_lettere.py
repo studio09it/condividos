@@ -1,5 +1,5 @@
 """Quante lettere si raddoppiano nel terminale secondo quanto si scrive in fretta. xterm svuota il campo del sistema dopo ogni lettera: se la successiva
-arriva prima, arrivano tutte e due e la prima si ripete. Visto il 30/12/2026 su Linux; il componente è lo stesso nella 1.5.8, e qui si misurano alla pari."""
+arriva prima, arrivano tutte e due e la prima si ripete. Visto il 30/12/2026 su Linux, corretto con la 1.6.1."""
 import difflib
 from base import *
 from tappe_terminale import LAVORO, apri, comando, in_mezzo, letto, pronta
@@ -18,5 +18,5 @@ def prova():
             aspetta(lambda: letto(nome), 10); time.sleep(1); r = letto(nome)
             o = difflib.SequenceMatcher(None, FRASE, r, autojunk=False).get_opcodes()
             piu, meno = sum(d - c for t, a, b, c, d in o if t != "equal"), sum(b - a for t, a, b, c, d in o if t != "equal")
-            di(f"   MISURA {ms} ms fra una lettera e l'altra: {piu} in più, {meno} perse, su {len(FRASE)}", repr(r[:90]))
+            esito(f"lettere: giro {giro}, {ms} ms fra una e l'altra, niente si ripete e niente si perde", piu + meno <= 2, f"{piu} in più, {meno} perse, su {len(FRASE)} {r[:90]!r}")  # una o due può sbagliarle la tastiera finta
     qui.ritrai("lettere", f)

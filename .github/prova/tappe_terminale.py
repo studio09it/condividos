@@ -81,7 +81,7 @@ def pronta(f=None):
 
 def schede(f):
     """I nomi delle schede in vista, da sinistra: li dicono i loro pulsanti per scollegarsi. Il numero non riparte da 1 quando una finestra si riapre."""
-    return re.findall(r"^Scollega, (.+ #\d+)$", qui.testo(f), re.M)
+    return re.findall(r"^Scollega, (#\d+ .+)$", qui.testo(f), re.M)
 
 
 def comandi():
@@ -185,6 +185,7 @@ def tunnel():
     appunti("vuoto"); qui.premi(f, copia); qui.foto("terminale-12b-copiato"); time.sleep(1); t = appunti(); esito("terminale: Copia mette negli appunti l'indirizzo da aprire", t == f"localhost:{di_qui}", t)
     aggiungi(f, di_qui, di_la); esito("terminale: la stessa porta due volte è rifiutata", qui.aspetta_nome(f, f"La porta {di_qui} è già nell'elenco", 5))
     qui.misura(f, 30, 40, 460, 640); qui.ritrai("terminale-13-tunnel-stretto", f); g = ora(f); pp = [qui.trova(f, n) for n in ("Aggiungi", copia, "Togli questo tunnel")]
+    no, b = qui.trova(f, f"La porta {di_qui} è già nell'elenco"), pp[0]; esito("terminale: nel tunnel stretto l'errore sta fra le porte e l'indirizzo", no and b and no["y"] + no["h"] <= b["y"], (no, b))
     esito("terminale: nel tunnel stretto i pulsanti restano dentro la finestra", all(p and g["x"] <= p["x"] and p["x"] + p["w"] <= g["x"] + g["w"] for p in pp), g["w"])
 
     aperta, via = porta(di_qui), chiudi(f)
@@ -205,7 +206,7 @@ def sito_spento():
     b = aspetta(suo, 15); qui.ritrai("terminale-15-servizio-spento", f)
     esito("terminale: se di là il sito è spento la finestra lo dice", b)
     avviso = next((r for r in qui.testo(f).split("\n") if str(di_la) in r and r != riga), "")  # nomina la porta che non risponde
-    if esito("terminale: quell'avviso lo legge anche un lettore di schermo", avviso, avviso): esito("terminale: quell'avviso è in italiano", "Failed" not in avviso, avviso)
+    if esito("terminale: quell'avviso lo legge anche un lettore di schermo", avviso, avviso): esito("terminale: quell'avviso dice che manca il programma, non il computer", f"Sulla porta {di_la} dell'altro computer non risponde nessun programma" in avviso, avviso)
     if b: qui.clic(b["x"] + b["w"] // 2, b["y"] + b["h"] // 2); time.sleep(1)
     esito("terminale: chiuso l'avviso il tunnel resta nell'elenco", b and qui.trova(f, riga) and not suo())
     qui.premi(f, "Togli questo tunnel"); chiudi(f)  # l'elenco è ricordato: chi viene dopo lo ritroverebbe
