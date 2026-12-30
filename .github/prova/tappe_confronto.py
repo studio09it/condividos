@@ -1,0 +1,39 @@
+"""Solo Mac: sulla stessa macchina vanno a schermo intero TextEdit, l'app nuova e quella del sito. Se non ci riesce nemmeno TextEdit, è la macchina.
+Il 30/12/2026, su due Mac Intel di GitHub, le finestre diventavano grandi quanto lo schermo ma macOS restava sulla scrivania di prima."""
+from base import *
+import mani
+from tappe_intero import giri, verde
+from tappe_mac import comando
+
+APP, NUOVA = pathlib.Path("/Applications/CondividOS.app"), pathlib.Path("nuova/CondividOS.app").resolve()
+
+
+def in_vista(nome):
+    """La finestra più grande di quel programma fra quelle che si vedono."""
+    f = [w["kCGWindowBounds"] for w in mani.Q.CGWindowListCopyWindowInfo(mani.Q.kCGWindowListOptionOnScreenOnly, mani.Q.kCGNullWindowID) if w.get("kCGWindowOwnerName") == nome and not w.get("kCGWindowLayer")]
+    return max(((int(b["Width"]), int(b["Height"])) for b in f), default=None)
+
+
+def textedit(volte):
+    p = pathlib.Path("/tmp/prova-intero.txt"); p.write_text("prova"); comando("open", "-e", str(p)); aspetta(lambda: in_vista("TextEdit"), 30); time.sleep(3)
+    f = (mani._ax(mani.AS.AXUIElementCreateApplication(int(comando("pgrep", "-x", "TextEdit"))), "AXWindows", []) or [None])[0]; prima, r = in_vista("TextEdit"), []
+    for va in (True, False) * volte:
+        t = time.time(); mani.AS.AXUIElementSetAttributeValue(f, "AXFullScreen", va)
+        r.append(round(time.time() - t, 1) if aspetta(lambda: (in_vista("TextEdit") != prima) == va and in_vista("TextEdit"), 40, .1) else None); time.sleep(2)
+    esito("confronto: TextEdit va e torna sempre", f is not None and None not in r, (prima, r, in_vista("TextEdit"))); qui.foto(f"confronto-textedit-{len(esiti)}"); comando("killall", "TextEdit"); time.sleep(2)
+
+
+def metti(app): chiudi_app(); comando("sudo", "rm", "-rf", str(APP)); comando("sudo", "ditto", str(app), str(APP), secondi=90)
+
+
+def principale(quale):
+    f = apri_app(theme="dark", **{"first-run-done": "Y"}); qui.davanti(f); r = giri(3, quale, f, lambda: verde(f))
+    esito(f"confronto: {quale}, la principale va e torna sempre", None not in sum(r, []), r)
+
+
+def prova():
+    if not MAC: return di("   solo sul Mac")
+    comando("ditto", str(APP), str(NUOVA), secondi=90); d = pathlib.Path("vecchia").resolve(); a = "aarch64" if os.uname().machine == "arm64" else "x86_64"
+    subprocess.run(["gh", "release", "download", "nightly", "-R", os.environ["GITHUB_REPOSITORY"], "-p", f"rustdesk-1.5.8-{a}.dmg", "-D", str(d)], check=True, timeout=300)
+    comando("hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", str(d / "disco"), str(next(d.glob("*.dmg"))), secondi=90)
+    textedit(2); principale("nuova"); metti(d / "disco/CondividOS.app"); principale("vecchia"); textedit(1); metti(NUOVA); principale("di nuovo la nuova")
