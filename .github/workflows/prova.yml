@@ -71,6 +71,18 @@ jobs:
           Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Continue | Out-Null
           Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Size
           exit 0
+      - name: Il file scaricabile con l'involucro nuovo (Windows)
+        if: matrix.giro.involucro
+        run: |
+          # quello che c'è dentro viene dal file già costruito: cambia solo l'involucro
+          ./CondividOS-setup.exe & sleep 40; taskkill //F //IM rustdesk.exe || true; sleep 4
+          cp -r "$LOCALAPPDATA/rustdesk" pacco; rm -rf pacco/meta.toml pacco/RuntimeBroker_rustdesk.exe "$LOCALAPPDATA/rustdesk"; ls pacco
+          python -m pip install --quiet brotli
+          cd involucro/libs/portable; grep -m1 'APP_PREFIX' src/main.rs
+          python -c "import generate as g; t=g.generate_md5_table('../../../pacco', 5); g.write_package_metadata(t, '.', '.\\\\rustdesk.exe'); g.write_app_metadata('.')" | tail -3
+          rustup toolchain install 1.75 --profile minimal > /dev/null 2>&1; export CARGO_TARGET_DIR="$RUNNER_TEMP/involucro"
+          cargo +1.75 build --release 2>&1 | tail -30; cargo +1.75 test --release; echo "prove dell'involucro: $?"
+          cp "$RUNNER_TEMP/involucro/release/rustdesk-portable-packer.exe" ../../../CondividOS-setup.exe; ls -la ../../../CondividOS-setup.exe
       - name: Prova
         run: |
           source .github/prova/cosa.env
