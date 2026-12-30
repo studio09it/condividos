@@ -298,7 +298,9 @@ def collegamenti(fin):
 def chi_riceve(fin):
     if LINUX: base.la._sh("wmctrl", "-a", "CondividOS")  # qualche secondo dopo il collegamento si riduce a icona da sola; altrove a una striscia
     cm = aspetta(lambda: next((f for f in base.la.finestre() if f["pid"] != fin["pid"]), None), 8)  # è di un altro processo
-    if cm and cm["h"] < 160: base.la.premi(cm, "Apri i dettagli"); time.sleep(1)
+    if cm and cm["h"] < 160:
+        if MAC: base.la.misura(cm, 100, 300, cm["w"], cm["h"])  # scansa può averla lasciata sotto il Dock
+        base.la.premi(cm, "Apri i dettagli"); time.sleep(1)
     base.la.ritrai("file-16-chi-riceve", cm); t = base.la.testo(cm) if cm else "la finestra non c'è"
     esito("file: chi riceve legge cosa gli hanno eliminato", "scorciatoia" in t and "Eliminato da " in t, t[:300])
 

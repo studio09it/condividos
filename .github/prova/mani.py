@@ -154,11 +154,12 @@ elif MAC:
         return out
 
     def _mouse(tipo, x, y, tasto=0, clic=1):
+        if tipo in (Q.kCGEventLeftMouseDown, Q.kCGEventRightMouseDown): libera(x, y)  # ogni clic, anche quello doppio e il trascinamento
         e = Q.CGEventCreateMouseEvent(None, tipo, (x, y), tasto)
         Q.CGEventSetFlags(e, 0)  # se no dopo ctrl o cmd un clic li avrebbe ancora premuti
         Q.CGEventSetIntegerValueField(e, Q.kCGMouseEventClickState, clic); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.05)
     def muovi(x, y): _mouse(Q.kCGEventMouseMoved, x, y)
-    guardate = set()
+    guardate, domande = set(), []
     def libera(x, y):
         """Una domanda di macOS davanti a quel punto compare quando vuole e si prende i clic. A quella sulla rete locale si risponde di no; a quella sullo schermo, che non ha il no ed è già concesso, «Allow» come farebbe una persona: se no torna a ogni collegamento."""
         def schermo(): return Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly | Q.kCGWindowListExcludeDesktopElements, 0) or []
@@ -167,20 +168,23 @@ elif MAC:
             if not (b["X"] <= x < b["X"] + b["Width"] and b["Y"] <= y < b["Y"] + b["Height"]): continue
             if chi == "CondividOS": return
             if n in guardate or b["Width"] > 700: continue  # il Dock e altri hanno finestre trasparenti grandi quanto lo schermo
-            guardate.add(n); pezzi = []
+            pezzi = []
             def giu(e, liv=0):
                 pezzi.append((e, str(_ax(e, "AXRole", "")), next((str(v) for v in (_ax(e, k) for k in ("AXTitle", "AXDescription", "AXValue")) if v), "")))
                 for c in (_ax(e, "AXChildren", []) or []) if liv < 12 else []: giu(c, liv + 1)
             for e in _ax(AS.AXUIElementCreateApplication(f["kCGWindowOwnerPID"]), "AXWindows", []) or []: giu(e)
-            print("   davanti a", (x, y), "c'è una finestra di", chi, tuple(int(v) for v in b.values()), "|".join(t for _, _, t in pezzi if t)[:300], flush=True)
+            if pezzi: guardate.add(n)
+            print("   davanti a", (x, y), "c'è una finestra di", chi, tuple(int(b[k]) for k in ("X", "Y", "Width", "Height")), "|".join(t for _, _, t in pezzi if t)[:300], flush=True)
             tasti = {t.replace("\u2019", "'"): e for e, r, t in pezzi if r == "AXButton"}
             risposta = next((t for t in ("Don't Allow", "Allow") if t in tasti), None)
             if not risposta and chi != "UserNotificationCenter": continue
+            domande.append("|".join(t for _, _, t in pezzi if t)); foto(f"macos-{len(domande)}")
             if risposta: print(f"   premo «{risposta}»:", AS.AXUIElementPerformAction(tasti[risposta], "AXPress"), flush=True); time.sleep(1.5)
             if any(g["kCGWindowNumber"] == n for g in schermo()): subprocess.run(["killall", chi]); time.sleep(1.5)
-            print("   è ancora lì:", any(g["kCGWindowNumber"] == n for g in schermo()), flush=True)
+            ancora = any(g["kCGWindowNumber"] == n for g in schermo()); print("   è ancora lì:", ancora, flush=True)
+            if not ancora: return libera(x, y)  # dietro può essercene un'altra
     def clic(x, y, destro=False):
-        libera(x, y); muovi(x, y); time.sleep(.25); a, b, t = (Q.kCGEventRightMouseDown, Q.kCGEventRightMouseUp, 1) if destro else (Q.kCGEventLeftMouseDown, Q.kCGEventLeftMouseUp, 0)
+        muovi(x, y); time.sleep(.25); a, b, t = (Q.kCGEventRightMouseDown, Q.kCGEventRightMouseUp, 1) if destro else (Q.kCGEventLeftMouseDown, Q.kCGEventLeftMouseUp, 0)
         _mouse(a, x, y, t); _mouse(b, x, y, t); time.sleep(.4)
     def rotella(x, y, giri):
         muovi(x, y)

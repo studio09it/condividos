@@ -113,6 +113,7 @@ if __name__ == "__main__":
         di(f"   {tappa}: {time.time() - inizio:.0f} secondi")
     cadute()
     if MAC: log.flush(); n = base.mani.persi(); esito("il lettore di schermo non perde niente", not n, f"{n} aggiornamenti buttati via")
+    if MAC: [di("macOS ha chiesto a nome dell'app:", t[:300]) for t in base.mani.domande if "CondividOS" in t]  # su macOS 27 quella sullo schermo c'è anche con la 1.6.0
     log.flush(); t = (FOTO / "app.log").read_text(errors="replace")
     # senza org.freedesktop.ScreenSaver, che un desktop vero ha, Linux non sa tenere acceso lo schermo: lo dice e va avanti
     male = [r for r in t.split("\n") if any(x in r for x in ("EXCEPTION", "Another exception", "Unhandled Exception", "overflowed")) and "ScreenSaver" not in r]

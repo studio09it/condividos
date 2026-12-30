@@ -208,7 +208,7 @@ def sito_spento():
     suo = lambda: next((p for p in qui.pezzi(f) if p["nome"] == "Chiudi" and p["y"] > ora(f)["y"] + 44), None)  # il pulsante dell'avviso: nei primi 44 c'è quello della finestra
     b = aspetta(suo, 15); qui.ritrai("terminale-15-servizio-spento", f)
     esito("terminale: se di là il sito è spento la finestra lo dice", b)
-    avviso = next((r for r in qui.testo(f).split("\n") if str(di_la) in r and r != riga), "")  # nomina la porta che non risponde
+    avviso = next((r for r in qui.testo(f).split("\n") if str(di_la) in r and " " in r and not r.startswith(("porta ", "arriva a "))), "")  # nomina la porta che non risponde
     if esito("terminale: quell'avviso lo legge anche un lettore di schermo", avviso, avviso): esito("terminale: quell'avviso dice che manca il programma, non il computer", f"Sulla porta {di_la} dell'altro computer non risponde nessun programma" in avviso, avviso)
     if b: qui.clic(b["x"] + b["w"] // 2, b["y"] + b["h"] // 2); time.sleep(1)
     esito("terminale: chiuso l'avviso il tunnel resta nell'elenco", b and qui.trova(f, riga) and not suo())
