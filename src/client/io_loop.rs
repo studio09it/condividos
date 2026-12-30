@@ -1392,7 +1392,8 @@ impl<T: InvokeUiSession> Remote<T> {
         last_update_jobs_status: &mut (Instant, HashMap<i32, u64>),
         handler: &Session<T>,
     ) {
-        if elapsed <= 0 {
+        // CondividOS: un lavoro rimasto a metà si conta solo da quando riprende
+        if elapsed <= 0 || job.is_last_job {
             return;
         }
         // CondividOS: si contano i byte del file, come la percentuale, non quelli compressi. Di un
