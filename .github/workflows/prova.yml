@@ -49,8 +49,9 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: |
-          Set-DisplayResolution -Width 1600 -Height 1000 -Force -ErrorAction Continue
-          query session
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Continue | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Size
+          exit 0
       - name: Prova
         run: |
           source .github/prova/cosa.env
