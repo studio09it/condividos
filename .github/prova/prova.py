@@ -35,6 +35,8 @@ def prepara_mac():
     di("schermo:", qui.schermo_grande())
     # appena accesa la macchina è sovraccarica: il 30/12/2026 il Dock, che anima lo schermo intero, è rimasto due minuti ad aspettare le icone
     prima = os.getloadavg()[0]; t = time.time(); aspetta(lambda: os.getloadavg()[0] < 2 * os.cpu_count(), 240, 3); di("carico:", round(prima, 1), "->", round(os.getloadavg()[0], 1), "in", round(time.time() - t), "secondi, processori", os.cpu_count())
+    # se si è piantato allora non si riprende da solo, e senza Dock nemmeno TextEdit si riduce a icona o va a schermo intero (giro 52835404535)
+    subprocess.run(["killall", "Dock"]); time.sleep(6)
     b = subprocess.run(["defaults", "read", "/Applications/CondividOS.app/Contents/Info", "CFBundleIdentifier"], capture_output=True, text=True).stdout.strip()
     for s in ("ScreenCapture", "Accessibility", "ListenEvent", "PostEvent", "Microphone"):
         for db in ("/Library/Application Support/com.apple.TCC/TCC.db", str(CASA / "Library/Application Support/com.apple.TCC/TCC.db")):
