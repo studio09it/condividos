@@ -20,10 +20,10 @@ def aggiorna(come, nuovo):
     f = aspetta(lambda: next((f for f in qui.finestre() if "Install" in f["titolo"] or f["titolo"] == "CondividOS" and percorso(f).name == "rustdesk.exe" and f["w"] > 300), None), 40); time.sleep(3)
     if not esito(f"aggiorna: {come}, il file nuovo si vede", f): return qui.foto(f"aggiorna-{come}-niente")
     qui.ritrai(f"aggiorna-{come}-1", f)
-    if "Install" not in f["titolo"]: esito(f"aggiorna: {come}, propone di aggiornare", qui.premi(f, "Aggiorna"))
+    if "Install" not in f["titolo"]: esito(f"aggiorna: {come}, propone di farlo", qui.premi(f, "Installa" if "1.5.6" in come else "Aggiorna"))  # la 1.5.6 aveva il programma col nome sbagliato: per l'app non c'è
     f = installatore(20); qui.ritrai(f"aggiorna-{come}-2", f)
     if not esito(f"aggiorna: {come}, si apre l'installazione", f): return
-    esito(f"aggiorna: {come}, il titolo dice che aggiorna", qui.trova(f, "Aggiorna CondividOS"))
+    esito(f"aggiorna: {come}, il titolo dice cosa fa", qui.trova(f, ("Installa" if "1.5.6" in come else "Aggiorna") + " CondividOS"))
     avvia(SETUP); time.sleep(10); c = [f["titolo"] for f in qui.finestre() if "Install" in f["titolo"]]; esito(f"aggiorna: {come}, riaprendo il file la finestra resta una", len(c) == 1, c); davanti(f)
     va = (qui.trova(f, "Aggiorna") and qui.premi(f, "Aggiorna") or qui.premi(f, "Installa")) and installa(f, f"aggiorna-{come}-3")
     esito(f"aggiorna: {come}, finisce e la versione è quella nuova", va and registro("BuildDate") == nuovo, (va, registro("BuildDate"), nuovo))

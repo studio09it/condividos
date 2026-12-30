@@ -9,18 +9,18 @@ def versione(): return sh("dpkg-query -W -f='${Version}' condividos 2>/dev/null"
 def del_file(f): return sh(f"dpkg-deb -f {f} Version")
 def servizi(): return {p: sh(f"sudo readlink /proc/{p}/exe") for p in sh("pgrep -f 'rustdesk --service'").split() if sh(f"sudo readlink /proc/{p}/exe").startswith("/usr")}
 def acceso(): return sh("systemctl is-active rustdesk") == "active" and sh("systemctl is-enabled rustdesk") == "enabled" and any("deleted" not in x for x in servizi().values())
-def numero(): return re.sub(r"\D", "", sh("sudo /usr/bin/rustdesk --get-id").split("\n")[-1])
+def numero(): return re.sub(r"\D", "", sh("sudo -H /usr/bin/rustdesk --get-id").split("\n")[-1])
 
 
 def installa(f):
-    r = subprocess.run(["sudo", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "--allow-downgrades", str(f)], capture_output=True, text=True, timeout=400); t = r.stdout + r.stderr
+    r = subprocess.run(["sudo", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "--allow-downgrades", "--reinstall", str(f)], capture_output=True, text=True, timeout=400); t = r.stdout + r.stderr
     di("\n      ".join(["   apt:", *t.strip().split("\n")[-12:]])); return r.returncode == 0 and versione() == del_file(f) and aspetta(acceso, 40)
 
 
 def prova():
     if not LINUX: return di("   solo su Linux")
     subprocess.run(["gh", "release", "download", "nightly", "-R", os.environ["GITHUB_REPOSITORY"], "-p", "rustdesk-1.5.8-x86_64.deb", "-O", str(VECCHIO)], check=True, timeout=300)
-    esito("aggiornalinux: c'è la versione del sito, col servizio acceso", installa(VECCHIO), (versione(), servizi())); sh("sudo /usr/bin/rustdesk --password Prova-1234"); id, prima = numero(), servizi()
+    esito("aggiornalinux: c'è la versione del sito, col servizio acceso", installa(VECCHIO), (versione(), servizi())); sh("sudo -H /usr/bin/rustdesk --password Prova-1234"); id, prima = numero(), servizi()
     f = apri_app(); time.sleep(3); qui.ritrai("aggiornalinux-1-vecchia", f)
     esito("aggiornalinux: quella nuova si installa sopra con la finestra aperta", installa(NUOVO), (versione(), servizi()))
     esito("aggiornalinux: il servizio è ripartito dal programma nuovo", acceso() and not set(prima) & set(servizi()), (prima, servizi())); esito("aggiornalinux: l'ID è lo stesso", id and numero() == id, id)
