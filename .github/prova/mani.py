@@ -160,7 +160,7 @@ elif MAC:
     def muovi(x, y): _mouse(Q.kCGEventMouseMoved, x, y)
     guardate = set()
     def libera(x, y):
-        """Una domanda di macOS davanti a quel punto (quella sulla rete locale compare quando vuole) si prende i clic: si risponde di no."""
+        """Una domanda di macOS davanti a quel punto compare quando vuole e si prende i clic. A quella sulla rete locale si risponde di no; a quella sullo schermo, che non ha il no ed è già concesso, «Allow» come farebbe una persona: se no torna a ogni collegamento."""
         def schermo(): return Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly | Q.kCGWindowListExcludeDesktopElements, 0) or []
         for f in schermo():  # da davanti a dietro
             n, chi, b = f["kCGWindowNumber"], f.get("kCGWindowOwnerName"), f["kCGWindowBounds"]
@@ -173,9 +173,10 @@ elif MAC:
                 for c in (_ax(e, "AXChildren", []) or []) if liv < 12 else []: giu(c, liv + 1)
             for e in _ax(AS.AXUIElementCreateApplication(f["kCGWindowOwnerPID"]), "AXWindows", []) or []: giu(e)
             print("   davanti a", (x, y), "c'è una finestra di", chi, tuple(int(v) for v in b.values()), "|".join(t for _, _, t in pezzi if t)[:300], flush=True)
-            no = next((e for e, r, t in pezzi if r == "AXButton" and t.replace("\u2019", "'") == "Don't Allow"), None)
-            if no is None and chi != "UserNotificationCenter": continue
-            if no is not None: print("   premo «Don't Allow»:", AS.AXUIElementPerformAction(no, "AXPress"), flush=True); time.sleep(1.5)
+            tasti = {t.replace("\u2019", "'"): e for e, r, t in pezzi if r == "AXButton"}
+            risposta = next((t for t in ("Don't Allow", "Allow") if t in tasti), None)
+            if not risposta and chi != "UserNotificationCenter": continue
+            if risposta: print(f"   premo «{risposta}»:", AS.AXUIElementPerformAction(tasti[risposta], "AXPress"), flush=True); time.sleep(1.5)
             if any(g["kCGWindowNumber"] == n for g in schermo()): subprocess.run(["killall", chi]); time.sleep(1.5)
             print("   è ancora lì:", any(g["kCGWindowNumber"] == n for g in schermo()), flush=True)
     def clic(x, y, destro=False):
