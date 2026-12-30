@@ -32,7 +32,15 @@ def textedit(volte):
     esito("confronto: TextEdit va e torna sempre", f is not None and None not in r, (prima, r, in_vista("TextEdit"))); qui.foto(f"confronto-textedit-{len(esiti)}"); comando("killall", "TextEdit"); time.sleep(2)
 
 
-def sana(minuti=20):
+def guarisci(n):
+    """Il Dock malato aspetta il servizio delle icone, che non risponde nemmeno al primo messaggio (dock-fermo.txt del giro 52857527737): si guarda dov'è fermo e si fa ripartire. Solo qui, la macchina è usa e getta."""
+    di("  ", " | ".join(r for r in comando("ps", "-axo", "pid,user,etime,time,comm").splitlines() if "iconservices" in r))
+    for p in ("iconservicesagent", "iconservicesd"): subprocess.run(["sudo", "sample", p, "1", "-file", str(FOTO / f"{p}-{n}.txt")], capture_output=True, timeout=60)
+    for p in ("iconservicesagent", "iconservicesd"): comando("sudo", "killall", "-9", p)
+    comando("killall", "-9", "Dock"); time.sleep(8)
+
+
+def sana(minuti=8):
     """Vero quando TextEdit va nel Dock e a schermo intero, e ritorna. Certi Mac di GitHub all'inizio non ci riescono (uno è guarito dopo 20 minuti, uno mai): finchè sono così si perdono anche clic e finestre dell'app,
     con la 1.5.8, la 1.6.0 e la 1.6.1 allo stesso modo, e le prove fatte lì non dicono niente (30/12/2026)."""
     inizio, n = time.time(), 0
@@ -47,6 +55,7 @@ def sana(minuti=20):
         comando("killall", "TextEdit"); n += 1; di("   TextEdit nel Dock, fuori, a schermo intero, indietro:", r, "dopo", round(time.time() - inizio), "secondi")
         if len(r) == 4 and None not in r: return True
         if n == 1: subprocess.run(["sample", "Dock", "2", "-file", str(FOTO / "dock-fermo.txt")], capture_output=True, timeout=60)
+        if minuti >= 1 and n < 6: guarisci(n)
         time.sleep(20)
     return False
 
