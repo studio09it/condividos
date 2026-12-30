@@ -547,9 +547,12 @@ class _ImpostazioniState extends State<Impostazioni>
             }
           }
         }
-        if (libere.isNotEmpty) sezione(SezioneImp(p.nome, libere));
-        if (protette.isNotEmpty) {
-          sezione(SezioneImp(p.nome, protette, protetta: true));
+        // anche qui le libere stanno sotto, col nome della pagina scritto una volta
+        final sole = protette.isEmpty;
+        if (!sole) sezione(SezioneImp(p.nome, protette, protetta: true));
+        if (libere.isNotEmpty) {
+          sezione(SezioneImp(sole ? p.nome : '', libere),
+              sopra: sole ? 26 : 10);
         }
       }
     }

@@ -1310,12 +1310,19 @@ void main() {
         expect(r.lucchetto && r.sezione.righe.any((v) => v.libera), isFalse,
             reason: r.sezione.titolo);
       }
-      // e nessun titolo due volte
-      final titoli = [
-        for (final r in t.widgetList<RiquadroImp>(find.byType(RiquadroImp)))
-          if (r.sezione.titolo.isNotEmpty) r.sezione.titolo
-      ];
-      expect(titoli.toSet().length, titoli.length, reason: '$titoli');
+      // e nessun titolo due volte, neanche cercando
+      List<String> titoli() => [
+            for (final r in t.widgetList<RiquadroImp>(find.byType(RiquadroImp)))
+              if (r.sezione.titolo.isNotEmpty) r.sezione.titolo
+          ];
+      expect(titoli().toSet().length, titoli().length, reason: '${titoli()}');
+      cercaImpostazione.text = 'collega';
+      await gira(t);
+      expect(find.byType(RiquadroImp).evaluate().length,
+          greaterThan(titoli().length));
+      expect(titoli().toSet().length, titoli().length, reason: '${titoli()}');
+      cercaImpostazione.clear();
+      await gira(t);
       // Windows a un amministratore non chiede la password, solo un sì
       expect(scritto('Per cambiarle serve la password di amministratore.'),
           isWindows ? findsNothing : findsOneWidget);
