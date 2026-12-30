@@ -77,7 +77,7 @@ class Computer:
         return aspetta(lambda: next((f for f in self.finestre() if f["id"] not in noti and f["w"] > 100 and f["x"] > -30000), None), secondi)
 
     def pezzi(self, fin):
-        return [dict(zip(("liv", "ruolo", "nome", "valore", "stato", "x", "y", "w", "h"), r)) for r in self.albero(fin)]
+        return [dict(zip(("liv", "ruolo", "nome", "valore", "stato", "x", "y", "w", "h"), r)) for r in self.albero(fin)] if fin else []
 
     def testo(self, fin): return "\n".join(filter(None, (t for p in self.pezzi(fin) for t in (p["nome"], p["valore"]))))
 
@@ -89,14 +89,14 @@ class Computer:
         q = [p for p in self.pezzi(fin) if va(p)]
         dentro = lambda a, b: a is not b and b["x"] <= a["x"] and b["y"] <= a["y"] and a["x"] + a["w"] <= b["x"] + b["w"] and a["y"] + a["h"] <= b["y"] + b["h"] and (a["w"], a["h"]) != (b["w"], b["h"])
         q = [p for p in q if not any(dentro(o, p) for o in q)]
-        return q[n] if n < len(q) else None
+        return q[n] if -len(q) <= n < len(q) else None
 
     def aspetta_nome(self, fin, nome, secondi=15, **k): return aspetta(lambda: self.trova(fin, nome, **k), secondi)
 
     def premi(self, fin, nome, secondi=5, destro=False, dx=0, dy=0, **k):
         """Clic al centro di quel pezzo (più dx, dy). Falso, e una riga nel registro, se non c'è."""
         p = self.aspetta_nome(fin, nome, secondi, **k)
-        if not p: di("   non trovo", repr(nome), "in", repr(fin["titolo"])); return False
+        if not p: di("   non trovo", repr(nome), "in", repr(fin and fin["titolo"])); return False
         self.clic(p["x"] + p["w"] // 2 + dx, p["y"] + p["h"] // 2 + dy, destro); return True
 
     def ritrai(self, nome, fin=None):
@@ -128,6 +128,7 @@ def apri_app(**opzioni):
     """L'app da capo con queste opzioni: rende la finestra principale, ferma e disegnata."""
     chiudi_app(); locali(**opzioni); prima = qui.finestre(); lancia(); f = qui.nuova(prima, 60)
     if f: time.sleep(6)
+    if MAC: aspetta(lambda: porta(21118), 60)  # lì chi riceve è l'app stessa, appena riaperta
     return f and next((x for x in qui.finestre() if x["id"] == f["id"]), f)
 
 

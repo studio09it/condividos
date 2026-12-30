@@ -83,9 +83,9 @@ if WIN:
         time.sleep(.3)
     VK = dict(Return=13, Escape=27, Tab=9, BackSpace=8, Delete=46, Down=40, Up=38, Left=37, Right=39, ctrl=17, shift=16, alt=18, F2=113)
     def tasto(nome):
-        k = [VK.get(p) or ord(p.upper()) for p in nome.split("+")]
-        for v in k: _tasto(v, 0, 0)
-        for v in reversed(k): _tasto(v, 0, 2)
+        k = [VK.get(p) or ord(p.upper()) for p in nome.split("+")]  # Flutter riconosce il tasto dal codice di scansione, e le frecce solo se «estese»
+        for v in k: _tasto(v, u.MapVirtualKeyW(v, 0), int(v in range(33, 47)))
+        for v in reversed(k): _tasto(v, u.MapVirtualKeyW(v, 0), 2 + int(v in range(33, 47)))
         time.sleep(.4)
     def misura(fin, x, y, larga, alta): u.SetWindowPos(fin["id"], 0, x, y, larga, alta, 0x14); time.sleep(1.2)
     def davanti(fin): u.keybd_event(0x12, 0, 0, 0); u.keybd_event(0x12, 0, 2, 0); u.SetForegroundWindow(fin["id"]); time.sleep(.6)
@@ -102,7 +102,8 @@ elif MAC:
         out = []
         for f in Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly | Q.kCGWindowListExcludeDesktopElements, 0) or []:
             b = f["kCGWindowBounds"]
-            if f.get("kCGWindowOwnerName") != "CondividOS" or f.get("kCGWindowLayer", 0) != 0 or b["Height"] < 60: continue
+            # livello 3: chi riceve sta sopra a tutte
+            if f.get("kCGWindowOwnerName") != "CondividOS" or f.get("kCGWindowLayer", 0) not in (0, 3) or b["Height"] < 60: continue
             out.append({"id": int(f["kCGWindowNumber"]), "titolo": f.get("kCGWindowName") or "", "classe": "", "pid": int(f["kCGWindowOwnerPID"]), "x": int(b["X"]), "y": int(b["Y"]), "w": int(b["Width"]), "h": int(b["Height"])})
         return out
 
@@ -157,10 +158,11 @@ elif MAC:
             for giu in (True, False):
                 e = Q.CGEventCreateKeyboardEvent(None, 0, giu); Q.CGEventKeyboardSetUnicodeString(e, len(c), c); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.015)
         time.sleep(.3)
-    TASTI = dict(Return=36, Escape=53, Tab=48, BackSpace=51, Delete=117, Down=125, Up=126, Left=123, Right=124, F2=120, a=0, c=8, v=9, w=13, q=12, n=45, f=3, m=46)
+    TASTI = dict(Return=36, Escape=53, Tab=48, BackSpace=51, Delete=117, Down=125, Up=126, Left=123, Right=124, F2=120, **dict(zip("asdfhgzxcvbqweryt1234650978ouipljknm,.", (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 29, 25, 26, 28, 31, 32, 34, 35, 37, 38, 40, 45, 46, 43, 47))))
     def tasto(nome):
         *mod, k = nome.split("+")
-        fl = sum(dict(ctrl=Q.kCGEventFlagMaskControl, cmd=Q.kCGEventFlagMaskCommand, shift=Q.kCGEventFlagMaskShift, alt=Q.kCGEventFlagMaskAlternate)[m] for m in mod)
+        # col segno del tasto di sinistra: è quello che guarda Flutter
+        fl = sum(dict(ctrl=Q.kCGEventFlagMaskControl | 1, cmd=Q.kCGEventFlagMaskCommand | 8, shift=Q.kCGEventFlagMaskShift | 2, alt=Q.kCGEventFlagMaskAlternate | 32)[m] for m in mod)
         for giu in (True, False):
             e = Q.CGEventCreateKeyboardEvent(None, TASTI[k], giu); Q.CGEventSetFlags(e, fl); Q.CGEventPost(Q.kCGHIDEventTap, e); time.sleep(.05)
         time.sleep(.4)
@@ -181,7 +183,9 @@ else:
     gi.require_version("Atspi", "2.0")
     from gi.repository import Atspi
     Atspi.init(); Atspi.set_timeout(6000, 20000)
-    def _sh(*a): return subprocess.run(a, capture_output=True, text=True).stdout
+    def _sh(*a):
+        try: return subprocess.run(a, capture_output=True, text=True, timeout=20).stdout
+        except subprocess.TimeoutExpired: return ""
     def finestre():
         out = []
         for i in _sh("xdotool", "search", "--onlyvisible", "--name", ".*").split():
