@@ -2,7 +2,6 @@
 La copriva desktop_drop; e in alto, quindi su tutta la striscia, su macOS 15 la barra strumenti vuota dei semafori (31/12/2026: chi c'è sotto al mouse l'ha detto hitTest: con lldb, tappe_primoclicquindici.py nel commit e7fdf62)."""
 from base import *
 import tappe_ricevo as tr
-from tappe_mac import trascina
 
 
 def finder(): subprocess.run(["open", "-a", "Finder"]); time.sleep(2)
@@ -16,6 +15,13 @@ def clic(nome, fatto):
     esito(f"primo clic su «{nome}», con il Finder davanti", va, tr.riceve())
     if not va: tr.premi(qui, tr.riceve(), nome); aspetta(fatto, 6)
     time.sleep(1.5)
+
+
+def trascina(x, y, dx, dy):
+    """Col passo di una mano: mezzo secondo in tutto. Tutte le mosse insieme (tappe_mac.trascina) la grande resta indietro di 70 punti, anche con la 1.6.1 di prima."""
+    qui.muovi(x, y); time.sleep(.3); mani._mouse(mani.Q.kCGEventLeftMouseDown, x, y); time.sleep(.2)
+    for i in range(1, 26): mani._mouse(mani.Q.kCGEventLeftMouseDragged, x + dx * i / 25, y + dy * i / 25); time.sleep(.02)
+    time.sleep(.3); mani._mouse(mani.Q.kCGEventLeftMouseUp, x + dx, y + dy); time.sleep(1)
 
 
 def sposta(quale):

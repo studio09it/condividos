@@ -1,49 +1,72 @@
-"""Solo Mac: le due volte che l'app si chiude da sola con la finestra accesa, «Aggiorna» dal disco e «Riapri» del primo avvio, tante di fila.
-Il 31/12/2026, su un Mac Intel, una volta su dieci cadeva in quel momento: exit smontava gli oggetti del C++ col motore di Flutter ancora in moto."""
+"""Solo Mac: le volte che l'app si chiude da sola con la finestra aperta, tante di fila: «Aggiorna» dal disco, «Riapri» del primo avvio,
+l'avvio automatico messo e tolto. Il 31/12/2026, sui Mac Intel, lì ogni tanto cadeva: exit smontava gli oggetti del C++ col motore di Flutter ancora in moto."""
 from base import *
-from tappe_mac import PACCHETTO, comando, con_open, dal_disco, finito, servizio
+import datetime
+from tappe_impostazioni import entra, tocca
+from tappe_mac import PACCHETTO, PRONTA, comando, con_open, dal_disco, finito, servizio
 from tappe_aggiornamac import APP, due
 
-VOLTE = 25; PERMESSI = "/Library/Application Support/com.apple.TCC/TCC.db"
+PERMESSI = "/Library/Application Support/com.apple.TCC/TCC.db"
 
 
-def rapporti(): return set(comando("sudo", "find", str(CASA / "Library/Logs/DiagnosticReports"), "/Library/Logs/DiagnosticReports", "-iname", "CondividOS*.ips").split("\n")) - {""}
+def quando(t): return datetime.datetime.strptime(t[:19] + t[-5:], "%Y-%m-%d %H:%M:%S%z").timestamp()
 def aperte(): return {f["pid"] for f in qui.finestre() if f["titolo"] == "CondividOS"}
+def dopo(f): return aspetta(lambda: finito(f), 60, .2) and aspetta(lambda: next((x for x in qui.finestre() if x["titolo"] == "CondividOS" and x["pid"] != f["pid"]), None), 40)
 
 
-def accesso(si):
-    """Il permesso Accessibilità dell'app, dato o tolto dalle Impostazioni di Sistema."""
-    comando("sudo", "sqlite3", PERMESSI, "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,csreq,policy_id,indirect_object_identifier_type,indirect_object_identifier,indirect_object_code_identity,flags,last_modified) "
-            f"VALUES ('kTCCServiceAccessibility','{PACCHETTO}',0,{2 if si else 0},4,1,NULL,NULL,NULL,'UNUSED',NULL,0,strftime('%s','now'));"); comando("sudo", "killall", "tccd")
+def cadute():
+    """[(quando, chi, dove)] Senza i processi che ferma launchd: cambiare l'Info.plist, come fa questa prova, guasta la firma e macOS non fa partire il servizio."""
+    r = []
+    for p in comando("sudo", "find", str(CASA / "Library/Logs/DiagnosticReports"), "/Library/Logs/DiagnosticReports", "-iname", "CondividOS*.ips").split("\n"):
+        d = json.loads(comando("sudo", "cat", p).partition("\n")[2] or "{}") if p else {}
+        if d and d.get("termination", {}).get("byProc") != "launchd": r.append((quando(d["captureTime"]), d["pid"], d["procPath"], d["threads"][d.get("faultingThread", 0)].get("name")))
+    return r
 
 
-def aggiorna():
+def aggiorna(n):
     """Quella installata, col servizio acceso, si finge la 1.6.0: la copia del disco la sostituisce."""
     aspetta(due, 40); comando("sudo", "plutil", "-replace", "CFBundleShortVersionString", "-string", "1.6.0", str(APP / "Contents/Info.plist"))
     f = con_open(dal_disco())
-    if not (f and qui.premi(f, "Aggiorna", 20)): return di("   non trovo «Aggiorna»", f and qui.testo(f)[:200])
-    return aspetta(lambda: finito(f), 60, .2) and aspetta(lambda: aperte() - {f["pid"]}, 40)
+    return dopo(f) if f and qui.premi(f, "Aggiorna", 20) else di("   non trovo «Aggiorna»", f and qui.testo(f)[:200])
 
 
-def riavvia():
-    """Dato l'ultimo permesso, il primo avvio finisce con un pulsante che chiude l'app e la riapre."""
-    accesso(False); locali(theme="system"); f = con_open(APP)
-    if not (f and qui.aspetta_nome(f, "Prepara questo Mac", 15)): accesso(True); return di("   non è il primo avvio", f and qui.testo(f)[:200])
-    accesso(True)
-    if not qui.premi(f, "Riapri CondividOS e finisci", 20): return di("   non trovo il pulsante per riaprire", qui.testo(f)[:300])
-    return aspetta(lambda: finito(f), 20, .2) and aspetta(lambda: aperte() - {f["pid"]}, 30)
+def riavvia(n):
+    """L'ultimo permesso vale solo dopo aver riaperto l'app: il primo avvio finisce con un pulsante che lo fa. Qui manca il Monitoraggio input."""
+    comando("sudo", "sqlite3", PERMESSI, f"UPDATE access SET auth_value=0 WHERE client='{PACCHETTO}' AND service='kTCCServiceListenEvent'"); comando("sudo", "killall", "tccd")
+    locali(theme="system"); f = con_open(APP); va = qui.premi(f, "Attiva, Monitoraggio input", 20)
+    time.sleep(3); qui.davanti(f)  # il pannello di macOS si apre davanti
+    if n == 0: qui.ritrai("uscite-riavvia", f)
+    va = va and qui.premi(f, "Riapri CondividOS e finisci", 10); t = "" if va else qui.testo(f)[:300]; r = va and dopo(f)
+    comando("sudo", "sqlite3", PERMESSI, f"UPDATE access SET auth_value=2 WHERE client='{PACCHETTO}' AND service='kTCCServiceListenEvent'"); comando("sudo", "killall", "tccd"); comando("pkill", "-x", "System Settings")
+    return r or di("   non si riapre", va, t)
+
+
+def avvio(n):
+    """Tolto nelle impostazioni e rimesso dall'avviso in cima, come farebbe una persona: tutte e due le volte la finestra si chiude e si riapre."""
+    aspetta(due, 20) or (servizio(True), aspetta(due, 60))
+    locali(**PRONTA); f = con_open(APP)
+    if not (f and entra(f) and tocca(f, "Chi si collega a me") and tocca(f, "Gli altri possono collegarsi", destra=True)): return di("   non trovo come spegnerlo", f and qui.testo(f)[:300])
+    g = dopo(f)
+    if not g: return di("   spento, non si riapre", finito(f))
+    time.sleep(3); g = next(x for x in qui.finestre() if x["id"] == g["id"]); qui.davanti(g)
+    if n == 0: qui.ritrai("uscite-avvio-tolto", g)
+    if not (qui.premi(g, "Riaccendi", 15) and qui.premi(g, "Installa", 15)): return di("   non trovo come riaccenderlo", qui.testo(g)[:300])
+    h = dopo(g)
+    if n == 0 and h: time.sleep(4); qui.ritrai("uscite-avvio-messo", h)
+    return h and aspetta(due, 40) or di("   riacceso, non si riapre", finito(g), due())
 
 
 def prova():
     if not MAC: return di("   solo sul Mac")
     comando("defaults", "write", "com.apple.CrashReporter", "DialogType", "none")  # il suo avviso coprirebbe la finestra dopo
-    servizio(True); aspetta(due, 60); comando("open", str(next(pathlib.Path.cwd().glob("rustdesk-*.dmg")))); aspetta(dal_disco, 40)
-    comando("sudo", "security", "authorizationdb", "write", "system.privilege.admin", "allow")
-    for passo in aggiorna, riavvia:
-        prima, bene = rapporti(), 0
-        for n in range(VOLTE):
-            chiudi_app(); va = passo(); bene += bool(va)
+    chiudi_app(); servizio(True); aspetta(due, 60); comando("open", str(next(pathlib.Path.cwd().glob("rustdesk-*.dmg")))); aspetta(dal_disco, 40)
+    comando("sudo", "security", "authorizationdb", "write", "system.privilege.admin", "allow"); giri = []
+    for passo, volte in (avvio, 12), (riavvia, 6), (aggiorna, 25):
+        t, bene = time.time(), 0
+        for n in range(volte):
+            chiudi_app(); va = passo(n); bene += bool(va)
             if not va or n == 0: qui.foto(f"uscite-{passo.__name__}-{n}")
-        chiudi_app(); time.sleep(8); nuovi = rapporti() - prima
-        esito(f"uscite: {passo.__name__}, si chiude e si riapre ogni volta", bene == VOLTE, f"{bene} su {VOLTE}")
-        esito(f"uscite: {passo.__name__}, non cade mai", not nuovi, f"{len(nuovi)} cadute su {VOLTE}")
+        esito(f"uscite: {passo.__name__}, si chiude e si riapre ogni volta", bene == volte, f"{bene} su {volte}"); giri.append((passo.__name__, volte, t, time.time())); time.sleep(3)
+    chiudi_app(); time.sleep(60); tutte = cadute()  # macOS scrive il rapporto anche 45 secondi dopo
+    for nome, volte, da, a in giri:
+        sue = [c[1:] for c in tutte if da <= c[0] <= a + 3]; esito(f"uscite: {nome}, non cade mai", not sue, f"{len(sue)} cadute su {volte}: {sue}")

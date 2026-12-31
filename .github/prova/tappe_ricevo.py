@@ -72,6 +72,7 @@ def comandi(ci_sono):
 
 def sistema():
     """La barra dei comandi ferma. Su Windows e Mac si guarda e basta: il mouse mandato di là tornerebbe addosso alla prova."""
+    if MAC: qui.davanti(s)  # le prove di prima possono aver lasciato una finestra del Finder proprio sopra la barra (giri 52895362218 e 52895400575)
     if qui.trova(s, "Mostra i comandi"): premi(qui, s, "Mostra i comandi")
     premi(qui, s, "Tieni aperta la barra", secondi=1)
     if not DUE: premi(qui, s, "Guarda", secondi=1)
