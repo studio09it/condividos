@@ -70,5 +70,6 @@ def prova():
             if not va or n == 0: qui.foto(f"uscite-{passo.__name__}-{n}")
         esito(f"uscite: {passo.__name__}, si chiude e si riapre ogni volta", bene == volte, f"{bene} su {volte}"); giri.append((passo.__name__, volte, t, time.time())); time.sleep(3)
     chiudi_app(); time.sleep(60); tutte = cadute()  # macOS scrive il rapporto anche 45 secondi dopo
+    servizio(False); comando("hdiutil", "detach", str(dal_disco().parent))  # com'era prima, per le tappe dopo
     for nome, volte, da, a in giri:
         sue = [c[1:] for c in tutte if da <= c[0] <= a + 3]; esito(f"uscite: {nome}, non cade mai", not sue, f"{len(sue)} cadute su {volte}: {sue}")
