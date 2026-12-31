@@ -134,7 +134,8 @@ pub fn update_me(_path: String) {
     #[cfg(target_os = "macos")]
     {
         match crate::platform::update_me() {
-            Ok(()) => std::process::exit(0),
+            // non exit: smonterebbe gli oggetti del C++ mentre Flutter 3.24 (Mac Intel) sta ancora disegnando
+            Ok(()) => unsafe { hbb_common::libc::_exit(0) },
             Err(e) => log::error!("update_me: {e}"),
         }
     }
