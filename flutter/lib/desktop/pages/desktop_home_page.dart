@@ -895,7 +895,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           app
         ],
         mode: ProcessStartMode.detached);
-    exit(0);
+    // non exit: smonterebbe gli oggetti del C++ mentre Flutter sta ancora disegnando, e il programma cadrebbe
+    Process.killPid(pid, ProcessSignal.sigkill);
   }
 
   Widget buildInstallCard(String title, String content, String btnText,
