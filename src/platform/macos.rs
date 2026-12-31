@@ -968,9 +968,9 @@ pub fn is_installed() -> bool {
 }
 
 pub fn quit_gui() {
-    unsafe {
-        let () = msg_send!(NSApp(), terminate: nil);
-    };
+    // CondividOS: con `terminate:`, che da un filo secondario torna subito, o con `exit`, si smontano gli
+    // oggetti del C++ mentre Flutter sta ancora disegnando, e il programma cade
+    unsafe { hbb_common::libc::_exit(0) }
 }
 
 pub fn update_me() -> ResultType<()> {
