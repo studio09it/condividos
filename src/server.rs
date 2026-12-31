@@ -676,7 +676,9 @@ pub async fn start_server(is_server: bool, no_server: bool) {
     });
 
     if is_server {
-        #[cfg(windows)]
+        // CondividOS: come su Windows. Se intanto è partito il servizio (acceso dall'app, o all'accesso) riceve
+        // lui, e la finestra resta aperta: prima si chiudeva e non tornava
+        #[cfg(any(windows, target_os = "macos"))]
         if !crate::is_server() {
             if let Err(err) = start_gui_ipc().await {
                 log::error!("Local hosting unavailable: failed to start GUI IPC listener: {err:#}");
@@ -684,7 +686,7 @@ pub async fn start_server(is_server: bool, no_server: bool) {
             }
         }
         crate::common::set_server_running(true);
-        if !cfg!(windows) || crate::is_server() {
+        if !cfg!(any(windows, target_os = "macos")) || crate::is_server() {
             std::thread::spawn(move || {
                 if let Err(err) = crate::ipc::start("") {
                     log::error!("Failed to start ipc: {}", err);
@@ -785,7 +787,7 @@ pub async fn start_server(is_server: bool, no_server: bool) {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 async fn start_gui_ipc() -> ResultType<()> {
     let incoming = crate::ipc::new_listener("").await?;
     tokio::spawn(crate::ipc::start_with_listener("", incoming));
