@@ -53,7 +53,8 @@ def premi(c, fin, nome, secondi=5):
 
 def manda(c, fin, testo):
     """Un messaggio nella chat aperta. Il campo si preme accanto a «Invia»: sul Mac i campi non dicono come si chiamano. Due volte la stessa frase: lì il 30/12 una lettera si è persa per strada."""
-    c.premi(fin, "Invia", dx=-60); c.scrivi(f"{testo}, {testo}"); premi(c, fin, "Invia")
+    if not c.premi(fin, "Invia", dx=-60): c.foto("ricevo-errore-chat")
+    c.scrivi(f"{testo}, {testo}"); premi(c, fin, "Invia")
 
 
 def acceso(p): return p["stato"] & 0x10 if WIN else p["valore"] == "1" if MAC else "checked" in p["stato"].split(",")
