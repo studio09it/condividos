@@ -130,9 +130,17 @@ def piu_schede():
     qui.premi(f, "Scollega, " + nomi[0]); esito("terminale: chiusa l'ultima scheda si chiude la finestra", sparita(f))
 
 
+def perche(f):
+    """Un clic su «Tieni aperto» che non si vede: perso, o l'app lo esegue in ritardo? E intanto che cosa la tiene ferma."""
+    qui.foto(f"terminale-07b-schermo-{len(esiti)}")
+    if not MAC: return
+    subprocess.run(["sample", str(f["pid"]), "1", "-file", str(FOTO / f"clic-perso-{len(esiti)}.txt")], capture_output=True, timeout=60); t = time.time()
+    di("   clic perso: acceso da solo", bool(aspetta(lambda: acceso(qui.trova(f, TIENI)), 25, .5)), "dopo altri", round(time.time() - t), "secondi")
+
+
 def resta_aperto():
     f = apri("--terminal"); pronta(f); prima = shell("lasciata"); qui.premi(f, TIENI); time.sleep(1)
-    if not esito("terminale: un clic accende «Tieni aperto»", acceso(qui.trova(f, TIENI))): qui.foto("terminale-07b-schermo")
+    if not esito("terminale: un clic accende «Tieni aperto»", acceso(qui.trova(f, TIENI))): perche(f)
     qui.ritrai("terminale-07-tieni-aperto", f); via = chiudi(f); time.sleep(3)
     esito("terminale: con «Tieni aperto» la finestra si chiude e la shell no", via and prima and not finita(prima), (via, prima))
     f = apri("--terminal"); pronta(f); s = shell("ritrovata"); qui.ritrai("terminale-08-ritrovato", f)

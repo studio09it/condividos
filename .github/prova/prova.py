@@ -36,7 +36,7 @@ def prepara_mac():
     # appena accesa la macchina è sovraccarica: il 30/12/2026 il Dock, che anima lo schermo intero, è rimasto due minuti ad aspettare le icone
     prima = os.getloadavg()[0]; t = time.time(); aspetta(lambda: os.getloadavg()[0] < 2 * os.cpu_count(), 240, 3); di("carico:", round(prima, 1), "->", round(os.getloadavg()[0], 1), "in", round(time.time() - t), "secondi, processori", os.cpu_count())
     # quando è fermo nemmeno TextEdit si riduce a icona o va a schermo intero (giro 52835404535): riparte senza icone da caricare, e si comincia solo quando TextEdit ci riesce
-    if not {"tienidue", "ruba"} & set(sys.argv):  # quelle la vogliono com'è
+    if not {"tienidue", "ruba", "dueterminali"} & set(sys.argv):  # quelle la vogliono com'è
         for k in ("persistent-apps", "persistent-others"): subprocess.run(["defaults", "write", "com.apple.dock", k, "-array"])
         subprocess.run(["killall", "Dock"]); time.sleep(6)
         esito("la macchina è sana: TextEdit va nel Dock, a schermo intero e torna", importlib.import_module("tappe_confronto").sana())
@@ -117,6 +117,7 @@ if __name__ == "__main__":
     cadute()
     if MAC: log.flush(); n = base.mani.persi(); esito("il lettore di schermo non perde niente", not n, f"{n} aggiornamenti buttati via")
     if MAC: [di("macOS ha chiesto a nome dell'app:", t[:300]) for t in base.mani.domande if "CondividOS" in t]  # su macOS 27 quella sullo schermo c'è anche con la 1.6.0
+    if MAC: [shutil.copy(r, FOTO / f"registro-{r.parent.name}-{r.name}") for r in (CASA / "Library/Logs").rglob("*.log") if "condividos" in str(r).lower()]  # quelli di Rust, coi tempi
     log.flush(); t = (FOTO / "app.log").read_text(errors="replace")
     # senza org.freedesktop.ScreenSaver, che un desktop vero ha, Linux non sa tenere acceso lo schermo: lo dice e va avanti
     male = [r for r in t.split("\n") if any(x in r for x in ("EXCEPTION", "Another exception", "Unhandled Exception", "overflowed")) and "ScreenSaver" not in r]
