@@ -15,7 +15,7 @@ def dopo(f): return aspetta(lambda: finito(f), 60, .2) and altra(f)
 
 
 def cadute():
-    """[(quando, chi, dove)] Senza i processi che ferma launchd: cambiare l'Info.plist, come fa questa prova, guasta la firma e macOS non fa partire il servizio."""
+    """[(quando, chi, dove)] Senza quelli che ferma launchd: update.scpt accende l'agente e subito lo fa ripartire (kickstart -k), e ogni tanto lo prende appena nato."""
     r = []
     for p in comando("sudo", "find", str(CASA / "Library/Logs/DiagnosticReports"), "/Library/Logs/DiagnosticReports", "-iname", "CondividOS*.ips").split("\n"):
         d = json.loads(comando("sudo", "cat", p).partition("\n")[2] or "{}") if p else {}
