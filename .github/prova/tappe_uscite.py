@@ -50,7 +50,7 @@ def avvio(n):
     if not g: return di("   spento, non si riapre", finito(f))
     time.sleep(3); g = next(x for x in qui.finestre() if x["id"] == g["id"]); qui.davanti(g)
     if n == 0: qui.ritrai("uscite-avvio-tolto", g)
-    if not (qui.premi(g, "Riaccendi", 15) and qui.premi(g, "Installa", 15)): return di("   non trovo come riaccenderlo", qui.testo(g)[:300])
+    if not (qui.premi(g, "Riaccendi", 15) and qui.premi(g, "Attiva", 15)): return di("   non trovo come riaccenderlo", qui.testo(g)[:300])
     h = dopo(g)
     if n == 0 and h: time.sleep(4); qui.ritrai("uscite-avvio-messo", h)
     return h and aspetta(due, 40) or di("   riacceso, non si riapre", finito(g), due())
