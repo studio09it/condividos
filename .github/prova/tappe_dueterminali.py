@@ -17,4 +17,4 @@ def prova():
         for parte in (T.comandi, T.piu_schede, T.resta_aperto):
             try: parte()
             except Exception: traceback.print_exc(file=sys.stdout)
-            if not principale() or any(map(collegamento, qui.finestre())): apri_app()
+            if not T.principale() or any(map(collegamento, qui.finestre())): apri_app()
