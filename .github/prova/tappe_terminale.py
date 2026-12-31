@@ -194,6 +194,7 @@ def tunnel():
     esito("terminale: un file da 3 MB passa dal tunnel senza cambiare", aspetta(lambda: scarica(di_qui, "grosso.bin") == GROSSO, 30)); qui.ritrai("terminale-12-tunnel-aperto", f)
     di("   finestre:", [(x["titolo"][-28:], x["x"], x["y"], x["w"], x["h"]) for x in qui.finestre()])
     appunti("vuoto"); qui.premi(f, copia); qui.foto("terminale-12b-copiato"); time.sleep(1); t = appunti(); esito("terminale: Copia mette negli appunti l'indirizzo da aprire", t == f"localhost:{di_qui}", t)
+    if MAC: time.sleep(8)  # chi riceve, sullo stesso Mac, si apre adesso e si prende la tastiera
     aggiungi(f, di_qui, di_la); esito("terminale: la stessa porta due volte è rifiutata", qui.aspetta_nome(f, f"La porta {di_qui} è già nell'elenco", 5))
     qui.misura(f, 30, 40, 460, 640); qui.ritrai("terminale-13-tunnel-stretto", f); g = ora(f); pp = [qui.trova(f, n) for n in ("Aggiungi", copia, "Togli questo tunnel")]
     no, b = qui.trova(f, f"La porta {di_qui} è già nell'elenco"), pp[0]; esito("terminale: nel tunnel stretto l'errore sta fra le porte e l'indirizzo", no and b and no["y"] + no["h"] <= b["y"], (no, b))

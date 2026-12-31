@@ -105,7 +105,9 @@ class Computer:
         """Sul Mac chi riceve sta sopra a tutte: su uno schermo piccolo coprirebbe quello che si sta premendo."""
         for f in self.finestre() if MAC else []:
             if f["sopra"] and f["id"] != fin["id"] and f["x"] <= x < f["x"] + f["w"] and f["y"] <= y < f["y"] + f["h"]:
-                di("   chi riceve copre quel punto: lo sposto"); self.misura(f, 10, mani.Q.CGDisplayPixelsHigh(mani.Q.CGMainDisplayID()) - 70, f["w"], f["h"])
+                s = mani.Q.CGMainDisplayID(); alto = mani.Q.CGDisplayPixelsHigh(s)
+                # in basso a sinistra; su uno schermo basso (Apple Silicon di GitHub, 1600x900) lì ci sono i pulsanti della finestra dei file: quasi tutta fuori a destra
+                di("   chi riceve copre quel punto: lo sposto"); self.misura(f, 10 if alto >= 1000 else mani.Q.CGDisplayPixelsWide(s) - 40, alto - 70, f["w"], f["h"])
 
     def ritrai(self, nome, fin=None):
         """Foto più l'elenco dei nomi in foto/<nome>.txt: da usare a ogni passo che si vuole poter guardare dopo."""
