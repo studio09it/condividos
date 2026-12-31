@@ -29,15 +29,24 @@ def striscia():
     return r
 
 
-def clic(quale):
-    r = striscia(); finder(); sotto(r, quale); p = tr.quale(qui, r, "Apri i dettagli"); qui.clic(p["x"] + p["w"] // 2, p["y"] + p["h"] // 2)
-    va = aspetta(lambda: tr.riceve(striscia=False), 4); qui.foto(f"quindici-{quale}"); esito(f"primo clic sulla striscia, {quale}", va, tr.riceve())
-    if not va: sotto(r, "dopo il primo clic"); tr.premi(qui, tr.riceve(), "Apri i dettagli"); tr.riceve(6, False)
-    time.sleep(1)
+def clic(quale, nome, fatto):
+    """Un clic solo su [nome] con il Finder davanti; se non è entrato, un altro per andare avanti."""
+    finder(); r = tr.riceve(); p = tr.quale(qui, r, nome); qui.clic(p["x"] + p["w"] // 2, p["y"] + p["h"] // 2)
+    va = aspetta(fatto, 4); qui.foto(f"quindici-{quale}-{nome}"); esito(f"primo clic su «{nome}», {quale}", va, tr.riceve())
+    if not va: tr.premi(qui, tr.riceve(), nome); aspetta(fatto, 6)
+    time.sleep(1.5)
+
+
+def giro(quale):
+    striscia(); clic(quale, "Apri i dettagli", lambda: tr.riceve(striscia=False)); clic(quale, "Riduci a una striscia", lambda: tr.riceve(striscia=True))
 
 
 def prova():
     tr.principale = apri_app()["pid"]; tr.s = tr.entra(); aspetta(lambda: tr.riceve(striscia=False), 15); time.sleep(9)
-    clic("com'è")
-    r = striscia(); lldb(r["pid"], f"(void)[{BARRA} setHidden:(char)1]; {BARRA}"); clic("senza la barra del titolo")
-    r = striscia(); lldb(r["pid"], f"(void)[{FIN} setToolbar:(id)0]; {FIN}"); clic("senza la barra strumenti")
+    r = striscia(); giro("com'è")
+    # il rimedio: su questo processo la barra strumenti accetta il primo clic, come la vista di Flutter
+    suo = '(SEL)sel_registerName("acceptsFirstMouse:")'; barra = '(id)NSClassFromString(@"NSToolbarView")'
+    lldb(r["pid"], f'(void*)class_replaceMethod({barra}, {suo}, (void*)class_getMethodImplementation((id)NSClassFromString(@"FlutterView"), {suo}), "c@:@"); {barra}')
+    finder(); sotto(striscia(), "corretto")
+    for _ in range(3): giro("corretto")
+    clic("corretto", "Scollega", lambda: not (r := tr.riceve()) or tr.vede(qui, r, "è finito", secondi=1))
