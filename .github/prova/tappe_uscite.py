@@ -10,8 +10,8 @@ PERMESSI = "/Library/Application Support/com.apple.TCC/TCC.db"
 
 
 def quando(t): return datetime.datetime.strptime(t[:19] + t[-5:], "%Y-%m-%d %H:%M:%S%z").timestamp()
-def aperte(): return {f["pid"] for f in qui.finestre() if f["titolo"] == "CondividOS"}
-def dopo(f): return aspetta(lambda: finito(f), 60, .2) and aspetta(lambda: next((x for x in qui.finestre() if x["titolo"] == "CondividOS" and x["pid"] != f["pid"]), None), 40)
+def altra(*via): return aspetta(lambda: next((x for x in qui.finestre() if x["titolo"] == "CondividOS" and x["pid"] not in {f["pid"] for f in via}), None), 40)
+def dopo(f): return aspetta(lambda: finito(f), 60, .2) and altra(f)
 
 
 def cadute():
@@ -52,8 +52,10 @@ def avvio(n):
     if n == 0: qui.ritrai("uscite-avvio-tolto", g)
     if not (qui.premi(g, "Riaccendi", 15) and qui.premi(g, "Attiva", 15)): return di("   non trovo come riaccenderlo", qui.testo(g)[:300])
     h = dopo(g)
-    if n == 0 and h: time.sleep(4); qui.ritrai("uscite-avvio-messo", h)
-    return h and aspetta(due, 40) or di("   riacceso, non si riapre", finito(g), due())
+    va = h and aspetta(due, 40); time.sleep(5)  # se quella riaperta arriva prima del servizio, uno dei due si toglie: 1 volta su 12, coi file di prima, restava solo il servizio
+    if h and finito(h): h = altra(g, h); di("   riacceso, quella riaperta si è chiusa da sola", "e se n'è aperta un'altra" if h else "e non è tornata")
+    if n == 0 and h: qui.ritrai("uscite-avvio-messo", h)
+    return va and h or di("   riacceso, non si riapre", finito(g), due())
 
 
 def prova():
