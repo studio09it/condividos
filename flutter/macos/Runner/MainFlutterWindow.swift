@@ -139,13 +139,15 @@ class MainFlutterWindow: NSWindow {
 
     /// CondividOS: la finestra di chi riceve sta sopra a quelle delle altre app,
     /// e «Rifiuta» o «Scollega» devono rispondere al primo clic, non al secondo.
-    /// Flutter lo accetterebbe, ma desktop_drop lo copre con una vista che no.
+    /// Flutter lo accetterebbe, ma desktop_drop lo copre con una vista che no; e
+    /// su macOS 15 copre la striscia anche la barra strumenti dei semafori.
     private static func acceptFirstClick(in view: NSView) {
         let name = #selector(NSView.acceptsFirstMouse(for:))
         guard let method = class_getInstanceMethod(NSView.self, name) else { return }
         let yes: @convention(block) (NSView, NSEvent?) -> Bool = { _, _ in true }
-        for cover in view.subviews {
-            class_addMethod(type(of: cover), name, imp_implementationWithBlock(yes), method_getTypeEncoding(method))
+        let toolbar = [NSClassFromString("NSToolbarView") as? NSView.Type].compactMap { $0 }
+        for cover in view.subviews.map({ type(of: $0) }) + toolbar {
+            class_replaceMethod(cover, name, imp_implementationWithBlock(yes), method_getTypeEncoding(method))
         }
     }
 

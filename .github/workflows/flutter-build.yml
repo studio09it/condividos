@@ -126,6 +126,7 @@ jobs:
       target_version: Windows10
 
   build-for-windows-flutter:
+    if: false # cambia solo il codice dei Mac: per gli altri valgono i file di 52838728059
     name: ${{ matrix.job.target }}
     needs: [build-RustDeskTempTopMostWindow, generate-bridge]
     runs-on: ${{ matrix.job.os }}
@@ -785,6 +786,7 @@ jobs:
           retention-days: 14
 
   build-rustdesk-linux:
+    if: false # cambia solo il codice dei Mac: per gli altri valgono i file di 52838728059
     needs: [generate-bridge]
     name: build rustdesk linux ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.on }}
