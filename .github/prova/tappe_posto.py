@@ -27,7 +27,7 @@ def torna(chi, e, volte=3):
 def prova():
     if not MAC: return di("   solo sul Mac")
     comando("ditto", str(APP), str(NUOVA), secondi=90); d = pathlib.Path("vecchia").resolve(); a = "aarch64" if os.uname().machine == "arm64" else "x86_64"
-    subprocess.run(["gh", "release", "download", "nightly", "-R", os.environ["GITHUB_REPOSITORY"], "-p", f"rustdesk-1.6.0-{a}.dmg", "-D", str(d)], check=True, timeout=300)
+    subprocess.run(["gh", "release", "download", "nightly", "-R", os.environ["GITHUB_REPOSITORY"], "-p", f"rustdesk-1.6.0-{a}.dmg", "-D", str(d), "--clobber"], check=True, timeout=300)
     comando("hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", str(d / "disco"), str(next(d.glob("*.dmg"))), secondi=90)
     p = pathlib.Path("/tmp/posto.txt"); p.write_text("prova"); comando("open", "-e", str(p)); time.sleep(5)
     e = (mani._ax(mani.AS.AXUIElementCreateApplication(int(comando("pgrep", "-x", "TextEdit") or 0)), "AXWindows", []) or [None])[0]
