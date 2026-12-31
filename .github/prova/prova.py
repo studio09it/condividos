@@ -98,7 +98,8 @@ def cadute():
         cerca = subprocess.run(["sudo", "find", CASA / "Library/Logs/DiagnosticReports", "/Library/Logs/DiagnosticReports", "-iname", "*condividos*"], capture_output=True, text=True).stdout.split()
         for r in cerca:
             subprocess.run(["sudo", "install", "-m", "644", r, FOTO]); f = FOTO / os.path.basename(r)
-            if r.endswith(".ips"): trovate.append(r); racconta(f)
+            if "uscite" in sys.argv and 'byProc":"launchd' in f.read_text(errors="replace"): di("  fermata da launchd, non caduta: tappe_uscite cambia l'Info.plist e guasta la firma", r)
+            elif r.endswith(".ips"): trovate.append(r); racconta(f)
             else: di("  non è una caduta ma un rapporto sull'uso della macchina:", r, "\n     ", "\n      ".join(f.read_text(errors="replace").split("\n")[:14]))
     esito("il programma non è mai caduto", not trovate, trovate)
 
