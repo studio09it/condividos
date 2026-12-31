@@ -1,5 +1,5 @@
-"""Solo Mac: chi riceve, attaccata al bordo destro e trascinata verso il centro, resta indietro di 70-80 punti in orizzontale (31/12/2026, macOS 15, 26 e 27). È macOS che la trattiene?
-TextEdit e chi riceve, con lo stesso trascinamento, dal bordo e da lontano."""
+"""Solo Mac: chi riceve, attaccata al bordo destro e trascinata verso il centro, resta indietro di 70-80 punti in orizzontale (31/12/2026, macOS 15, 26 e 27). La trattiene macOS:
+TextEdit fa uguale (-78, +120), e da lontano si muovono tutte e due per intero."""
 from base import *
 import mani
 import tappe_primoclic as pc

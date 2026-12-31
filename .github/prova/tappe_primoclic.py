@@ -18,13 +18,14 @@ def clic(nome, fatto):
 
 
 def trascina(x, y, dx, dy):
-    """Col passo di una mano: mezzo secondo in tutto. Tutte le mosse insieme (tappe_mac.trascina) la grande resta indietro di 70 punti, anche con la 1.6.1 di prima."""
+    """Col passo di una mano: mezzo secondo in tutto."""
     qui.muovi(x, y); time.sleep(.3); mani._mouse(mani.Q.kCGEventLeftMouseDown, x, y); time.sleep(.2)
     for i in range(1, 26): mani._mouse(mani.Q.kCGEventLeftMouseDragged, x + dx * i / 25, y + dy * i / 25); time.sleep(.02)
     time.sleep(.3); mani._mouse(mani.Q.kCGEventLeftMouseUp, x + dx, y + dy); time.sleep(1)
 
 
 def sposta(quale):
+    a = tr.riceve(); qui.misura(a, a["x"] - 300, a["y"], a["w"], a["h"])  # dal bordo dello schermo macOS trattiene ogni finestra, anche di TextEdit: 78 punti invece di 150 (tappe_bordo.py)
     finder(); a = tr.riceve(); trascina(a["x"] + 230, a["y"] + 8, -150, 120); b = tr.riceve(); a, b = ((q["x"], q["y"], q["w"], q["h"]) for q in (a, b))
     esito(f"primo clic: con il Finder davanti {quale} si sposta trascinandola", abs(b[0] - a[0] + 150) < 30 and abs(b[1] - a[1] - 120) < 30 and a[2:] == b[2:], (a, b))
 
