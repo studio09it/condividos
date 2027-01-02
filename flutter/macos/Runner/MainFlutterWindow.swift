@@ -140,10 +140,18 @@ class MainFlutterWindow: NSWindow {
             if message.method == "TextInput.show", let page = view.superview { follow(page) }
         }
         // arriva solo con VoiceOver acceso, a ogni cambio nella finestra: un campo appena
-        // comparso quando si comincia a scrivere non c'è ancora
+        // comparso quando si comincia a scrivere non c'è ancora. Quello che cambia posto
+        // nell'elenco il motore lo butta e lo rifà, e con lui la vista che prende i tasti:
+        // la si rimette nella finestra, se no quello che si scrive va perso
         let newNames: @convention(block) (FlutterViewController, UnsafeRawPointer) -> Void = { page, changes in
+            let view = page.isViewLoaded ? page.view.window?.firstResponder as? NSTextView : nil
             oldNames(page, names, changes)
-            if page.isViewLoaded { follow(page.view) }
+            guard page.isViewLoaded else { return }
+            if let view = view, view.isKind(of: input), view.window == nil {
+                page.view.addSubview(view)
+                page.view.window?.makeFirstResponder(view)
+            }
+            follow(page.view)
         }
         let newUpdate: @convention(block) (NSTextField, NSString, NSRange) -> Void = { field, text, selection in
             let view = field.cell?.fieldEditor(for: field)
