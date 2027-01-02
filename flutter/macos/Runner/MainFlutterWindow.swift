@@ -77,18 +77,22 @@ class MainFlutterWindow: NSWindow {
     private static let hidePasswords: Void = {
         let call = NSSelectorFromString("handleMethodCall:result:")
         let update = NSSelectorFromString("updateString:withSelection:")
+        let names = NSSelectorFromString("updateSemantics:")
         let set = #selector(setter: NSText.string)
         guard let input = NSClassFromString("FlutterTextInputPlugin"),
               let field = NSClassFromString("FlutterTextField"),
               let callMethod = class_getInstanceMethod(input, call),
               let updateMethod = class_getInstanceMethod(field, update),
+              let namesMethod = class_getInstanceMethod(FlutterViewController.self, names),
               let setMethod = class_getInstanceMethod(input, set),
               class_getProperty(input, "client") != nil else { return }
         typealias Call = @convention(c) (NSTextView, Selector, FlutterMethodCall, AnyObject) -> Void
         typealias Update = @convention(c) (NSTextField, Selector, NSString, NSRange) -> Void
+        typealias Names = @convention(c) (FlutterViewController, Selector, UnsafeRawPointer) -> Void
         typealias Set = @convention(c) (NSTextView, Selector, NSString) -> Void
         let oldCall = unsafeBitCast(method_getImplementation(callMethod), to: Call.self)
         let oldUpdate = unsafeBitCast(method_getImplementation(updateMethod), to: Update.self)
+        let oldNames = unsafeBitCast(method_getImplementation(namesMethod), to: Names.self)
         let oldSet = unsafeBitCast(method_getImplementation(setMethod), to: Set.self)
 
         // la vista che prende i tasti (una per finestra) è «protetta» mentre si scrive una
@@ -96,31 +100,50 @@ class MainFlutterWindow: NSWindow {
         let dots = { (view: NSTextView?, text: NSString) -> NSString in
             view?.accessibilitySubrole() == .secureTextField ? String(repeating: "•", count: text.length) as NSString : text
         }
+        // quello che si sta scrivendo il motore lo ripassa solo quando cambia; prima di
+        // avere un testo non si può chiederglielo
+        let again = { (view: NSTextView) in
+            if view.markedRange().location != NSNotFound { view.perform(NSSelectorFromString("updateTextAndSelection")) }
+        }
+        let middles = NSMapTable<NSTextView, NSValue>.weakToStrongObjects() // dove si sta scrivendo
+        // se nessun campo legge quello che si scrive, si passa a quello che sta lì. Il
+        // motore i campi li crea quando qualcuno gli chiede che cosa c'è nella finestra,
+        // perciò si chiede tutto
+        let follow = { (page: NSView) in
+            guard let view = page.subviews.first(where: { $0.isKind(of: input) }) as? NSTextView,
+                  let middle = middles.object(forKey: view)?.pointValue else { return }
+            var all = page.subviews.flatMap { $0.accessibilityChildren() ?? [] }
+            while let next = all.popLast() {
+                if let node = next as? NSAccessibilityElement { all += node.accessibilityChildren() ?? [] }
+            }
+            let here = NSPoint(x: middle.x, y: page.bounds.height - middle.y)
+            guard let next = page.subviews.last(where: { $0.isKind(of: field) && $0.frame.contains(here) }) else { return }
+            next.perform(NSSelectorFromString("startEditing"))
+            again(view)
+        }
         let newCall: @convention(block) (NSTextView, FlutterMethodCall, AnyObject) -> Void = { view, message, result in
             // le impostazioni del campo arrivano quando ci si entra e quando si preme l'occhio
             let config = (message.arguments as? [Any])?.last ?? message.arguments
             if let hidden = (config as? [String: Any])?["obscureText"] as? Bool {
                 view.setAccessibilitySubrole(hidden ? .secureTextField : nil)
             }
-            // cambiando campo il motore resta su quello di prima finché non si scrive:
-            // gli si dice subito qual è quello nuovo, che sta dove si sta per scrivere
+            // cambiando campo il motore resta su quello di prima finché non si scrive, e
+            // VoiceOver con lui: lo si stacca subito, a quello nuovo ci pensa follow
             if message.method == "TextInput.setClient" { view.setValue(nil, forKey: "client") }
-            if message.method == "TextInput.setEditableSizeAndTransform", view.value(forKey: "client") == nil,
+            if message.method == "TextInput.setEditableSizeAndTransform",
                let place = message.arguments as? [String: Any], let matrix = place["transform"] as? [Double],
                let width = place["width"] as? Double, let height = place["height"] as? Double {
-                for page in NSApp.windows.compactMap({ $0.contentViewController?.view }) {
-                    let middle = NSPoint(x: matrix[12] + width / 2, y: Double(page.bounds.height) - matrix[13] - height / 2)
-                    for case let next as NSTextField in page.subviews
-                    where next.cell?.fieldEditor(for: next) === view && next.frame.contains(middle) {
-                        view.setValue(next, forKey: "client")
-                    }
-                }
+                middles.setObject(NSValue(point: NSPoint(x: matrix[12] + width / 2, y: matrix[13] + height / 2)), forKey: view)
             }
             oldCall(view, call, message, result)
-            // l'occhio non cambia il testo, quindi il motore non lo ripassa da solo
-            if message.method == "TextInput.updateConfig", view.markedRange().location != NSNotFound {
-                view.perform(NSSelectorFromString("updateTextAndSelection"))
-            }
+            if message.method == "TextInput.updateConfig" { again(view) } // l'occhio non cambia il testo
+            if message.method == "TextInput.show", let page = view.superview { follow(page) }
+        }
+        // arriva solo con VoiceOver acceso, a ogni cambio nella finestra: un campo appena
+        // comparso quando si comincia a scrivere non c'è ancora
+        let newNames: @convention(block) (FlutterViewController, UnsafeRawPointer) -> Void = { page, changes in
+            oldNames(page, names, changes)
+            if page.isViewLoaded { follow(page.view) }
         }
         let newUpdate: @convention(block) (NSTextField, NSString, NSRange) -> Void = { field, text, selection in
             let view = field.cell?.fieldEditor(for: field)
@@ -132,28 +155,42 @@ class MainFlutterWindow: NSWindow {
         }
         method_setImplementation(callMethod, imp_implementationWithBlock(newCall))
         method_setImplementation(updateMethod, imp_implementationWithBlock(newUpdate))
+        method_setImplementation(namesMethod, imp_implementationWithBlock(newNames))
         class_replaceMethod(input, set, imp_implementationWithBlock(newSet), method_getTypeEncoding(setMethod))
     }()
 
-    /// CondividOS: ogni finestra ha un motore suo, che comincia a dire i nomi a
-    /// VoiceOver solo quando macOS avvisa che si è acceso. Se era acceso già da
-    /// prima, macOS non avvisa più: lo si ripete quando la finestra viene davanti.
+    /// CondividOS: ogni finestra ha un motore suo, che di VoiceOver sa solo quando
+    /// macOS avvisa che si accende o si spegne. Se era acceso già da prima non
+    /// glielo dice nessuno e la finestra resta muta: lo si fa appena il motore parte.
     private static let tellNewWindows: Void = {
-        let name = NSNotification.Name("NSApplicationDidChangeAccessibilityEnhancedUserInterfaceNotification")
-        let key = "AXEnhancedUserInterface"
+        let run = #selector(FlutterEngine.run(withEntrypoint:))
+        let tell = NSSelectorFromString("setSemanticsEnabled:")
+        guard let runMethod = class_getInstanceMethod(FlutterEngine.self, run),
+              let tellMethod = class_getInstanceMethod(FlutterEngine.self, tell) else { return }
+        typealias Run = @convention(c) (FlutterEngine, Selector, NSString?) -> Bool
+        typealias Tell = @convention(c) (FlutterEngine, Selector, Bool) -> Void
+        let oldRun = unsafeBitCast(method_getImplementation(runMethod), to: Run.self)
+        let oldTell = unsafeBitCast(method_getImplementation(tellMethod), to: Tell.self)
         var on = false
-        let center = NotificationCenter.default
-        _ = center.addObserver(forName: name, object: nil, queue: nil) { on = $0.userInfo?[key] as? Bool ?? false }
-        _ = center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: nil) { _ in
-            if on { center.post(name: name, object: NSApp, userInfo: [key: true]) }
+        _ = NotificationCenter.default.addObserver(
+            forName: NSNotification.Name("NSApplicationDidChangeAccessibilityEnhancedUserInterfaceNotification"),
+            object: nil, queue: nil
+        ) { on = $0.userInfo?["AXEnhancedUserInterface"] as? Bool ?? false }
+        let newRun: @convention(block) (FlutterEngine, NSString?) -> Bool = { engine, entrypoint in
+            let started = oldRun(engine, run, entrypoint)
+            // un avviso arrivato prima della partenza il motore se lo segna senza
+            // sentirlo, e poi non ascolta più gli altri: si ricomincia da spento
+            if on { oldTell(engine, tell, false); oldTell(engine, tell, true) }
+            return started
         }
+        method_setImplementation(runMethod, imp_implementationWithBlock(newRun))
     }()
 
     override func awakeFromNib() {
         rustdesk_core_main();
         _ = MainFlutterWindow.fullscreenObserver
         _ = MainFlutterWindow.hidePasswords
-        _ = MainFlutterWindow.tellNewWindows
+        _ = MainFlutterWindow.tellNewWindows // prima di keepSemantics, che poi non lascia più spegnere
         #if arch(x86_64)
         _ = MainFlutterWindow.keepSemantics
         #endif
