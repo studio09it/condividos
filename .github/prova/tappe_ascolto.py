@@ -32,7 +32,7 @@ def racconta(cosa, fai, secondi=3.5):
 
 
 def prova():
-    chiudi_app(); metti_pin(PIN); f, passi, posti = strada(); accendi()
+    chiudi_app(); metti_pin(PIN); f, passi, posti, _ = strada(); accendi()
     for v in os.environ.get("VARIANTI", "0").split():
         os.environ["VARIANTE"] = v; di(f"--- variante {v}"); f = apri_app(**PRONTA); avanti(f); o = orecchie(f); cammina(passi)
         racconta("clic sul nome", lambda: qui.clic(*posti[1])); racconta("lettera r", lambda: qui.tasto("r"), 2); racconta("Tab, nella password", lambda: qui.tasto("Tab"))

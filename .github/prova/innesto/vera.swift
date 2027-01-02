@@ -71,28 +71,41 @@ class MainFlutterWindow: NSWindow {
     }()
     #endif
 
-    /// CondividOS: a chi legge lo schermo il motore passa quello che si scrive così
-    /// com'è, anche nei campi che a video hanno i pallini. Qui riceve i pallini, sia
-    /// dal campo che legge VoiceOver sia dalla vista che prende i tasti quando è spento.
-    private static let hidePasswords: Void = {
+    /// CondividOS: a chi legge lo schermo il motore dice che cosa c'è in un campo solo
+    /// mentre ci si scrive, e così com'è anche se a video ha i pallini. Qui ogni campo
+    /// dice il suo nome e quello che c'è a video; e la vista che prende i tasti quando
+    /// VoiceOver è spento, se è una password, ha i pallini anche lei.
+    private static let mirrorFields: Void = {
         let call = NSSelectorFromString("handleMethodCall:result:")
         let update = NSSelectorFromString("updateString:withSelection:")
+        let start = NSSelectorFromString("startEditing")
         let names = NSSelectorFromString("updateSemantics:")
+        let moved = #selector(NSView.viewDidMoveToWindow)
         let set = #selector(setter: NSText.string)
+        let paste = #selector(NSTextView.readSelection(from:type:))
         guard let input = NSClassFromString("FlutterTextInputPlugin"),
               let field = NSClassFromString("FlutterTextField"),
+              let element = NSClassFromString("AXPlatformNodeCocoa") as? NSAccessibilityElement.Type,
               let callMethod = class_getInstanceMethod(input, call),
               let updateMethod = class_getInstanceMethod(field, update),
+              let startMethod = class_getInstanceMethod(field, start),
               let namesMethod = class_getInstanceMethod(FlutterViewController.self, names),
+              let movedMethod = class_getInstanceMethod(field, moved),
               let setMethod = class_getInstanceMethod(input, set),
+              let pasteMethod = class_getInstanceMethod(input, paste),
+              let fieldNode = class_getInstanceVariable(field, "_node"),
+              let elementNode = class_getInstanceVariable(element, "_node"),
               class_getProperty(input, "client") != nil else { return }
         typealias Call = @convention(c) (NSTextView, Selector, FlutterMethodCall, AnyObject) -> Void
         typealias Update = @convention(c) (NSTextField, Selector, NSString, NSRange) -> Void
+        typealias Plain = @convention(c) (NSTextField, Selector) -> Void
         typealias Names = @convention(c) (FlutterViewController, Selector, UnsafeRawPointer) -> Void
         typealias Set = @convention(c) (NSTextView, Selector, NSString) -> Void
         let oldCall = unsafeBitCast(method_getImplementation(callMethod), to: Call.self)
         let oldUpdate = unsafeBitCast(method_getImplementation(updateMethod), to: Update.self)
+        let oldStart = unsafeBitCast(method_getImplementation(startMethod), to: Plain.self)
         let oldNames = unsafeBitCast(method_getImplementation(namesMethod), to: Names.self)
+        let oldMoved = unsafeBitCast(method_getImplementation(movedMethod), to: Plain.self)
         let oldSet = unsafeBitCast(method_getImplementation(setMethod), to: Set.self)
 
         // la vista che prende i tasti (una per finestra) è «protetta» mentre si scrive una
@@ -105,53 +118,100 @@ class MainFlutterWindow: NSWindow {
         let again = { (view: NSTextView) in
             if view.markedRange().location != NSNotFound { view.perform(NSSelectorFromString("updateTextAndSelection")) }
         }
-        let middles = NSMapTable<NSTextView, NSValue>.weakToStrongObjects() // dove si sta scrivendo
-        // se nessun campo legge quello che si scrive, si passa a quello che sta lì. Il
-        // motore i campi li crea quando qualcuno gli chiede che cosa c'è nella finestra,
-        // perciò si chiede tutto
-        let follow = { (page: NSView) in
-            guard let view = page.subviews.first(where: { $0.isKind(of: input) }) as? NSTextView,
-                  let middle = middles.object(forKey: view)?.pointValue else { return }
+        // i campi dove non si sta scrivendo: il motore sa che cosa c'è a video, ma lo dice
+        // solo agli elementi che non sono campi. Se ne tiene uno, puntato di volta in volta
+        let lens = element.init()
+        let slot = { (object: AnyObject, node: Ivar) in Unmanaged.passUnretained(object).toOpaque() + ivar_getOffset(node) }
+        let read = { (one: NSTextField) in
+            guard let cell = one.cell, let node = slot(one, fieldNode).load(as: UnsafeRawPointer?.self) else { return }
+            slot(lens, elementNode).storeBytes(of: node, as: UnsafeRawPointer?.self)
+            defer { slot(lens, elementNode).storeBytes(of: nil, as: UnsafeRawPointer?.self) }
+            if let name = lens.accessibilityLabel(), cell.accessibilityLabel() != name { cell.setAccessibilityLabel(name) }
+            if let view = cell.fieldEditor(for: one), view.isDescendant(of: one) { return }
+            let text = lens.accessibilityValue() as? String ?? ""
+            if !text.isEmpty { cell.setAccessibilitySubrole(text.allSatisfy { $0 == "•" } ? .secureTextField : nil) }
+            if one.stringValue != text { one.stringValue = text }
+        }
+        let fields = { (page: NSView) in page.subviews.filter { $0.isKind(of: field) }.compactMap { $0 as? NSTextField } }
+
+        let shown = NSHashTable<NSTextView>.weakObjects() // le viste che hanno la tastiera
+        let middles = NSMapTable<NSTextView, NSValue>.weakToStrongObjects() // e dove si scrive
+        // il campo che sta dove si scrive: il più vicino, se una finestrella copre la pagina,
+        // e a pari distanza quello comparso dopo
+        let here = { (view: NSTextView, page: NSView) -> NSTextField? in
+            guard let middle = middles.object(forKey: view)?.pointValue else { return nil }
+            let spot = NSPoint(x: middle.x, y: page.bounds.height - middle.y)
+            let far = { (one: NSTextField) in hypot(one.frame.midX - spot.x, one.frame.midY - spot.y).rounded() }
+            return fields(page).reversed().filter { $0.frame.contains(spot) }.min { far($0) < far($1) }
+        }
+        // quello che si scrive lo legge il campo giusto. Il motore i campi li crea quando
+        // qualcuno gli chiede che cosa c'è nella finestra, perciò si chiede tutto.
+        // Scorrendo, campi e posto non arrivano insieme: si passa a un altro campo solo
+        // quando ci si entra (sure), o quando tutto è fermo da un momento
+        var still: Timer?
+        func follow(_ view: NSTextView, _ page: NSView, sure: Bool) {
+            guard shown.contains(view) else { return }
             var all = page.subviews.flatMap { $0.accessibilityChildren() ?? [] }
             while let next = all.popLast() {
                 if let node = next as? NSAccessibilityElement { all += node.accessibilityChildren() ?? [] }
             }
-            let here = NSPoint(x: middle.x, y: page.bounds.height - middle.y)
-            guard let next = page.subviews.last(where: { $0.isKind(of: field) && $0.frame.contains(here) }) else { return }
-            next.perform(NSSelectorFromString("startEditing"))
-            again(view)
+            let now = fields(page).first { view.isDescendant(of: $0) }
+            if let next = here(view, page), next !== now {
+                if sure || now == nil {
+                    oldStart(next, start)
+                    again(view)
+                } else {
+                    still?.invalidate()
+                    still = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { [weak view, weak page] _ in
+                        if let view = view, let page = page { follow(view, page, sure: true) }
+                    }
+                }
+            }
+            fields(page).forEach(read)
         }
         let newCall: @convention(block) (NSTextView, FlutterMethodCall, AnyObject) -> Void = { view, message, result in
+            let name = message.method.replacingOccurrences(of: "TextInput.", with: "")
             // le impostazioni del campo arrivano quando ci si entra e quando si preme l'occhio
             let config = (message.arguments as? [Any])?.last ?? message.arguments
             if let hidden = (config as? [String: Any])?["obscureText"] as? Bool {
                 view.setAccessibilitySubrole(hidden ? .secureTextField : nil)
             }
+            if ["setClient", "clearClient", "hide"].contains(name) { shown.remove(view) }
             // cambiando campo il motore resta su quello di prima finché non si scrive, e
             // VoiceOver con lui: lo si stacca subito, a quello nuovo ci pensa follow
-            if message.method == "TextInput.setClient" { view.setValue(nil, forKey: "client") }
-            if message.method == "TextInput.setEditableSizeAndTransform",
+            if name == "setClient" { view.setValue(nil, forKey: "client") }
+            if name == "setEditableSizeAndTransform",
                let place = message.arguments as? [String: Any], let matrix = place["transform"] as? [Double],
                let width = place["width"] as? Double, let height = place["height"] as? Double {
                 middles.setObject(NSValue(point: NSPoint(x: matrix[12] + width / 2, y: matrix[13] + height / 2)), forKey: view)
             }
             oldCall(view, call, message, result)
-            if message.method == "TextInput.updateConfig" { again(view) } // l'occhio non cambia il testo
-            if message.method == "TextInput.show", let page = view.superview { follow(page) }
+            if name == "updateConfig" { again(view) } // l'occhio non cambia il testo
+            if name == "show" { shown.add(view) }
+            if name == "show" || name == "setEditableSizeAndTransform",
+               let page = view.window?.contentViewController?.view { follow(view, page, sure: name == "show") }
         }
-        // arriva solo con VoiceOver acceso, a ogni cambio nella finestra: un campo appena
-        // comparso quando si comincia a scrivere non c'è ancora. Quello che cambia posto
-        // nell'elenco il motore lo butta e lo rifà, e con lui la vista che prende i tasti:
-        // la si rimette nella finestra, se no quello che si scrive va perso
+        // il motore fa scrivere anche dove VoiceOver è passato o dove il testo è cambiato
+        // da solo: lì i tasti si leggerebbero nel campo sbagliato, o andrebbero persi. A
+        // scegliere il campo ci pensa follow
+        let newStart: @convention(block) (NSTextField) -> Void = { _ in }
+        // arriva solo con VoiceOver acceso, a ogni cambio nella finestra. Quello che cambia
+        // posto nell'elenco il motore lo butta e lo rifà, e con lui la vista che prende i
+        // tasti: la si rimette nella finestra, se no quello che si scrive va perso
         let newNames: @convention(block) (FlutterViewController, UnsafeRawPointer) -> Void = { page, changes in
             let view = page.isViewLoaded ? page.view.window?.firstResponder as? NSTextView : nil
             oldNames(page, names, changes)
             guard page.isViewLoaded else { return }
-            if let view = view, view.isKind(of: input), view.window == nil {
+            guard let view = view, shown.contains(view) else { return fields(page.view).forEach(read) }
+            if view.window == nil {
                 page.view.addSubview(view)
                 page.view.window?.makeFirstResponder(view)
             }
-            follow(page.view)
+            follow(view, page.view, sure: false)
+        }
+        let newMoved: @convention(block) (NSTextField) -> Void = { one in
+            oldMoved(one, moved)
+            read(one)
         }
         let newUpdate: @convention(block) (NSTextField, NSString, NSRange) -> Void = { field, text, selection in
             let view = field.cell?.fieldEditor(for: field)
@@ -161,10 +221,20 @@ class MainFlutterWindow: NSWindow {
         let newSet: @convention(block) (NSTextView, NSString) -> Void = { view, text in
             oldSet(view, set, dots(view, text))
         }
+        // «Incolla» preso dal menu: il testo entrerebbe nella vista, in chiaro, e non nel campo
+        let newPaste: @convention(block) (NSTextView, NSPasteboard, NSString) -> Bool = { view, board, _ in
+            guard let text = board.string(forType: .string) else { return false }
+            view.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+            return true
+        }
         method_setImplementation(callMethod, imp_implementationWithBlock(newCall))
         method_setImplementation(updateMethod, imp_implementationWithBlock(newUpdate))
+        method_setImplementation(startMethod, imp_implementationWithBlock(newStart))
         method_setImplementation(namesMethod, imp_implementationWithBlock(newNames))
+        // questi sono di AppKit: si cambiano solo per il motore
+        class_replaceMethod(field, moved, imp_implementationWithBlock(newMoved), method_getTypeEncoding(movedMethod))
         class_replaceMethod(input, set, imp_implementationWithBlock(newSet), method_getTypeEncoding(setMethod))
+        class_replaceMethod(input, paste, imp_implementationWithBlock(newPaste), method_getTypeEncoding(pasteMethod))
     }()
 
     /// CondividOS: ogni finestra ha un motore suo, che di VoiceOver sa solo quando
@@ -197,7 +267,7 @@ class MainFlutterWindow: NSWindow {
     override func awakeFromNib() {
         rustdesk_core_main();
         _ = MainFlutterWindow.fullscreenObserver
-        _ = MainFlutterWindow.hidePasswords
+        _ = MainFlutterWindow.mirrorFields
         _ = MainFlutterWindow.tellNewWindows // prima di keepSemantics, che poi non lascia più spegnere
         #if arch(x86_64)
         _ = MainFlutterWindow.keepSemantics

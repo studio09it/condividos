@@ -22,11 +22,35 @@ def fuoco(f):
     return e is not None and (str(mani._ax(e, "AXSubrole", "")) == "AXSecureTextField", str(mani._ax(e, "AXValue", "")), mani._posto(e)[1])
 
 
+def elemento(f, va):
+    """L'elemento vero della finestra davanti, per fargli quello che gli fa VoiceOver: dargli il fuoco, premerlo."""
+    def giu(e, liv=0):
+        if va(e): return e
+        return next((r for c in (mani._ax(e, "AXChildren", []) or []) if liv < 60 for r in [giu(c, liv + 1)] if r is not None), None)
+    e = mani._finestra(f); return e is not None and giu(e)
+
+
+def col_cursore(e):
+    """Il cursore di VoiceOver su [e]: lui lo fa dandogli il fuoco."""
+    r = AS.AXUIElementSetAttributeValue(e, "AXFocused", True); time.sleep(1); return r
+
+
+def dal_menu(f, menu, voce):
+    """Una voce della barra dei menu, che i tasti rapidi non toccano."""
+    def figli(e): return mani._ax(e, "AXChildren", []) or []
+    for m in figli(mani._ax(app(f), "AXMenuBar")):
+        if mani._ax(m, "AXTitle") == menu:
+            for v in (v for s in figli(m) for v in figli(s)):
+                if mani._ax(v, "AXTitle") == voce: r = (mani._ax(v, "AXEnabled"), AS.AXUIElementPerformAction(v, "AXPress")); time.sleep(1); return r
+    return "non c'è"
+
+
 def strada():
     """Dove si clicca per arrivare alla finestrella, e dove stanno i suoi campi e l'occhio: la finestra si riapre sempre uguale."""
     f = apri_app(**PRONTA); passi = []
     for nome in ("Impostazioni", "Avanzate", "Sblocca", None, "Proxy"): passi.append(mezzo(qui.aspetta_nome(f, nome, 15)) if nome else PIN); cammina(passi[-1:])
-    qui.aspetta_nome(f, "Salva", 10); posti = [mezzo(p) for p in [*campi(f), qui.trova(f, "Mostra")]]; qui.ritrai("lettore-01-vuota", f); return f, passi, posti
+    qui.aspetta_nome(f, "Salva", 10); posti = [mezzo(p) for p in [*campi(f), qui.trova(f, "Mostra")]]; qui.ritrai("lettore-01-vuota", f); nomi = [p["nome"] for p in campi(f)]
+    esito("lettore: ogni campo dice il suo nome, anche prima di entrarci", all(nomi) and len(set(nomi)) == 3, nomi); return f, passi, posti, nomi
 
 
 def cammina(passi):
@@ -52,6 +76,17 @@ def scrive(f, posti, col):
     qui.clic(*occhio); legge("con l'occhio aperto la password si legge", False, SEGRETA, password); qui.foto(f"lettore-03-occhio-{'col' if col else 'senza'}")
     qui.clic(*occhio); legge("richiuso l'occhio tornano i pallini", True, PALLINI, password)
     qui.tasto("shift+Tab"); legge("indietro, il lettore torna nel secondo campo", False, "maria", nome)
+    # «Incolla» preso dal menu col mouse: fino alla 1.6.1 nel campo non arrivava, e chi legge lo schermo vedeva il testo in chiaro
+    comando("sh", "-c", "printf segreto | pbcopy"); qui.clic(*password); r = dal_menu(f, "Edit", "Paste"); di("   dal menu:", r)
+    legge("incollata dal menu, della password si leggono solo i pallini", True, PALLINI + "•" * 7, password)
+    qui.clic(*occhio); legge("incollata dal menu, nel campo c'è davvero", False, SEGRETA + "segreto", password)
+    if not col: return qui.clic(*occhio)
+    # l'occhio richiuso da fuori del campo, come fa VoiceOver: il suo cursore sull'occhio, poi lo preme
+    e = elemento(f, lambda e: "Nascondi" in (mani._ax(e, "AXDescription"), mani._ax(e, "AXTitle"))); r = e and (col_cursore(e), AS.AXUIElementPerformAction(e, "AXPress")); time.sleep(1.5)
+    c = [p["valore"] for p in campi(f)]; esito(f"lettore: {come}, richiuso l'occhio da fuori tornano i pallini", r and c[2] == PALLINI + "•" * 7, (r, c)); qui.ritrai("lettore-03-occhio-da-fuori", f)
+    # il cursore di VoiceOver nel primo campo, poi il Tab: si resta nel secondo
+    e = elemento(f, lambda e: mani._ax(e, "AXRole") == "AXTextField" and mani._ax(e, "AXValue") == "proxy.prova"); r = e and col_cursore(e); qui.tasto("Tab"); qui.scrivi("x"); time.sleep(1); q = fuoco(f)
+    esito(f"lettore: {come}, col cursore di VoiceOver nel primo campo e poi il Tab si resta nel secondo", r == 0 and q and "x" in q[1] and "proxy" not in q[1] and abs(q[2] + 12 - nome[1]) < 20, (r, q, nome[1]))
 
 
 # --- VoiceOver
@@ -108,12 +143,13 @@ def a_voce(parola, r):
     return [c for i, (c, x) in enumerate(zip(parola, r)) if {parola[:i + 1], c} & set(re.findall(r"\w+", x.lower()))]
 
 
-def voiceover(passi, posti):
+def voiceover(passi, posti, nomi):
     if not esito("voiceover: si accende", accendi()): return
     f = apri_app(**PRONTA); avanti(f); di("   appena aperta:", repr(detto()))
     # nessuno ha ancora letto la finestra: il motore crea i campi solo quando glielo si chiede
     qui_sta = lambda protetto, dove: (q := fuoco(f)) and q[0] == protetto and abs(q[2] + 12 - dove[1]) < 20
     cammina(passi); r = [x for _, x in sente(lambda: qui.clic(*posti[1]))]; qui.foto("lettore-05-nome"); esito("voiceover: entrando in un campo vuoto il fuoco è lì", qui_sta(False, posti[1]), (r, fuoco(f), posti[1]))
+    esito("voiceover: entrando dice come si chiama il campo", nomi[1] in " ".join(r), (nomi[1], r))
     r = ascolta("rosa"); esito("voiceover: nel campo normale dice le lettere", len(a_voce("rosa", r)) > 2, r)
     r = [x for _, x in sente(lambda: qui.tasto("Tab"))]; qui.foto("lettore-06-password"); esito("voiceover: col Tab il fuoco va nella password vuota", qui_sta(True, posti[2]), (fuoco(f), posti[2]))
     esito("voiceover: col Tab dice che è un campo protetto", "secure" in " ".join(r).lower(), r)
@@ -127,6 +163,6 @@ def voiceover(passi, posti):
 
 def prova():
     if not MAC: return di("   solo sul Mac")
-    chiudi_app(); metti_pin(PIN); f, passi, posti = strada(); di("   strada", passi, "campi", posti); scrive(f, posti, True)
+    chiudi_app(); metti_pin(PIN); f, passi, posti, nomi = strada(); di("   strada", passi, "campi", posti, nomi); scrive(f, posti, True)
     # da capo, senza che nessuno abbia mai acceso i nomi: come su un Mac che non usa VoiceOver
-    f = apri_app(**PRONTA); avanti(f); cammina(passi); scrive(f, posti, False); voiceover(passi, posti)
+    f = apri_app(**PRONTA); avanti(f); cammina(passi); scrive(f, posti, False); voiceover(passi, posti, nomi)

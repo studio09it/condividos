@@ -193,8 +193,8 @@ def tunnel():
     esito("terminale: dalla porta di qui si apre il sito dell'altro computer", arriva(di_qui), di_qui)
     esito("terminale: un file da 3 MB passa dal tunnel senza cambiare", aspetta(lambda: scarica(di_qui, "grosso.bin") == GROSSO, 30)); qui.ritrai("terminale-12-tunnel-aperto", f)
     di("   finestre:", [(x["titolo"][-28:], x["x"], x["y"], x["w"], x["h"]) for x in qui.finestre()])
+    if MAC: time.sleep(8)  # chi riceve, sullo stesso Mac, si apre adesso, passa davanti e si prende clic e tastiera (visto con una spia il 2/1/2027)
     appunti("vuoto"); qui.premi(f, copia); qui.foto("terminale-12b-copiato"); time.sleep(1); t = appunti(); esito("terminale: Copia mette negli appunti l'indirizzo da aprire", t == f"localhost:{di_qui}", t)
-    if MAC: time.sleep(8)  # chi riceve, sullo stesso Mac, si apre adesso e si prende la tastiera
     aggiungi(f, di_qui, di_la); esito("terminale: la stessa porta due volte è rifiutata", qui.aspetta_nome(f, f"La porta {di_qui} è già nell'elenco", 5))
     qui.misura(f, 30, 40, 460, 640); qui.ritrai("terminale-13-tunnel-stretto", f); g = ora(f); pp = [qui.trova(f, n) for n in ("Aggiungi", copia, "Togli questo tunnel")]
     no, b = qui.trova(f, f"La porta {di_qui} è già nell'elenco"), pp[0]; esito("terminale: nel tunnel stretto l'errore sta fra le porte e l'indirizzo", no and b and no["y"] + no["h"] <= b["y"], (no, b))
@@ -203,7 +203,7 @@ def tunnel():
     aperta, via = porta(di_qui), chiudi(f)
     esito("terminale: chiusa la finestra del tunnel si chiude la porta", aperta and via and aspetta(lambda: not porta(di_qui), 10), (aperta, via))
     f = apri("--port-forward"); esito("terminale: riaperta la finestra il tunnel c'è ancora e funziona", arriva(di_qui)); qui.ritrai("terminale-14-tunnel-ripreso", f)
-    aperta = porta(di_qui); qui.premi(f, "Togli questo tunnel")
+    aperta = porta(di_qui); time.sleep(8 if MAC else 0); qui.premi(f, "Togli questo tunnel")  # si è riaperto anche chi riceve
     esito("terminale: tolto il tunnel si chiude la porta", aperta and aspetta(lambda: not porta(di_qui), 10) and not qui.trova(f, riga), aperta)
     chiudi(f); spegni()
 

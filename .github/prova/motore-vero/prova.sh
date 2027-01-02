@@ -13,9 +13,11 @@ if [ ! -d "$R" ]; then
   # il 3.24.5 parte da macOS 10.14, che l'Xcode di oggi non accetta più
   sed -i '' -E 's/MACOSX_DEPLOYMENT_TARGET = 10\.[0-9]+/MACOSX_DEPLOYMENT_TARGET = 12.0/' "$D/macos/Runner.xcodeproj/project.pbxproj"
 fi
+sed -i '' 's/return true/return false/' "$R/AppDelegate.swift"  # nascosta l'ultima finestra non si deve chiudere
 cp "$Q/main.dart" "$D/lib/main.dart"
 python3 "$Q/../innesto/correzioni.py" "$APP" "$Q/MainFlutterWindow.modello.swift" "$R/MainFlutterWindow.swift"  # proprio il codice che va nell'app
 cd "$D"; "$F" build macos --release > costruzione.txt 2>&1 || { grep error costruzione.txt; exit 1; }
 env "$@" build/macos/Build/Products/Release/flutter_hbb.app/Contents/MacOS/flutter_hbb > uscita.txt 2>&1 & P=$!
-for i in $(seq 1 45); do sleep 1; kill -0 $P 2>/dev/null || break; done; kill $P 2>/dev/null && echo "fermato dopo 45 secondi"
+for i in $(seq 1 60); do sleep 1; kill -0 $P 2>/dev/null || break; done; kill $P 2>/dev/null && echo "fermato dopo 60 secondi"
+tail -1 uscita.txt | grep -q "^TUTTO BENE\|^NO IN TUTTO" || echo "NO: la prova si è interrotta a metà" >> uscita.txt
 grep -c "NO:" uscita.txt || true; grep "NO:" uscita.txt | sort | uniq -c || true; tail -1 uscita.txt; echo "tutto in $D/uscita.txt"

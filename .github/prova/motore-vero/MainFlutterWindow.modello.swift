@@ -6,6 +6,7 @@ class MainFlutterWindow: NSWindow {
 
   override func awakeFromNib() {
     if ProcessInfo.processInfo.environment["QUALE"] != "vecchio" { MainFlutterWindow.correzioni() }
+    contaCambi()
     let vista = FlutterViewController()
     contentViewController = vista
     setFrame(NSRect(x: 40, y: 40, width: 700, height: 400), display: true)
@@ -15,11 +16,15 @@ class MainFlutterWindow: NSWindow {
       switch c.method {
       case "scrivi": self.editor?.insertText(c.arguments as! String, replacementRange: NSRange(location: NSNotFound, length: 0)); rendi(nil)
       case "segnato": self.editor?.setMarkedText(c.arguments as! String, selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0)); rendi(nil)
+      case "incolla": let b = NSPasteboard.withUniqueName(); b.setString(c.arguments as! String, forType: .string); rendi(self.editor?.readSelection(from: b)); b.releaseGlobally()
       case "tasto": self.editor?.doCommand(by: NSSelectorFromString(c.arguments as! String)); rendi(nil)
       case "seconda": self.apriSeconda(c.arguments as! Bool); rendi(nil)
-      case "chiudi": self.seconda?.close(); self.seconda?.contentViewController = nil; self.seconda = nil; self.corrente = self; rendi(nil)
+      case "chiudi": (self.seconda?.contentViewController as? FlutterViewController)?.engine.shutDownEngine(); self.seconda?.close(); self.seconda?.contentViewController = nil; self.seconda = nil; self.corrente = self; rendi(nil)
       case "premi": self.premi(c.arguments as! String); rendi(nil)
       case "clic": let p = c.arguments as! [Double]; self.clic(p[0], p[1]); rendi(nil)
+      case "vo": self.cerca(c.arguments as! String)?.setAccessibilityFocused(true); rendi(nil)
+      case "voPremi": rendi(self.cerca(c.arguments as! String)?.accessibilityPerformPress() ?? false)
+      case "cambi": rendi(self.cambi)
       case "via": self.corrente.orderOut(nil); rendi(nil)
       case "torna": self.corrente.orderBack(nil); rendi(nil)
       case "lettore": self.lettore(c.arguments as! Bool); rendi(nil)
@@ -63,6 +68,28 @@ class MainFlutterWindow: NSWindow {
     for tipo in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
       corrente.sendEvent(NSEvent.mouseEvent(with: tipo, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: corrente.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: tipo == .leftMouseDown ? 1 : 0)!)
     }
+  }
+  /// Il pezzo dove va il cursore di VoiceOver: «campo N», contando i campi di testo, oppure un nome.
+  func cerca(_ chi: String) -> NSAccessibilityProtocol? {
+    var campi = 0, trovato: NSAccessibilityProtocol?
+    func giu(_ e: Any, _ d: Int) {
+      guard d < 60, trovato == nil, let a = e as? NSAccessibilityProtocol else { return }
+      if let t = (a as? NSCell)?.controlView as? NSTextField ?? a as? NSTextField {
+        if chi == "campo \(campi)" { trovato = t }
+        campi += 1
+      } else if !chi.hasPrefix("campo "), a.accessibilityLabel() == chi { trovato = a }
+      for c in a.accessibilityChildren() ?? [] { giu(c, d + 1) }
+    }
+    giu(corrente, 0); return trovato
+  }
+  /// Quante volte il motore ha portato la scrittura in un campo: ogni volta VoiceOver lo annuncia.
+  var cambi = 0
+  func contaCambi() {
+    let nome = #selector(NSTextField.selectText(_:)), campo: AnyClass = NSClassFromString("FlutterTextField")!
+    let m = class_getInstanceMethod(campo, nome)!
+    let prima = unsafeBitCast(method_getImplementation(m), to: (@convention(c) (NSTextField, Selector, Any?) -> Void).self)
+    let dopo: @convention(block) (NSTextField, Any?) -> Void = { [weak self] c, da in self?.cambi += 1; prima(c, nome, da) }
+    class_replaceMethod(campo, nome, imp_implementationWithBlock(dopo), method_getTypeEncoding(m))
   }
   /// Chi riceve i tasti adesso.
   var editor: NSTextView? { corrente.firstResponder as? NSTextView }

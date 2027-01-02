@@ -37,6 +37,30 @@ final finestrella = OverlayEntry(
             content: TextField(controller: pin, focusNode: fuocoPin, obscureText: true, onTapOutside: (_) {}),
             actions: [TextButton(onPressed: () {}, child: const Text('Sblocca'))])));
 
+/// Una finestrella col suo campo proprio sopra un campo della pagina: comparendo da trasparente, il lettore la conosce solo un momento dopo.
+final sopra = TextEditingController();
+final fuocoSopra = FocusNode();
+OverlayEntry coperchio(Rect r) => OverlayEntry(
+    builder: (_) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 260),
+        builder: (_, x, figlio) => Opacity(opacity: x, child: figlio),
+        child: Align(
+            alignment: Alignment.topLeft,
+            child: Padding(
+                padding: EdgeInsets.only(left: r.left, top: r.top),
+                child: SizedBox(width: r.width, height: r.height, child: Material(child: TextField(controller: sopra, focusNode: fuocoSopra, obscureText: true, onTapOutside: (_) {})))))));
+
+/// Una lista lunga, per scorrerla mentre si scrive.
+final lunga = ScrollController();
+final inLista = [for (var i = 0; i < 14; i++) TextEditingController(text: 'riga$i')];
+final fuocoLista = FocusNode();
+final lista = OverlayEntry(
+    builder: (_) => Material(
+        child: ListView(controller: lunga, children: [
+      for (var i = 0; i < 14; i++) SizedBox(height: 56, child: Semantics(label: 'lista $i', child: TextField(controller: inLista[i], focusNode: i == 5 ? fuocoLista : null, onTapOutside: (_) {})))
+    ])));
+
 void main(List<String> a) {
   Sempre();
   testi[3].text = 'gia pieno';
@@ -57,6 +81,7 @@ void main(List<String> a) {
                               onTapOutside: (_) {},
                               enableSuggestions: i > 1,
                               obscureText: i == 0 ? !vedi : i == 1)),
+                  TextButton(onPressed: () => occhio.value = !occhio.value, child: const Text('occhio')),
                   ]);
                 return gruppo.value ? Semantics(container: true, explicitChildNodes: true, label: 'gruppo', child: campi) : campi;
               }))));
@@ -88,7 +113,7 @@ Future<void> dice(String quando, [List<String>? attesi]) async {
   }
   final chiaro = r.where((x) => x.contains('corta') || x.contains('segreta'));
   for (var i = 0; i < (attesi?.length ?? 0); i++) {
-    final bene = r.any((x) => x.startsWith('campo $i ') && x.contains('valore «${attesi![i]}»'));
+    final bene = r.any((x) => x.startsWith('campo $i ') && x.contains('valore «${attesi![i]}»') && x.contains('nome «campo $i»'));
     if (!bene) no++;
     if (!bene) stdout.writeln('    NO: campo $i doveva dire «${attesi![i]}»');
   }
@@ -110,9 +135,11 @@ Future<void> prova() async {
     final f = '${await canale.invokeMethod<String>('fuoco')}';
     if (lettore) vale('$cosa, prima che qualcuno legga la finestra', f.contains('FlutterTextFieldCell AXSecureTextField'), [f]);
   }
+  Future<List<String>> due() async => (await canale.invokeListMethod<String>('campi'))!;
+  var r = <String>[];
   await vai(1);
   await vuoto('0 entrando in un campo vuoto il cursore è lì');
-  await dice('0 appena aperta');
+  await dice('0 appena aperta', lettore ? ['', '', '', 'gia pieno'] : null);
   await vai(0);
   for (final l in 'corta'.split('')) { await scrivi(l); await dopo(60); }
   await dopo(500);
@@ -165,10 +192,18 @@ Future<void> prova() async {
   await tasto('selectAll:');
   await dopo(200);
   await dice('12b tutta la password selezionata');
+  final intera = testi[1].text;
+  inFondo(1);
+  await dopo(200);
+  await canale.invokeMethod('incolla', 'dagliappunti');
+  await dopo(400);
+  r = await due();
+  vale('12c incollata dal menu arriva nel campo, coperta', testi[1].text == '${intera}dagliappunti' && !r.any((x) => x.contains('dagliappunti')), ['arrivato davvero «${testi[1].text}»', ...r]);
+  testi[1].text = intera;
+  inFondo(1);
+  await dopo(300);
   await vai(3);
   await dice('13 campo già pieno', lettore ? ['•••••••', '••••••••••', 'ciaoé', 'gia pieno'] : null);
-  Future<List<String>> due() async => (await canale.invokeListMethod<String>('campi'))!;
-  var r = <String>[];
   for (final presto in lettore ? [false, true] : [false]) {
     await canale.invokeMethod('seconda', presto);
     await dopo(3000);
@@ -205,6 +240,34 @@ Future<void> prova() async {
     vale('21 il campo rifatto mentre ci si scrive, ${v ? 'dentro' : 'fuori da'} un gruppo', testi[1].text == '${prima}rifatto' && r.last.contains('AXSecureTextField') && !r.any((x) => x.contains('rifatto')) && (!lettore || r.any((x) => x.startsWith('campo 1') && x.contains('FUOCO'))), ['arrivato davvero «${testi[1].text}»', ...r]);
     testi[1].text = prima;
   }
+  // clic e tasti veri, che passano dalla finestra; poi la finestra si nasconde e torna, come fa l'app con quella del tunnel
+  Future<void> clic(int i) async {
+    final b = fuochi[i].context!.findRenderObject()! as RenderBox, c = b.localToGlobal(b.size.center(Offset.zero));
+    await canale.invokeMethod('clic', [c.dx, c.dy]);
+    await dopo(500);
+  }
+  final erano = [for (final t in testi) t.text];
+  for (final v in ['aperta', 'nascosta e riaperta']) {
+    if (v != 'aperta') {
+      fuochi[1].unfocus();
+      await dopo(200);
+      await canale.invokeMethod('via');
+      await dopo(600);
+      await canale.invokeMethod('torna');
+      await dopo(600);
+    }
+    for (final i in [2, 1]) {
+      await clic(i);
+      inFondo(i);
+      await dopo(100);
+      await canale.invokeMethod('premi', 'tre');
+      await dopo(500);
+    }
+    r = await due();
+    vale('22 clic e tasti veri, finestra $v', testi[2].text == '${erano[2]}tre' && testi[1].text == '${erano[1]}tre' && !r.any((x) => x.contains('${erano[1]}tre')), ['arrivato davvero «${testi[2].text}» e «${testi[1].text}»', ...r]);
+    testi[2].text = erano[2];
+    testi[1].text = erano[1];
+  }
   fuochi[1].unfocus();
   await dopo(300);
   radice.currentState!.overlay!.insert(finestrella);
@@ -237,6 +300,98 @@ Future<void> prova() async {
     await tasto('deleteBackward:');
     await dopo(300);
   }
+  // da qui i difetti trovati rileggendo il motore (2/1/2027)
+  final finali = [for (final t in testi) t.text];
+  var tasti = 0;
+  HardwareKeyboard.instance.addHandler((e) { if (e is KeyDownEvent) tasti++; return false; });
+  Future<void> viva(String cosa) async {
+    final prima = tasti;
+    await canale.invokeMethod('premi', 'k');
+    await dopo(300);
+    r = await due();
+    vale('$cosa, la tastiera va ancora', tasti == prima + 1 && !r.any((x) => x.startsWith('chi riceve i tasti')), ['tasti arrivati: ${tasti - prima}', ...r]);
+  }
+  Rect posto(FocusNode f) { final b = f.context!.findRenderObject()! as RenderBox; return b.localToGlobal(Offset.zero) & b.size; }
+  for (final f in fuochi) f.unfocus();
+  await dopo(300);
+  testi[3].text = 'cambiato da solo';
+  await dopo(400);
+  await viva('23 cambiato il testo di un campo dove non si scrive');
+  if (lettore) {
+    await vai(2);
+    await canale.invokeMethod('vo', 'campo 3');
+    await dopo(600);
+    fuochi[3].unfocus();
+    await dopo(300);
+    testi[3].text = finali[3];
+    await dopo(400);
+    await viva('24 come prima, dove VoiceOver era stato');
+    await canale.invokeMethod('vo', 'campo 2');
+    await dopo(600);
+    fuochi[1].requestFocus(); // il Tab
+    await dopo(600);
+    inFondo(1);
+    await dopo(200);
+    await scrivi('z');
+    await dopo(500);
+    r = await due();
+    vale('25 con VoiceOver in un campo e poi il Tab si resta in quello nuovo', testi[1].text == '${finali[1]}z' && r.any((x) => x.startsWith('campo 1') && x.contains('FUOCO')) && !r.any((x) => x.startsWith('campo 2') && x.contains('•')), r);
+    testi[1].text = finali[1];
+    occhio.value = true;
+    await vai(0);
+    final aperta = (await due()).any((x) => x.startsWith('campo 0 valore «${finali[0]}»'));
+    await canale.invokeMethod('vo', 'occhio');
+    await dopo(400);
+    await canale.invokeMethod('voPremi', 'occhio');
+    await dopo(600);
+    r = await due();
+    vale("26 richiuso l'occhio da fuori la password non si legge", aperta && !occhio.value && !r.any((x) => x.contains(finali[0])) && r.any((x) => x.startsWith('campo 0') && x.contains('AXSecureTextField')), ['aperta si leggeva: $aperta', ...r]);
+  }
+  for (final f in fuochi) f.unfocus();
+  await dopo(300);
+  final coperto = coperchio(posto(fuochi[2]));
+  radice.currentState!.overlay!.insert(coperto);
+  await WidgetsBinding.instance.endOfFrame;
+  fuocoSopra.requestFocus();
+  await dopo(900);
+  r = await due();
+  if (lettore) vale('27 il campo di una finestrella sopra un campo della pagina', r.any((x) => x.contains('nome «»') && x.contains('FUOCO')) && r.any((x) => x.contains('nome «campo 2»') && x.contains('valore «${finali[2]}» | FlutterTextFieldCell AXTextField -')), r);
+  await canale.invokeMethod('premi', 'qui');
+  await dopo(400);
+  r = await due();
+  vale('27 e ci si scrive, coperto', sopra.text == 'qui' && !r.any((x) => x.contains('«qui»')), ['arrivato davvero «${sopra.text}»', ...r]);
+  coperto.remove();
+  await dopo(300);
+  radice.currentState!.overlay!.insert(lista);
+  await WidgetsBinding.instance.endOfFrame;
+  fuocoLista.requestFocus();
+  await dopo(700);
+  final cambi = await canale.invokeMethod<int>('cambi');
+  for (var i = 0; i < 4; i++) { lunga.jumpTo(lunga.offset + 56); await WidgetsBinding.instance.endOfFrame; }
+  await dopo(500);
+  await scrivi('!');
+  await dopo(400);
+  r = await due();
+  final ora = await canale.invokeMethod<int>('cambi');
+  vale('28 scorrendo la pagina mentre si scrive si resta nel campo', inLista[5].text.contains('!') && ora == cambi && (!lettore || (r.any((x) => x.contains('nome «lista 5»') && x.contains('FUOCO') && x.contains('!')) && [for (var i = 4; i < 9; i++) if (i != 5) i].every((i) => r.any((x) => x.contains('nome «lista $i»') && x.contains('valore «riga$i»'))))), ['passaggi da un campo a un altro: ${ora! - cambi!}', ...r]);
+  lista.remove();
+  await dopo(300);
+  for (final v in [true, false]) {
+    await vai(2);
+    inFondo(2);
+    await dopo(200);
+    await canale.invokeMethod('segnato', '´');
+    await dopo(200);
+    gruppo.value = v;
+    await dopo(400);
+    await scrivi('è');
+    await dopo(400);
+    r = await due();
+    vale('29 un accento a metà mentre il campo viene rifatto, ${v ? 'dentro' : 'fuori da'} un gruppo', testi[2].text == '${finali[2]}è', ['arrivato davvero «${testi[2].text}»', ...r]);
+    testi[2].text = finali[2];
+    await dopo(200);
+  }
+  for (var i = 0; i < 4; i++) testi[i].text = finali[i];
   final veri = [for (final t in testi) t.text];
   final bene = veri.join('|') == 'cortaxy|segreta|ciaoé|gia pieno';
   if (!bene) no++;
