@@ -135,10 +135,25 @@ class MainFlutterWindow: NSWindow {
         class_replaceMethod(input, set, imp_implementationWithBlock(newSet), method_getTypeEncoding(setMethod))
     }()
 
+    /// CondividOS: ogni finestra ha un motore suo, che comincia a dire i nomi a
+    /// VoiceOver solo quando macOS avvisa che si è acceso. Se era acceso già da
+    /// prima, macOS non avvisa più: lo si ripete quando la finestra viene davanti.
+    private static let tellNewWindows: Void = {
+        let name = NSNotification.Name("NSApplicationDidChangeAccessibilityEnhancedUserInterfaceNotification")
+        let key = "AXEnhancedUserInterface"
+        var on = false
+        let center = NotificationCenter.default
+        _ = center.addObserver(forName: name, object: nil, queue: nil) { on = $0.userInfo?[key] as? Bool ?? false }
+        _ = center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: nil) { _ in
+            if on { center.post(name: name, object: NSApp, userInfo: [key: true]) }
+        }
+    }()
+
     override func awakeFromNib() {
         rustdesk_core_main();
         _ = MainFlutterWindow.fullscreenObserver
         _ = MainFlutterWindow.hidePasswords
+        _ = MainFlutterWindow.tellNewWindows
         #if arch(x86_64)
         _ = MainFlutterWindow.keepSemantics
         #endif
