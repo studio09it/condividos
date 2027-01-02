@@ -18,6 +18,10 @@ class MainFlutterWindow: NSWindow {
       case "tasto": self.editor?.doCommand(by: NSSelectorFromString(c.arguments as! String)); rendi(nil)
       case "seconda": self.apriSeconda(c.arguments as! Bool); rendi(nil)
       case "chiudi": self.seconda?.close(); self.seconda?.contentViewController = nil; self.seconda = nil; self.corrente = self; rendi(nil)
+      case "premi": self.premi(c.arguments as! String); rendi(nil)
+      case "clic": let p = c.arguments as! [Double]; self.clic(p[0], p[1]); rendi(nil)
+      case "via": self.corrente.orderOut(nil); rendi(nil)
+      case "torna": self.corrente.orderBack(nil); rendi(nil)
       case "lettore": self.lettore(c.arguments as! Bool); rendi(nil)
       case "fuoco": rendi(self.fuoco())
       default: rendi(self.campi())
@@ -46,6 +50,19 @@ class MainFlutterWindow: NSWindow {
     w.contentViewController = FlutterViewController(project: p)
     if avvisoPresto { lettore(true) }
     w.setContentSize(NSSize(width: 700, height: 400)); w.orderBack(nil); seconda = w; corrente = w
+  }
+  /// Tasti veri, uno per lettera: passano dalla finestra e da chi li riceve, come quando si scrive.
+  func premi(_ t: String) {
+    for c in t { for tipo in [NSEvent.EventType.keyDown, .keyUp] {
+      corrente.sendEvent(NSEvent.keyEvent(with: tipo, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: corrente.windowNumber, context: nil, characters: String(c), charactersIgnoringModifiers: String(c), isARepeat: false, keyCode: 0)!)
+    } }
+  }
+  /// Un clic vero, nel punto contato dall'alto come in Flutter.
+  func clic(_ x: Double, _ y: Double) {
+    let p = NSPoint(x: x, y: Double(corrente.contentView!.bounds.height) - y)
+    for tipo in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+      corrente.sendEvent(NSEvent.mouseEvent(with: tipo, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: corrente.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: tipo == .leftMouseDown ? 1 : 0)!)
+    }
   }
   /// Chi riceve i tasti adesso.
   var editor: NSTextView? { corrente.firstResponder as? NSTextView }

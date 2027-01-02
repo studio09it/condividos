@@ -22,7 +22,7 @@ def prova():
     LAVORO.mkdir(exist_ok=True); LAVORO.chmod(0o777); (LAVORO / "ciao.txt").write_bytes(PAGINA); (LAVORO / "grosso.bin").write_bytes(GROSSO); apri_app(); voti = {}
     di_la, di_qui = libere(2); spegni = accendi(di_la); riga, copia = f"porta {di_la} dell'altro computer", f"Copia localhost:{di_qui}"; f = apri("--port-forward")
     def segna(che, *a): voti.setdefault(che, []).append(conta(che, f, *a)); return voti[che][-1]
-    for i in range(int(os.environ.get("VOLTE", "10"))):
+    for i in range(int(os.environ.get("VOLTE", "20"))):
         c_e = lambda: qui.trova(f, riga)
         if not c_e(): segna("aggiungi", lambda: aggiungi(f, di_qui, di_la), c_e, 8)
         if c_e(): appunti("vuoto"); segna("copia", lambda: qui.premi(f, copia), lambda: appunti() == f"localhost:{di_qui}")
