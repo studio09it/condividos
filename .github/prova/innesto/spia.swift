@@ -173,6 +173,23 @@ class MainFlutterWindow: NSWindow {
         class_replaceMethod(input, set, imp_implementationWithBlock(newSet), method_getTypeEncoding(setMethod))
     }()
 
+    /// spia: clic, tasti e cambi di finestra
+    private static let spia: Void = {
+        _ = NotificationCenter.default.addObserver(forName: NSApplication.didFinishLaunchingNotification, object: nil, queue: nil) { _ in
+            _ = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .keyDown]) { e in
+                let w = e.window, sotto = e.type == .keyDown ? nil : w?.contentView?.superview?.hitTest(e.locationInWindow)
+                let che = e.type == .keyDown ? "tasto \(e.keyCode)" : e.type == .leftMouseDown ? "clic giu" : "clic su"
+                fputs("SPIA \(Date().timeIntervalSince1970 - 1798000000) \(che) in \(w?.title.suffix(24) ?? "-") tasti qui \(w?.isKeyWindow ?? false) app davanti \(NSApp.isActive) punto \(Int(e.locationInWindow.x)),\(Int(e.locationInWindow.y)) sotto \(sotto.map { String(describing: type(of: $0)) } ?? "-") primo \(w?.firstResponder.map { String(describing: type(of: $0)) } ?? "-")\n", stderr)
+                return e
+            }
+        }
+        for n in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification, NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
+            _ = NotificationCenter.default.addObserver(forName: n, object: nil, queue: nil) { a in
+                fputs("SPIA \(Date().timeIntervalSince1970 - 1798000000) \(n.rawValue) \((a.object as? NSWindow)?.title.suffix(24) ?? "")\n", stderr)
+            }
+        }
+    }()
+
     /// CondividOS: ogni finestra ha un motore suo, che di VoiceOver sa solo quando
     /// macOS avvisa che si accende o si spegne. Se era acceso già da prima non
     /// glielo dice nessuno e la finestra resta muta: lo si fa appena il motore parte.
