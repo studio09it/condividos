@@ -17,7 +17,7 @@ class MainFlutterWindow: NSWindow {
       case "segnato": self.editor?.setMarkedText(c.arguments as! String, selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0)); rendi(nil)
       case "tasto": self.editor?.doCommand(by: NSSelectorFromString(c.arguments as! String)); rendi(nil)
       case "seconda": self.apriSeconda(c.arguments as! Bool); rendi(nil)
-      case "prima": self.corrente = self; rendi(nil)
+      case "chiudi": self.seconda?.close(); self.seconda?.contentViewController = nil; self.seconda = nil; self.corrente = self; rendi(nil)
       case "lettore": self.lettore(c.arguments as! Bool); rendi(nil)
       case "fuoco": rendi(self.fuoco())
       default: rendi(self.campi())

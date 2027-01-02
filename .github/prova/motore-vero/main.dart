@@ -180,7 +180,9 @@ Future<void> prova() async {
   await dopo(500);
   r = await due();
   vale('16 la password della seconda finestra è coperta', r.any((x) => x.contains('••••••••')) && !r.any((x) => x.contains('nascosta')), r);
-  await canale.invokeMethod('prima');
+  await canale.invokeMethod('chiudi'); // col cursore ancora in un campo: se cade, qui sotto non si arriva
+  await dopo(1000);
+  stdout.writeln('SI: 16b chiusa la seconda finestra il programma è ancora in piedi');
   // Invio con il cursore che torna nello stesso campo, come dopo una password sbagliata
   await vai(1);
   testi[1].text = '';
