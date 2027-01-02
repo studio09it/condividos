@@ -15,6 +15,8 @@ class Sempre extends WidgetsFlutterBinding {
 final testi = [for (var i = 0; i < 4; i++) TextEditingController()];
 final fuochi = [for (var i = 0; i < 4; i++) FocusNode()];
 final occhio = ValueNotifier(false); // vero: la prima password si vede
+final gruppo = ValueNotifier(false); // vero: i campi stanno in un gruppo con un nome, e il motore li rifà da capo
+final colonna = GlobalKey();
 const canale = MethodChannel('nomi');
 final radice = GlobalKey<NavigatorState>();
 
@@ -41,9 +43,11 @@ void main(List<String> a) {
   runApp(MaterialApp(
       navigatorKey: radice,
       home: Scaffold(
-          body: ValueListenableBuilder(
-              valueListenable: occhio,
-              builder: (_, vedi, __) => Column(children: [
+          body: ListenableBuilder(
+              listenable: Listenable.merge([occhio, gruppo]),
+              builder: (_, __) {
+                final vedi = occhio.value;
+                final campi = Column(key: colonna, children: [
                     for (var i = 0; i < 4; i++)
                       Semantics(
                           label: 'campo $i',
@@ -53,7 +57,9 @@ void main(List<String> a) {
                               onTapOutside: (_) {},
                               enableSuggestions: i > 1,
                               obscureText: i == 0 ? !vedi : i == 1)),
-                  ])))));
+                  ]);
+                return gruppo.value ? Semantics(container: true, explicitChildNodes: true, label: 'gruppo', child: campi) : campi;
+              }))));
   if (a.isEmpty) prova();
   if (a.isNotEmpty) Timer(const Duration(milliseconds: 800), () => fuochi[1].requestFocus());
 }
@@ -185,6 +191,18 @@ Future<void> prova() async {
   await dopo(700);
   r = await due();
   vale('17 dopo Invio il cursore è ancora lì, coperto', r.last.contains('AXSecureTextField') && r.last.contains('•••••••') && (!lettore || r.any((x) => x.startsWith('campo 1') && x.contains('FUOCO'))), r);
+  for (final v in [true, false]) {
+    final prima = testi[1].text;
+    inFondo(1);
+    await dopo(200);
+    gruppo.value = v;
+    await dopo(400);
+    for (final l in 'rifatto'.split('')) { await scrivi(l); await dopo(40); }
+    await dopo(300);
+    r = await due();
+    vale('21 il campo rifatto mentre ci si scrive, ${v ? 'dentro' : 'fuori da'} un gruppo', testi[1].text == '${prima}rifatto' && r.last.contains('AXSecureTextField') && !r.any((x) => x.contains('rifatto')) && (!lettore || r.any((x) => x.startsWith('campo 1') && x.contains('FUOCO'))), ['arrivato davvero «${testi[1].text}»', ...r]);
+    testi[1].text = prima;
+  }
   fuochi[1].unfocus();
   await dopo(300);
   radice.currentState!.overlay!.insert(finestrella);
@@ -199,10 +217,10 @@ Future<void> prova() async {
   await vai(1);
   // col motore 3.24 spegnere il lettore fa cadere l'app (là lo impedisce keepSemantics)
   if (lettore && Platform.environment['MOTORE'] != '24') {
-    await canale.invokeMethod('lettore', false);
-    await dopo(600);
     inFondo(1);
     await dopo(200);
+    await canale.invokeMethod('lettore', false);
+    await dopo(600);
     await scrivi('1');
     await dopo(300);
     r = await due();

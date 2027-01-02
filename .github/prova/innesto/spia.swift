@@ -119,7 +119,7 @@ class MainFlutterWindow: NSWindow {
             let here = NSPoint(x: middle.x, y: page.bounds.height - middle.y)
             guard let next = page.subviews.last(where: { $0.isKind(of: field) && $0.frame.contains(here) }) else { return }
             next.perform(NSSelectorFromString("startEditing"))
-            fputs("SPIA \(Date().timeIntervalSince1970 - 1767350000) entrato in \(next.frame)\n", stderr)
+            fputs("SPIA \(Date().timeIntervalSince1970 - 1798000000) entrato in \(next.frame)\n", stderr)
             again(view)
         }
         let newCall: @convention(block) (NSTextView, FlutterMethodCall, AnyObject) -> Void = { view, message, result in
@@ -137,20 +137,27 @@ class MainFlutterWindow: NSWindow {
                 middles.setObject(NSValue(point: NSPoint(x: matrix[12] + width / 2, y: matrix[13] + height / 2)), forKey: view)
             }
             oldCall(view, call, message, result)
-            let dove = { (v: NSView) in "\(v.superview.map { String(describing: type(of: $0)) } ?? "-") finestra \(v.window != nil) primo \(v.window?.firstResponder.map { String(describing: type(of: $0)) } ?? "-")" }
-            if !message.method.contains("Rect") && !message.method.contains("Style") { fputs("SPIA \(Date().timeIntervalSince1970 - 1767350000) \(message.method) dentro \(dove(view))\n", stderr) }
+            if !message.method.contains("Rect") && !message.method.contains("Style") { fputs("SPIA \(Date().timeIntervalSince1970 - 1798000000) \(message.method) dentro \(view.superview.map { String(describing: type(of: $0)) } ?? "-") finestra \(view.window != nil) primo \(view.window?.firstResponder.map { String(describing: type(of: $0)) } ?? "-")\n", stderr) }
             if message.method == "TextInput.updateConfig" { again(view) } // l'occhio non cambia il testo
             if message.method == "TextInput.show", let page = view.superview { follow(page) }
         }
         // arriva solo con VoiceOver acceso, a ogni cambio nella finestra: un campo appena
-        // comparso quando si comincia a scrivere non c'è ancora
+        // comparso quando si comincia a scrivere non c'è ancora. Quello che cambia posto
+        // nell'elenco il motore lo butta e lo rifà, e con lui la vista che prende i tasti:
+        // la si rimette nella finestra, se no quello che si scrive va perso
         let newNames: @convention(block) (FlutterViewController, UnsafeRawPointer) -> Void = { page, changes in
+            let view = page.isViewLoaded ? page.view.window?.firstResponder as? NSTextView : nil
             let prima = page.view.subviews.filter { $0.isKind(of: field) }
             oldNames(page, names, changes)
             let dopo = page.view.subviews.filter { $0.isKind(of: field) }
-            let p = page.view.subviews.first(where: { $0.isKind(of: input) })
-            fputs("SPIA \(Date().timeIntervalSince1970 - 1767350000) nomi: campi \(prima.count) -> \(dopo.count), tolti \(prima.filter { !dopo.contains($0) }.count), nella pagina \(p != nil), primo \(page.view.window?.firstResponder.map { String(describing: type(of: $0)) } ?? "-")\n", stderr)
-            if page.isViewLoaded { follow(page.view) }
+            fputs("SPIA \(Date().timeIntervalSince1970 - 1798000000) nomi: campi \(prima.count) -> \(dopo.count), tolti \(prima.filter { !dopo.contains($0) }.count), primo \(page.view.window?.firstResponder.map { String(describing: type(of: $0)) } ?? "-")\n", stderr)
+            guard page.isViewLoaded else { return }
+            if let view = view, view.isKind(of: input), view.window == nil {
+                fputs("SPIA \(Date().timeIntervalSince1970 - 1798000000) RIMESSA nella finestra\n", stderr)
+                page.view.addSubview(view)
+                page.view.window?.makeFirstResponder(view)
+            }
+            follow(page.view)
         }
         let newUpdate: @convention(block) (NSTextField, NSString, NSRange) -> Void = { field, text, selection in
             let view = field.cell?.fieldEditor(for: field)
