@@ -190,7 +190,7 @@ class MainFlutterWindow: NSWindow {
         rustdesk_core_main();
         _ = MainFlutterWindow.fullscreenObserver
         _ = MainFlutterWindow.hidePasswords
-        _ = MainFlutterWindow.tellNewWindows
+        _ = MainFlutterWindow.tellNewWindows // prima di keepSemantics, che poi non lascia più spegnere
         #if arch(x86_64)
         _ = MainFlutterWindow.keepSemantics
         #endif

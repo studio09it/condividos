@@ -16,11 +16,30 @@ final testi = [for (var i = 0; i < 4; i++) TextEditingController()];
 final fuochi = [for (var i = 0; i < 4; i++) FocusNode()];
 final occhio = ValueNotifier(false); // vero: la prima password si vede
 const canale = MethodChannel('nomi');
+final radice = GlobalKey<NavigatorState>();
+
+/// Come le finestrelle dell'app: compare in un quarto di secondo col cursore già dentro.
+final pin = TextEditingController();
+final fuocoPin = FocusNode();
+final finestrella = OverlayEntry(
+    builder: (_) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 260),
+        builder: (_, x, figlio) => Stack(fit: StackFit.expand, children: [
+              IgnorePointer(child: ColoredBox(color: Color.lerp(const Color(0x00000000), const Color(0x55000000), x)!)),
+              Opacity(opacity: x, child: Transform.translate(offset: Offset(0, 16 * (1 - x)), child: Transform.scale(scale: .97 + .03 * x, child: figlio)))
+            ]),
+        child: AlertDialog(
+            scrollable: true,
+            title: const Text('Scrivi il PIN'),
+            content: TextField(controller: pin, focusNode: fuocoPin, obscureText: true, onTapOutside: (_) {}),
+            actions: [TextButton(onPressed: () {}, child: const Text('Sblocca'))])));
 
 void main(List<String> a) {
   Sempre();
   testi[3].text = 'gia pieno';
   runApp(MaterialApp(
+      navigatorKey: radice,
       home: Scaffold(
           body: ValueListenableBuilder(
               valueListenable: occhio,
@@ -166,6 +185,18 @@ Future<void> prova() async {
   await dopo(700);
   r = await due();
   vale('17 dopo Invio il cursore è ancora lì, coperto', r.last.contains('AXSecureTextField') && r.last.contains('•••••••') && (!lettore || r.any((x) => x.startsWith('campo 1') && x.contains('FUOCO'))), r);
+  fuochi[1].unfocus();
+  await dopo(300);
+  radice.currentState!.overlay!.insert(finestrella);
+  await WidgetsBinding.instance.endOfFrame;
+  fuocoPin.requestFocus();
+  await dopo(1200);
+  for (final l in '2468'.split('')) { await scrivi(l); await dopo(40); }
+  await dopo(300);
+  r = await due();
+  vale('20 in una finestrella appena aperta si scrive, coperto', pin.text == '2468' && r.last.contains('AXSecureTextField') && r.last.contains('••••') && !r.any((x) => x.contains('2468')), ['arrivato davvero «${pin.text}»', ...r]);
+  finestrella.remove();
+  await vai(1);
   // col motore 3.24 spegnere il lettore fa cadere l'app (là lo impedisce keepSemantics)
   if (lettore && Platform.environment['MOTORE'] != '24') {
     await canale.invokeMethod('lettore', false);
