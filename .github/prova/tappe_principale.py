@@ -178,7 +178,9 @@ def a_mano():
     # chi riceve è questo stesso computer: la sua finestra arriva qualche secondo dopo, e si prende la tastiera
     if not DUE: aspetta(lambda: any(x["pid"] != f["pid"] for x in qui.finestre()), 6); time.sleep(1)
     avanti(s); qui.ritrai("principale-13-password", s)
-    campo(s, "Mostra"); qui.scrivi("sbagliata"); qui.tasto("Return")
+    campo(s, "Mostra"); qui.scrivi("sbagliata")
+    if MAC: v = [p["valore"] for p in qui.pezzi(s) if p["ruolo"] == "AXTextField"]; esito("principale: della password per collegarsi il lettore di schermo vede solo i pallini", v == ["•" * 9], v)
+    qui.tasto("Return")
     no = qui.aspetta_nome(s, "Non è la password giusta. Controlla e riprova.", 20)
     esito("principale: la password sbagliata è rifiutata e si può riprovare", no and qui.trova(s, "Entra")); qui.ritrai("principale-14-sbagliata", s)
     campo(s, "Mostra"); qui.scrivi(PW)
