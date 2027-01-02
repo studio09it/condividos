@@ -128,7 +128,8 @@ def accendi():
         r = subprocess.run(["sudo", "sqlite3", str(db), f"INSERT OR REPLACE INTO access ({uguali},indirect_object_identifier,indirect_object_code_identity,flags,last_modified) "
                             f"SELECT {uguali},'com.apple.VoiceOver',X'{chi}',flags,last_modified FROM access WHERE service='kTCCServiceAppleEvents' AND indirect_object_identifier='com.apple.systemevents'; SELECT changes();"], capture_output=True, text=True)
         di("   permessi dati:", r.stdout.strip(), r.stderr.strip()[:200])
-    subprocess.Popen(["/System/Library/CoreServices/VoiceOver.app/Contents/MacOS/VoiceOverStarter"], stdout=log, stderr=log)
+    via = pathlib.Path("/System/Library/CoreServices/VoiceOver.app/Contents/MacOS/VoiceOverStarter")  # da macOS 27 non c'è più: lo fa partire launchd
+    subprocess.Popen([str(via)] if via.exists() else ["launchctl", "kickstart", f"gui/{os.getuid()}/com.apple.VoiceOver"], stdout=log, stderr=log)
     va = aspetta(lambda: comando("pgrep", "-x", "VoiceOver"), 30); time.sleep(8); qui.foto("lettore-04-voiceover"); di("   VoiceOver:", va, repr(detto())); return va
 
 
