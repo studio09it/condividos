@@ -25,9 +25,9 @@ def trascina(x, y, dx, dy):
 
 
 def sposta(quale):
-    a = tr.riceve(); qui.misura(a, a["x"] - 300, a["y"], a["w"], a["h"])  # dal bordo dello schermo macOS trattiene ogni finestra, anche di TextEdit: 78 punti invece di 150 (tappe_bordo.py)
+    a = tr.riceve(); qui.misura(a, a["x"] - 300, a["y"], a["w"], a["h"])  # dal bordo dello schermo, e da quello di un'altra finestra, macOS trattiene ogni finestra, anche di TextEdit: 78 punti invece di 150 (tappe_bordo.py). Qui conta che si muova al primo colpo
     finder(); a = tr.riceve(); trascina(a["x"] + 230, a["y"] + 8, -150, 120); b = tr.riceve(); a, b = ((q["x"], q["y"], q["w"], q["h"]) for q in (a, b))
-    esito(f"primo clic: con il Finder davanti {quale} si sposta trascinandola", abs(b[0] - a[0] + 150) < 30 and abs(b[1] - a[1] - 120) < 30 and a[2:] == b[2:], (a, b))
+    esito(f"primo clic: con il Finder davanti {quale} si sposta trascinandola", -180 < b[0] - a[0] < -60 and 80 < b[1] - a[1] < 150 and a[2:] == b[2:], (a, b))
 
 
 def prova():
