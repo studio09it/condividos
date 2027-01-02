@@ -61,6 +61,11 @@ final lista = OverlayEntry(
       for (var i = 0; i < 14; i++) SizedBox(height: 56, child: Semantics(label: 'lista $i', child: TextField(controller: inLista[i], focusNode: i == 5 ? fuocoLista : null, onTapOutside: (_) {})))
     ])));
 
+class Grezzo implements TextInputClient {
+  @override
+  dynamic noSuchMethod(Invocation i) => null;
+}
+
 void main(List<String> a) {
   Sempre();
   testi[3].text = 'gia pieno';
@@ -198,7 +203,7 @@ Future<void> prova() async {
   await canale.invokeMethod('incolla', 'dagliappunti');
   await dopo(400);
   r = await due();
-  vale('12c incollata dal menu arriva nel campo, coperta', testi[1].text == '${intera}dagliappunti' && !r.any((x) => x.contains('dagliappunti')), ['arrivato davvero «${testi[1].text}»', ...r]);
+  vale('12c «Incolla» dal menu non lascia niente in chiaro dove si legge', testi[1].text == intera && !r.any((x) => x.contains('dagliappunti')), ['arrivato davvero «${testi[1].text}»', ...r]);
   testi[1].text = intera;
   inFondo(1);
   await dopo(300);
@@ -391,6 +396,24 @@ Future<void> prova() async {
     testi[2].text = finali[2];
     await dopo(200);
   }
+  // il terminale: prende la tastiera senza dire prima dove sta
+  for (final f in fuochi) f.unfocus();
+  await dopo(300);
+  final presa = TextInput.attach(Grezzo(), const TextInputConfiguration())..show();
+  await dopo(400);
+  r = await due();
+  vale('30 chi scrive senza dire dove sta non finisce nel campo di prima', r.any((x) => x.startsWith('chi riceve i tasti')) && !r.any((x) => x.startsWith('campo') && x.contains('FUOCO')), r);
+  presa.close();
+  await vai(2);
+  await canale.invokeMethod('stacca');
+  await dopo(200);
+  await clic(2);
+  inFondo(2);
+  await dopo(200);
+  await canale.invokeMethod('premi', 'k');
+  await dopo(400);
+  r = await due();
+  vale('31 persa la vista che prende i tasti, al primo clic torna', testi[2].text == '${finali[2]}k' && (!lettore || r.any((x) => x.startsWith('campo 2') && x.contains('FUOCO'))), ['arrivato davvero «${testi[2].text}»', ...r]);
   for (var i = 0; i < 4; i++) testi[i].text = finali[i];
   final veri = [for (final t in testi) t.text];
   final bene = veri.join('|') == 'cortaxy|segreta|ciaoé|gia pieno';

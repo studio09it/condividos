@@ -29,6 +29,7 @@ class MainFlutterWindow: NSWindow {
       case "torna": self.corrente.orderBack(nil); rendi(nil)
       case "lettore": self.lettore(c.arguments as! Bool); rendi(nil)
       case "fuoco": rendi(self.fuoco())
+      case "stacca": self.editor?.removeFromSuperview(); rendi(nil)
       default: rendi(self.campi())
       }
     }

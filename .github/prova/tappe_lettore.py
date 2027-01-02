@@ -76,10 +76,11 @@ def scrive(f, posti, col):
     qui.clic(*occhio); legge("con l'occhio aperto la password si legge", False, SEGRETA, password); qui.foto(f"lettore-03-occhio-{'col' if col else 'senza'}")
     qui.clic(*occhio); legge("richiuso l'occhio tornano i pallini", True, PALLINI, password)
     qui.tasto("shift+Tab"); legge("indietro, il lettore torna nel secondo campo", False, "maria", nome)
-    # «Incolla» preso dal menu col mouse: fino alla 1.6.1 nel campo non arrivava, e chi legge lo schermo vedeva il testo in chiaro
+    # «Incolla» preso dal menu col mouse: nel campo non arriva, ma fino alla 1.6.1 chi legge lo schermo vedeva lì il testo in chiaro
     comando("sh", "-c", "printf segreto | pbcopy"); qui.clic(*password); r = dal_menu(f, "Edit", "Paste"); di("   dal menu:", r)
-    legge("incollata dal menu, della password si leggono solo i pallini", True, PALLINI + "•" * 7, password)
-    qui.clic(*occhio); legge("incollata dal menu, nel campo c'è davvero", False, SEGRETA + "segreto", password)
+    legge("«Incolla» dal menu non lascia niente in chiaro", True, PALLINI, password)
+    qui.tasto("cmd+v"); legge("incollata coi tasti, della password si leggono solo i pallini", True, PALLINI + "•" * 7, password)
+    qui.clic(*occhio); legge("incollata coi tasti, nel campo c'è davvero", False, SEGRETA + "segreto", password)
     if not col: return qui.clic(*occhio)
     # l'occhio richiuso da fuori del campo, come fa VoiceOver: il suo cursore sull'occhio, poi lo preme
     e = elemento(f, lambda e: "Nascondi" in (mani._ax(e, "AXDescription"), mani._ax(e, "AXTitle"))); r = e and (col_cursore(e), AS.AXUIElementPerformAction(e, "AXPress")); time.sleep(1.5)
