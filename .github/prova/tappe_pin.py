@@ -5,7 +5,7 @@ from tappe_lettore import *
 
 
 def prova():
-    chiudi_app(); metti_pin(PIN); f, passi, posti = strada(); accendi(); r = []
+    chiudi_app(); metti_pin(PIN); f, passi, posti, _ = strada(); accendi(); r = []
     for i in range(int(os.environ.get("VOLTE", "6"))):
         # niente elenchi prima: leggerli cambierebbe quello che si prova
         f = apri_app(**PRONTA); avanti(f); cammina(passi[:-1]); qui.foto(f"pin-{i}"); r.append(not qui.trova(f, "Scrivi il PIN") and bool(qui.aspetta_nome(f, "Proxy", 3)))
