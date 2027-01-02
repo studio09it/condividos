@@ -4,7 +4,12 @@
 set -e
 Q="$(cd "$(dirname "$0")" && pwd)"; T=$(mktemp -d)
 cat > "$T/flutter.h" <<'H'
-#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
+@interface FlutterEngine : NSObject
+- (BOOL)runWithEntrypoint:(nullable NSString*)entrypoint;
+@end
+@interface FlutterViewController : NSViewController
+@end
 @interface FlutterMethodCall : NSObject
 @property(readonly, nonatomic, nonnull) NSString* method;
 @property(readonly, nonatomic, nullable) id arguments;

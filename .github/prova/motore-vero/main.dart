@@ -77,6 +77,16 @@ Future<void> dice(String quando, [List<String>? attesi]) async {
 Future<void> prova() async {
   await dopo(3500);
   final lettore = Platform.environment['LETTORE'] != 'spento';
+  void vale(String cosa, bool si, List<String> r) {
+    if (!si) no++;
+    stdout.writeln('${si ? 'SI' : 'NO'}: $cosa\n    ${r.join('\n    ')}');
+  }
+  Future<void> vuoto(String cosa) async {
+    final f = '${await canale.invokeMethod<String>('fuoco')}';
+    if (lettore) vale('$cosa, prima che qualcuno legga la finestra', f.contains('FlutterTextFieldCell AXSecureTextField'), [f]);
+  }
+  await vai(1);
+  await vuoto('0 entrando in un campo vuoto il cursore è lì');
   await dice('0 appena aperta');
   await vai(0);
   for (final l in 'corta'.split('')) { await scrivi(l); await dopo(60); }
@@ -132,21 +142,18 @@ Future<void> prova() async {
   await dice('12b tutta la password selezionata');
   await vai(3);
   await dice('13 campo già pieno', lettore ? ['•••••••', '••••••••••', 'ciaoé', 'gia pieno'] : null);
-  await canale.invokeMethod('seconda');
-  await dopo(2500);
   Future<List<String>> due() async => (await canale.invokeListMethod<String>('campi'))!;
-  void vale(String cosa, bool si, List<String> r) {
-    if (!si) no++;
-    stdout.writeln('${si ? 'SI' : 'NO'}: $cosa\n    ${r.join('\n    ')}');
+  var r = <String>[];
+  for (final presto in lettore ? [false, true] : [false]) {
+    await canale.invokeMethod('seconda', presto);
+    await dopo(3000);
+    await vuoto('15 anche nella finestra nuova');
+    r = await due();
+    if (lettore) vale('15 una finestra nuova dice i suoi campi${presto ? ", con l'avviso arrivato prima che parta" : ''}', r.where((x) => x.startsWith('campo')).length == 4, r);
   }
-  var r = await due();
-  stdout.writeln('14 seconda finestra, prima di venire davanti: ${r.length} righe');
-  await canale.invokeMethod('davanti');
-  await dopo(1200);
   for (final l in 'nascosta'.split('')) { await scrivi(l); await dopo(40); }
   await dopo(500);
   r = await due();
-  if (lettore) vale('15 la seconda finestra dice i suoi campi', r.where((x) => x.startsWith('campo')).length == 4, r);
   vale('16 la password della seconda finestra è coperta', r.any((x) => x.contains('••••••••')) && !r.any((x) => x.contains('nascosta')), r);
   await canale.invokeMethod('prima');
   // Invio con il cursore che torna nello stesso campo, come dopo una password sbagliata

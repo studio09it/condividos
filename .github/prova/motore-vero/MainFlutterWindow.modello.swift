@@ -16,10 +16,10 @@ class MainFlutterWindow: NSWindow {
       case "scrivi": self.editor?.insertText(c.arguments as! String, replacementRange: NSRange(location: NSNotFound, length: 0)); rendi(nil)
       case "segnato": self.editor?.setMarkedText(c.arguments as! String, selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0)); rendi(nil)
       case "tasto": self.editor?.doCommand(by: NSSelectorFromString(c.arguments as! String)); rendi(nil)
-      case "seconda": self.apriSeconda(); rendi(nil)
-      case "davanti": NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: self.seconda); rendi(nil)
+      case "seconda": self.apriSeconda(c.arguments as! Bool); rendi(nil)
       case "prima": self.corrente = self; rendi(nil)
       case "lettore": self.lettore(c.arguments as! Bool); rendi(nil)
+      case "fuoco": rendi(self.fuoco())
       default: rendi(self.campi())
       }
     }
@@ -36,14 +36,15 @@ class MainFlutterWindow: NSWindow {
     NotificationCenter.default.post(name: NSNotification.Name("NSApplicationDidChangeAccessibilityEnhancedUserInterfaceNotification"),
                                     object: NSApp, userInfo: ["AXEnhancedUserInterface": v])
   }
-  /// Una finestra aperta quando il lettore è già acceso, col suo motore.
+  /// Una finestra aperta quando il lettore è già acceso, col suo motore: nessuno la avvisa, oppure l'avviso arriva prima che il motore parta.
   var seconda: NSWindow?
   lazy var corrente: NSWindow = self
-  func apriSeconda() {
+  func apriSeconda(_ avvisoPresto: Bool) {
     let p = FlutterDartProject(); p.dartEntrypointArguments = ["seconda"]
     let w = NSWindow(contentRect: NSRect(x: 60, y: 60, width: 700, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
     w.alphaValue = 0; w.ignoresMouseEvents = true; w.level = NSWindow.Level(rawValue: -1000); w.isReleasedWhenClosed = false
     w.contentViewController = FlutterViewController(project: p)
+    if avvisoPresto { lettore(true) }
     w.setContentSize(NSSize(width: 700, height: 400)); w.orderBack(nil); seconda = w; corrente = w
   }
   /// Chi riceve i tasti adesso.
@@ -72,10 +73,13 @@ class MainFlutterWindow: NSWindow {
     }
     giu(corrente, 0)
     if let e = editor { r.append("chi riceve i tasti: \(type(of: e)) dentro \(e.superview.map { String(describing: type(of: $0)) } ?? "-") testo «\(e.string)»") }
-    if let f = corrente.perform(NSSelectorFromString("accessibilityFocusedUIElement"))?.takeUnretainedValue() {
-      r.append("elemento col fuoco: \(type(of: f)) \((f as? NSAccessibilityProtocol)?.accessibilitySubrole()?.rawValue ?? "-") valore «\((f as? NSAccessibilityProtocol)?.accessibilityValue() as? String ?? "nil")» \((f as? NSTextView).map { aPezzi($0) } ?? "")")
-    }
+    if let f = fuoco() { r.append(f) }
     return r
+  }
+  /// Solo il campo col cursore, senza chiedere che cosa c'è nella finestra: VoiceOver fermo sul gruppo fa così.
+  func fuoco() -> String? {
+    guard let f = corrente.perform(NSSelectorFromString("accessibilityFocusedUIElement"))?.takeUnretainedValue() else { return nil }
+    return "elemento col fuoco: \(type(of: f)) \((f as? NSAccessibilityProtocol)?.accessibilitySubrole()?.rawValue ?? "-") valore «\((f as? NSAccessibilityProtocol)?.accessibilityValue() as? String ?? "nil")» \((f as? NSTextView).map { aPezzi($0) } ?? "")"
   }
   override func makeKeyAndOrderFront(_ sender: Any?) { orderBack(nil) }
 }

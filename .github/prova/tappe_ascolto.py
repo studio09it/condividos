@@ -22,16 +22,13 @@ def orecchie(f):
 
 def racconta(cosa, fai, secondi=3.5):
     """Fa [fai] e dice, in ordine, gli avvisi e le frasi dei secondi dopo."""
-    fatti.clear(); finito, inizio, prima = [], time.time(), detto()
-    def frasi():
-        u = prima
-        while not finito:
-            if (d := detto()) != u: fatti.append((time.time(), "VOICEOVER", d)); u = d
-    t = threading.Thread(target=frasi); t.start(); r = fai(); fine = time.time() + secondi
-    while time.time() < fine: CF.CFRunLoopRunInMode(CF.kCFRunLoopDefaultMode, .1, False)
-    finito.append(1); t.join(); di(f"  > {cosa}")
-    for q, *x in sorted(fatti, key=lambda x: x[0])[:40]: di(f"     +{q - inizio:.2f}", *x)
-    return r
+    fatti.clear(); inizio, r = time.time(), []
+    def fa():
+        r.append(fai()); fine = time.time() + secondi
+        while time.time() < fine: CF.CFRunLoopRunInMode(CF.kCFRunLoopDefaultMode, .1, False)
+    frasi = [(q, "VOICEOVER", x) for q, x in sente(fa, 0)]; di(f"  > {cosa}")
+    for q, *x in sorted(fatti + frasi, key=lambda x: x[0])[:40]: di(f"     +{q - inizio:.2f}", *x)
+    return r[0]
 
 
 def prova():
@@ -41,5 +38,4 @@ def prova():
         racconta("clic sul nome", lambda: qui.clic(*posti[1])); racconta("lettera r", lambda: qui.tasto("r"), 2); racconta("Tab, nella password", lambda: qui.tasto("Tab"))
         racconta("lettera g", lambda: qui.tasto("g"), 2); racconta("shift+Tab, indietro", lambda: qui.tasto("shift+Tab")); qui.tasto("Escape"); time.sleep(1)
         t = racconta("finestra nuova", lambda: collega("--port-forward"), 2); esito(f"ascolto {v}: la finestra nuova dice i suoi nomi", t and aspetta(lambda: parla(t), 4))
-        racconta("entra", lambda: qui.tasto("ctrl+alt+shift+Down"), 2)
-        for i in range(4): racconta(f"avanti {i}", lambda: qui.tasto("ctrl+alt+Right"), 1.5)
+        for i, dove in enumerate(["into item", *["right"] * 6]): racconta(f"{i} {dove}", lambda: muovi(dove), 1.5); di("     sotto il cursore:", repr(sotto()))

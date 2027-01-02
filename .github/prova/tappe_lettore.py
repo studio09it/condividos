@@ -56,11 +56,28 @@ def scrive(f, posti, col):
 
 # --- VoiceOver
 
-def detto():
-    """L'ultima cosa che ha detto."""
-    try: r = subprocess.run(["osascript", "-e", 'tell application "VoiceOver" to get content of last phrase'], capture_output=True, text=True, timeout=15)
-    except subprocess.TimeoutExpired: return "non risponde"
+def chiedi(cosa):
+    """A VoiceOver, da uno script: ogni tanto macOS gli nega il permesso che ha, e la volta dopo glielo dà."""
+    for _ in range(4):
+        try: r = subprocess.run(["osascript", "-e", 'tell application "VoiceOver"', "-e", cosa, "-e", "end tell"], capture_output=True, text=True, timeout=15)
+        except subprocess.TimeoutExpired: return "non risponde"
+        if "-1743" not in r.stderr: break
     return r.stdout.strip() or r.stderr.strip()
+
+
+def detto(): return chiedi("get content of last phrase")  # l'ultima cosa che ha detto
+def sotto(): return chiedi("get text under cursor of vo cursor")  # quello su cui sta il suo cursore
+def muovi(dove): return chiedi(f"tell vo cursor to move {dove}")  # "right", "into item": i tasti finti non gli arrivano
+
+
+def sente(fai, secondi=2):
+    """Quello che dice mentre si fa [fai] e nei secondi dopo, in ordine: l'ultima frase non basta, dopo un po' spiega sempre come si entra in un gruppo."""
+    r, finito, prima = [], [], detto()
+    def ascolto():
+        u = prima
+        while not finito:
+            if (d := detto()) != u: r.append((time.time(), d)); u = d
+    t = threading.Thread(target=ascolto); t.start(); fai(); time.sleep(secondi); finito.append(1); t.join(); return r
 
 
 def accendi():
@@ -94,15 +111,18 @@ def a_voce(parola, r):
 def voiceover(passi, posti):
     if not esito("voiceover: si accende", accendi()): return
     f = apri_app(**PRONTA); avanti(f); di("   appena aperta:", repr(detto()))
-    cammina(passi); qui.clic(*posti[1]); time.sleep(2); qui.foto("lettore-05-nome"); di("   nel campo del nome:", repr(detto()))
+    # nessuno ha ancora letto la finestra: il motore crea i campi solo quando glielo si chiede
+    qui_sta = lambda protetto, dove: (q := fuoco(f)) and q[0] == protetto and abs(q[2] + 12 - dove[1]) < 20
+    cammina(passi); r = [x for _, x in sente(lambda: qui.clic(*posti[1]))]; qui.foto("lettore-05-nome"); esito("voiceover: entrando in un campo vuoto il fuoco è lì", qui_sta(False, posti[1]), (r, fuoco(f), posti[1]))
     r = ascolta("rosa"); esito("voiceover: nel campo normale dice le lettere", len(a_voce("rosa", r)) > 2, r)
-    qui.tasto("Tab"); time.sleep(2); qui.foto("lettore-06-password"); r = detto(); esito("voiceover: col Tab dice che è un campo protetto", "secure" in r.lower(), r)
+    r = [x for _, x in sente(lambda: qui.tasto("Tab"))]; qui.foto("lettore-06-password"); esito("voiceover: col Tab il fuoco va nella password vuota", qui_sta(True, posti[2]), (fuoco(f), posti[2]))
+    esito("voiceover: col Tab dice che è un campo protetto", "secure" in " ".join(r).lower(), r)
     r = ascolta("gufo"); qui.foto("lettore-07-password-scritta"); esito("voiceover: la password non la dice", not a_voce("gufo", r), r)
     qui.tasto("Escape"); t = collega("--port-forward"); avanti(f); time.sleep(3); qui.foto("lettore-08-finestra-nuova")
     esito("voiceover: una finestra aperta dopo dice i suoi nomi", t and aspetta(lambda: parla(t), 5), repr(detto()))
-    qui.tasto("ctrl+alt+shift+Down"); time.sleep(1.5); r = [detto()]  # entra nella finestra, poi un pezzo dopo l'altro
-    for _ in range(8): qui.tasto("ctrl+alt+Right"); time.sleep(1); r.append(detto())
-    qui.foto("lettore-09-girandoci"); esito("voiceover: girandoci dentro li legge a voce", "Porta locale" in " ".join(r), r)
+    muovi("into item"); time.sleep(1.5); r = [(detto(), sotto())]  # entra nella finestra, poi un pezzo dopo l'altro
+    for _ in range(8): muovi("right"); time.sleep(1); r.append((detto(), sotto()))
+    qui.foto("lettore-09-girandoci"); esito("voiceover: girandoci dentro li legge a voce", "Porta locale" in str(r), r)
 
 
 def prova():
