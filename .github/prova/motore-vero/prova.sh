@@ -14,12 +14,7 @@ if [ ! -d "$R" ]; then
   sed -i '' -E 's/MACOSX_DEPLOYMENT_TARGET = 10\.[0-9]+/MACOSX_DEPLOYMENT_TARGET = 12.0/' "$D/macos/Runner.xcodeproj/project.pbxproj"
 fi
 cp "$Q/main.dart" "$D/lib/main.dart"
-python3 - "$APP" "$Q/MainFlutterWindow.modello.swift" "$R/MainFlutterWindow.swift" <<'P'
-import re, sys
-app, modello = (open(f, encoding="utf-8").read() for f in sys.argv[1:3])  # proprio il codice che va nell'app
-pezzi = [re.search(r"(?:    ///[^\n]*\n)+    private static let " + n + r": Void = \{\n.*?\n    \}\(\)\n", app, re.S)[0] for n in ("hidePasswords", "tellNewWindows")]
-open(sys.argv[3], "w", encoding="utf-8").write(modello.replace("//CORREZIONI", "\n".join(pezzi) + "\n    static func correzioni() { _ = hidePasswords; _ = tellNewWindows }"))
-P
+python3 "$Q/../innesto/correzioni.py" "$APP" "$Q/MainFlutterWindow.modello.swift" "$R/MainFlutterWindow.swift"  # proprio il codice che va nell'app
 cd "$D"; "$F" build macos --release > costruzione.txt 2>&1 || { grep error costruzione.txt; exit 1; }
 env "$@" build/macos/Build/Products/Release/flutter_hbb.app/Contents/MacOS/flutter_hbb > uscita.txt 2>&1 & P=$!
 for i in $(seq 1 45); do sleep 1; kill -0 $P 2>/dev/null || break; done; kill $P 2>/dev/null && echo "fermato dopo 45 secondi"

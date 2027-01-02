@@ -32,7 +32,7 @@ def di(*a): print(*a, flush=True)
 def esito(cosa, va, nota=""):
     """Un controllo: si segna e si va avanti, non ferma mai la prova. Rende [va] vero o falso."""
     esiti.append((cosa, bool(va), nota)); di(("  SÌ " if va else "  NO ") + cosa, nota); return bool(va)
-STALLO = {"LD_PRELOAD": "/tmp/niente_stallo.so"} if LINUX else {}
+STALLO = {"LD_PRELOAD": "/tmp/niente_stallo.so"} if LINUX else {"DYLD_INSERT_LIBRARIES": "/tmp/innesto.dylib"} if os.path.exists("/tmp/innesto.dylib") else {}  # la seconda: innesto/innesta.sh
 def lancia(*a, **amb): return subprocess.Popen([EXE, *a], stdout=log, stderr=log, env={**os.environ, **STALLO, **amb})
 
 

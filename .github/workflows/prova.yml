@@ -32,6 +32,7 @@ jobs:
       PYTHONIOENCODING: utf-8
       SPIA: ${{ matrix.giro.spia }}
       GESTORE: ${{ matrix.giro.gestore || 'openbox' }}
+      VARIANTI: ${{ matrix.giro.varianti || '0' }}
       FOTO: ${{ startsWith(matrix.giro.sistema, 'ubuntu') && '/tmp/foto' || 'foto' }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -60,6 +61,7 @@ jobs:
             ls -la *.dmg; hdiutil attach -quiet -nobrowse -mountpoint "$RUNNER_TEMP/dmg" rustdesk-*-$A.dmg; cp -R "$RUNNER_TEMP/dmg/CondividOS.app" /Applications/; hdiutil detach -quiet "$RUNNER_TEMP/dmg"
             codesign --verify --deep --strict /Applications/CondividOS.app && spctl -a -vv /Applications/CondividOS.app
             python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install --quiet pyobjc-framework-Quartz pyobjc-framework-ApplicationServices pillow
+            if [ -n "${{ matrix.giro.innesto }}" ]; then bash .github/prova/innesto/innesta.sh ".github/prova/innesto/${{ matrix.giro.innesto }}.swift"; fi
           else
             if [ "$ORIGINE" = nightly ]; then gh release download nightly -R "$GITHUB_REPOSITORY" -p "rustdesk-1.6.1-x86_64.deb"; else gh run download "$ORIGINE" -R "$GITHUB_REPOSITORY" -p "rustdesk-*-x86_64.deb" -D pacco; find pacco -type f -name "*.deb" -exec mv {} . \;; fi
             mv rustdesk-*-x86_64.deb condividos_amd64.deb; ls -la *.deb
