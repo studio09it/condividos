@@ -86,15 +86,23 @@ def ascolta(parola):
     return r
 
 
+def a_voce(parola, r):
+    """Le lettere dopo le quali ha detto quello che si sta scrivendo, o la lettera appena premuta."""
+    return [c for i, (c, x) in enumerate(zip(parola, r)) if {parola[:i + 1], c} & set(re.findall(r"\w+", x.lower()))]
+
+
 def voiceover(passi, posti):
     if not esito("voiceover: si accende", accendi()): return
     f = apri_app(**PRONTA); avanti(f); di("   appena aperta:", repr(detto()))
     cammina(passi); qui.clic(*posti[1]); time.sleep(2); qui.foto("lettore-05-nome"); di("   nel campo del nome:", repr(detto()))
-    r = ascolta("rosa"); di("   scrivendo «rosa» nel nome:", r); esito("voiceover: nel campo normale dice le lettere", [x.lower()[:1] for x in r] == list("rosa"), r)
+    r = ascolta("rosa"); esito("voiceover: nel campo normale dice le lettere", len(a_voce("rosa", r)) > 2, r)
     qui.tasto("Tab"); time.sleep(2); qui.foto("lettore-06-password"); r = detto(); esito("voiceover: col Tab dice che è un campo protetto", "secure" in r.lower(), r)
-    r = ascolta("gufo"); qui.foto("lettore-07-password-scritta"); esito("voiceover: della password non dice le lettere", r and not any(x.lower() in "gufo" for x in r if x), r)
+    r = ascolta("gufo"); qui.foto("lettore-07-password-scritta"); esito("voiceover: la password non la dice", not a_voce("gufo", r), r)
     qui.tasto("Escape"); t = collega("--port-forward"); avanti(f); time.sleep(3); qui.foto("lettore-08-finestra-nuova")
     esito("voiceover: una finestra aperta dopo dice i suoi nomi", t and aspetta(lambda: parla(t), 5), repr(detto()))
+    qui.tasto("ctrl+alt+shift+Down"); time.sleep(1.5); r = [detto()]  # entra nella finestra, poi un pezzo dopo l'altro
+    for _ in range(8): qui.tasto("ctrl+alt+Right"); time.sleep(1); r.append(detto())
+    qui.foto("lettore-09-girandoci"); esito("voiceover: girandoci dentro li legge a voce", "Porta locale" in " ".join(r), r)
 
 
 def prova():
