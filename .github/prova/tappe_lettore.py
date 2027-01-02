@@ -2,6 +2,7 @@
 Nella finestrella del proxy, che ha due campi normali e uno coperto: con un lettore acceso; senza, come la può leggere un programma col permesso
 Accessibilità; e con VoiceOver davvero, chiedendogli che cosa ha detto. Fino alla 1.6.1 la password passava in chiaro (2/1/2027)."""
 from base import *
+from tappe_impostazioni import PIN, metti_pin
 from tappe_mac import PRONTA, comando, parla
 
 SEGRETA = "girasole"  # solo lettere: a VoiceOver si scrivono una alla volta, coi tasti veri
@@ -23,11 +24,17 @@ def fuoco(f):
 
 def strada():
     """Dove si clicca per arrivare alla finestrella, e dove stanno i suoi campi e l'occhio: la finestra si riapre sempre uguale."""
-    f = apri_app(**PRONTA); r = []
-    for nome in ("Impostazioni", "Avanzate", "Proxy"):
-        p = qui.aspetta_nome(f, nome, 15); r.append(mezzo(p)); qui.clic(*r[-1]); time.sleep(1)
-    qui.aspetta_nome(f, "Salva", 10); r += [mezzo(p) for p in campi(f)]; r.append(mezzo(qui.trova(f, "Mostra"))); qui.ritrai("lettore-01-vuota", f)
-    return f, r[:3], r[3:]
+    f = apri_app(**PRONTA); passi = []
+    for nome in ("Impostazioni", "Avanzate", "Sblocca", None, "Proxy"): passi.append(mezzo(qui.aspetta_nome(f, nome, 15)) if nome else PIN); cammina(passi[-1:])
+    qui.aspetta_nome(f, "Salva", 10); posti = [mezzo(p) for p in [*campi(f), qui.trova(f, "Mostra")]]; qui.ritrai("lettore-01-vuota", f); return f, passi, posti
+
+
+def cammina(passi):
+    """Uno dopo l'altro: su un posto si clicca, un testo si scrive e si manda."""
+    for p in passi:
+        if isinstance(p, str): qui.scrivi(p); qui.tasto("Return")
+        else: qui.clic(*p)
+        time.sleep(1.2)
 
 
 def scrive(f, posti, col):
@@ -82,8 +89,7 @@ def ascolta(parola):
 def voiceover(passi, posti):
     if not esito("voiceover: si accende", accendi()): return
     f = apri_app(**PRONTA); avanti(f); di("   appena aperta:", repr(detto()))
-    for p in passi: qui.clic(*p); time.sleep(1.5)
-    qui.clic(*posti[1]); time.sleep(2); qui.foto("lettore-05-nome"); di("   nel campo del nome:", repr(detto()))
+    cammina(passi); qui.clic(*posti[1]); time.sleep(2); qui.foto("lettore-05-nome"); di("   nel campo del nome:", repr(detto()))
     r = ascolta("rosa"); di("   scrivendo «rosa» nel nome:", r); esito("voiceover: nel campo normale dice le lettere", [x.lower()[:1] for x in r] == list("rosa"), r)
     qui.tasto("Tab"); time.sleep(2); qui.foto("lettore-06-password"); r = detto(); esito("voiceover: col Tab dice che è un campo protetto", "secure" in r.lower(), r)
     r = ascolta("gufo"); qui.foto("lettore-07-password-scritta"); esito("voiceover: della password non dice le lettere", r and not any(x.lower() in "gufo" for x in r if x), r)
@@ -93,8 +99,6 @@ def voiceover(passi, posti):
 
 def prova():
     if not MAC: return di("   solo sul Mac")
-    f, passi, posti = strada(); di("   strada", passi, "campi", posti); scrive(f, posti, True)
+    chiudi_app(); metti_pin(PIN); f, passi, posti = strada(); di("   strada", passi, "campi", posti); scrive(f, posti, True)
     # da capo, senza che nessuno abbia mai acceso i nomi: come su un Mac che non usa VoiceOver
-    f = apri_app(**PRONTA); avanti(f)
-    for p in passi: qui.clic(*p); time.sleep(1)
-    scrive(f, posti, False); voiceover(passi, posti)
+    f = apri_app(**PRONTA); avanti(f); cammina(passi); scrive(f, posti, False); voiceover(passi, posti)
