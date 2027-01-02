@@ -146,6 +146,7 @@ def protette(f):
     qui.premi(f, ", Password fissa", 8, parte=True); qui.aspetta_nome(f, "Salva", 8)  # «Imposta, …» o «Cambia, …»; la tastiera è già nel primo campo
     invia("corta"); esito("impostazioni: la password si scrive due volte", qui.aspetta_nome(f, "Ripeti la password", 5))
     invia("corta"); esito("impostazioni: una password debole è rifiutata", qui.aspetta_nome(f, "Cosa manca ancora: almeno 8 caratteri, un numero, una maiuscola", 5)); scatta("password-debole", f)
+    if MAC: v = [p["valore"] for p in qui.pezzi(f) if p["ruolo"] == "AXTextField"]; esito("impostazioni: delle due password il lettore di schermo vede solo i pallini", v[-2:] == ["•" * 5] * 2, v)
     cancella(5); invia(PW); esito("impostazioni: due password diverse sono rifiutate", qui.aspetta_nome(f, "Non sono uguali: riscrivile", 5)); cancella(5); invia(PW)
     nuova = aspetta(lambda: opzione(SEGRETI, "password") != vecchia and opzione(SEGRETI, "password"), 10)  # si cifra ogni volta in modo diverso: cambia anche se è la stessa
     esito("impostazioni: la password fissa è salvata, e non in chiaro", nuova and PW not in nuova)

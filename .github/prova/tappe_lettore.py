@@ -1,0 +1,100 @@
+"""Solo Mac: che cosa si sa da fuori di una password coperta dai pallini, e se il lettore di schermo segue il campo dove si scrive.
+Nella finestrella del proxy, che ha due campi normali e uno coperto: con un lettore acceso; senza, come la può leggere un programma col permesso
+Accessibilità; e con VoiceOver davvero, chiedendogli che cosa ha detto. Fino alla 1.6.1 la password passava in chiaro (2/1/2027)."""
+from base import *
+from tappe_mac import PRONTA, comando, parla
+
+SEGRETA = "girasole"  # solo lettere: a VoiceOver si scrivono una alla volta, coi tasti veri
+PALLINI = "•" * len(SEGRETA)
+AS = mani.AS
+
+
+def app(f): return AS.AXUIElementCreateApplication(f["pid"])
+def avanti(f): AS.AXUIElementSetAttributeValue(app(f), "AXFrontmost", True); time.sleep(.6)  # qui.davanti accenderebbe i nomi
+def mezzo(p): return p["x"] + p["w"] // 2, p["y"] + p["h"] // 2
+def campi(f): return [p for p in qui.pezzi(f) if p["ruolo"] == "AXTextField"][-3:]
+
+
+def fuoco(f):
+    """(protetto, quello che c'è scritto, a che altezza sta) per l'elemento col fuoco: lo legge VoiceOver, e lo può chiedere ogni altro programma."""
+    e = mani._ax(app(f), "AXFocusedUIElement")
+    return e is not None and (str(mani._ax(e, "AXSubrole", "")) == "AXSecureTextField", str(mani._ax(e, "AXValue", "")), mani._posto(e)[1])
+
+
+def strada():
+    """Dove si clicca per arrivare alla finestrella, e dove stanno i suoi campi e l'occhio: la finestra si riapre sempre uguale."""
+    f = apri_app(**PRONTA); r = []
+    for nome in ("Impostazioni", "Avanzate", "Proxy"):
+        p = qui.aspetta_nome(f, nome, 15); r.append(mezzo(p)); qui.clic(*r[-1]); time.sleep(1)
+    qui.aspetta_nome(f, "Salva", 10); r += [mezzo(p) for p in campi(f)]; r.append(mezzo(qui.trova(f, "Mostra"))); qui.ritrai("lettore-01-vuota", f)
+    return f, r[:3], r[3:]
+
+
+def scrive(f, posti, col):
+    """Server, nome e password passando da un campo all'altro col Tab, poi l'occhio, poi indietro."""
+    server, nome, password, occhio = posti; come = "col lettore acceso" if col else "senza lettore"
+    def legge(cosa, protetto, testo, dove):
+        va = lambda: (q := fuoco(f)) and q[:2] == (protetto, testo) and (not col or abs(q[2] + 12 - dove[1]) < 20) and q
+        r = aspetta(va, 4, .2); esito(f"lettore: {come}, {cosa}", r, r or (fuoco(f), "doveva essere", (protetto, testo, dove[1])))
+    qui.clic(*server); qui.scrivi("proxy.prova"); legge("il primo campo si legge", False, "proxy.prova", server)
+    qui.tasto("Tab"); legge("col Tab il lettore va subito nel campo nuovo", False, "", nome); qui.scrivi("maria"); legge("il secondo campo si legge", False, "maria", nome)
+    qui.tasto("Tab"); qui.scrivi(SEGRETA); legge("della password si leggono solo i pallini", True, PALLINI, password)
+    if col:
+        c = [p["valore"] for p in campi(f)]; esito(f"lettore: {come}, ogni campo ha il suo testo e la password non c'è", c == ["proxy.prova", "maria", PALLINI], c)
+        qui.ritrai("lettore-02-scritta", f)
+    qui.clic(*occhio); legge("con l'occhio aperto la password si legge", False, SEGRETA, password); qui.foto(f"lettore-03-occhio-{'col' if col else 'senza'}")
+    qui.clic(*occhio); legge("richiuso l'occhio tornano i pallini", True, PALLINI, password)
+    qui.tasto("shift+Tab"); legge("indietro, il lettore torna nel secondo campo", False, "maria", nome)
+
+
+# --- VoiceOver
+
+def detto():
+    """L'ultima cosa che ha detto."""
+    try: r = subprocess.run(["osascript", "-e", 'tell application "VoiceOver" to get content of last phrase'], capture_output=True, text=True, timeout=15)
+    except subprocess.TimeoutExpired: return "non risponde"
+    return r.stdout.strip() or r.stderr.strip()
+
+
+def accendi():
+    """VoiceOver, col permesso di chiedergli che cosa dice: si può solo su una macchina usa e getta, senza protezione di sistema."""
+    for d in ("com.apple.VoiceOver4/default", CASA / "Library/Group Containers/group.com.apple.VoiceOver/Library/Preferences/com.apple.VoiceOver4/default"):
+        comando("defaults", "write", str(d), "SCREnableAppleScript", "-bool", "true")
+    comando("defaults", "write", "com.apple.VoiceOverTraining", "doNotShowSplashScreen", "-bool", "true")
+    comando("sudo", "sh", "-c", "mkdir -p /private/var/db/Accessibility; printf a > /private/var/db/Accessibility/.VoiceOverAppleScriptEnabled")
+    chi = comando("sh", "-c", """printf 'identifier "com.apple.VoiceOver" and anchor apple' | csreq -r- -b /tmp/vo.req; xxd -p /tmp/vo.req | tr -d '\\n'""")
+    for db in ("/Library/Application Support/com.apple.TCC/TCC.db", CASA / "Library/Application Support/com.apple.TCC/TCC.db"):  # chi può già comandare System Events
+        uguali = "service,client,client_type,auth_value,auth_reason,auth_version,csreq,policy_id,indirect_object_identifier_type"
+        r = subprocess.run(["sudo", "sqlite3", str(db), f"INSERT OR REPLACE INTO access ({uguali},indirect_object_identifier,indirect_object_code_identity,flags,last_modified) "
+                            f"SELECT {uguali},'com.apple.VoiceOver',X'{chi}',flags,last_modified FROM access WHERE service='kTCCServiceAppleEvents' AND indirect_object_identifier='com.apple.systemevents'; SELECT changes();"], capture_output=True, text=True)
+        di("   permessi dati:", r.stdout.strip(), r.stderr.strip()[:200])
+    subprocess.Popen(["/System/Library/CoreServices/VoiceOver.app/Contents/MacOS/VoiceOverStarter"], stdout=log, stderr=log)
+    va = aspetta(lambda: comando("pgrep", "-x", "VoiceOver"), 30); time.sleep(8); qui.foto("lettore-04-voiceover"); di("   VoiceOver:", va, repr(detto())); return va
+
+
+def ascolta(parola):
+    """Le lettere una alla volta, e che cosa dice VoiceOver dopo ognuna."""
+    r = []
+    for c in parola: qui.tasto(c); time.sleep(1.2); r.append(detto())
+    return r
+
+
+def voiceover(passi, posti):
+    if not esito("voiceover: si accende", accendi()): return
+    f = apri_app(**PRONTA); avanti(f); di("   appena aperta:", repr(detto()))
+    for p in passi: qui.clic(*p); time.sleep(1.5)
+    qui.clic(*posti[1]); time.sleep(2); qui.foto("lettore-05-nome"); di("   nel campo del nome:", repr(detto()))
+    r = ascolta("rosa"); di("   scrivendo «rosa» nel nome:", r); esito("voiceover: nel campo normale dice le lettere", [x.lower()[:1] for x in r] == list("rosa"), r)
+    qui.tasto("Tab"); time.sleep(2); qui.foto("lettore-06-password"); r = detto(); esito("voiceover: col Tab dice che è un campo protetto", "secure" in r.lower(), r)
+    r = ascolta("gufo"); qui.foto("lettore-07-password-scritta"); esito("voiceover: della password non dice le lettere", r and not any(x.lower() in "gufo" for x in r if x), r)
+    qui.tasto("Escape"); t = collega("--port-forward"); avanti(f); time.sleep(3); qui.foto("lettore-08-finestra-nuova")
+    esito("voiceover: una finestra aperta dopo dice i suoi nomi", t and aspetta(lambda: parla(t), 5), repr(detto()))
+
+
+def prova():
+    if not MAC: return di("   solo sul Mac")
+    f, passi, posti = strada(); di("   strada", passi, "campi", posti); scrive(f, posti, True)
+    # da capo, senza che nessuno abbia mai acceso i nomi: come su un Mac che non usa VoiceOver
+    f = apri_app(**PRONTA); avanti(f)
+    for p in passi: qui.clic(*p); time.sleep(1)
+    scrive(f, posti, False); voiceover(passi, posti)
