@@ -148,7 +148,7 @@ class MainFlutterWindow: NSWindow {
         // qualcuno gli chiede che cosa c'è nella finestra, perciò si chiede tutto.
         // Scorrendo, campi e posto non arrivano insieme: si passa a un altro campo solo
         // quando ci si entra (sure), o quando tutto è fermo da un momento
-        var still: Timer?
+        let still = NSMapTable<NSTextView, Timer>.weakToStrongObjects()
         func follow(_ view: NSTextView, _ page: NSView, sure: Bool) {
             guard shown.contains(view) else { return }
             var all = page.subviews.flatMap { $0.accessibilityChildren() ?? [] }
@@ -161,10 +161,10 @@ class MainFlutterWindow: NSWindow {
                     oldStart(next, start)
                     again(view)
                 } else {
-                    still?.invalidate()
-                    still = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { [weak view, weak page] _ in
+                    still.object(forKey: view)?.invalidate()
+                    still.setObject(Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { [weak view, weak page] _ in
                         if let view = view, let page = page { follow(view, page, sure: true) }
-                    }
+                    }, forKey: view)
                 }
             }
             fields(page).forEach(read)
@@ -178,8 +178,11 @@ class MainFlutterWindow: NSWindow {
             }
             if ["setClient", "clearClient", "hide"].contains(name) { shown.remove(view) }
             // cambiando campo il motore resta su quello di prima finché non si scrive, e
-            // VoiceOver con lui: lo si stacca subito, a quello nuovo ci pensa follow
-            if name == "setClient" { view.setValue(nil, forKey: "client") }
+            // VoiceOver con lui: lo si stacca subito, a quello nuovo ci pensa follow. Il
+            // terminale prende la tastiera prima di dire dove sta: il posto di prima non vale
+            if name == "setClient" { middles.removeObject(forKey: view) }
+            // staccata, se è rimasta fuori dalla finestra ce la rimette il motore
+            if name == "setClient" || (name == "show" && view.window == nil) { view.setValue(nil, forKey: "client") }
             if name == "setEditableSizeAndTransform",
                let place = message.arguments as? [String: Any], let matrix = place["transform"] as? [Double],
                let width = place["width"] as? Double, let height = place["height"] as? Double {
@@ -221,12 +224,9 @@ class MainFlutterWindow: NSWindow {
         let newSet: @convention(block) (NSTextView, NSString) -> Void = { view, text in
             oldSet(view, set, dots(view, text))
         }
-        // «Incolla» preso dal menu: il testo entrerebbe nella vista, in chiaro, e non nel campo
-        let newPaste: @convention(block) (NSTextView, NSPasteboard, NSString) -> Bool = { view, board, _ in
-            guard let text = board.string(forType: .string) else { return false }
-            view.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
-            return true
-        }
+        // «Incolla» preso dal menu scriverebbe nella vista, in chiaro, e mai nel campo. A ⌘V
+        // pensa Flutter
+        let newPaste: @convention(block) (NSTextView, NSPasteboard, NSString) -> Bool = { _, _, _ in false }
         method_setImplementation(callMethod, imp_implementationWithBlock(newCall))
         method_setImplementation(updateMethod, imp_implementationWithBlock(newUpdate))
         method_setImplementation(startMethod, imp_implementationWithBlock(newStart))
